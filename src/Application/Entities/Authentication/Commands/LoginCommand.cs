@@ -1,5 +1,7 @@
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Repositories;
+using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -15,19 +17,21 @@ namespace Application.Entities.Authentication.Commands
 
     public record AuthenticationResult(
         User User,
-        string Token);
+        string AccessToken,
+        string RefreshToken);
 
     public class LoginCommandHandler(
         IUsersQueries usersQueries,
+        IUsersRepository usersRepository,
         IRolesQueries rolesQueries,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        JwtSettings jwtSettings)
         : IRequestHandler<LoginCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
             LoginCommand request,
             CancellationToken cancellationToken)
         {
-            // Find user by email
             var userOption = await usersQueries.GetByEmailAsync(request.Email, cancellationToken);
 
             if (userOption.IsNone)
@@ -35,26 +39,29 @@ namespace Application.Entities.Authentication.Commands
 
             var user = userOption.Match(u => u, () => throw new InvalidOperationException());
 
-            // Verify password
             if (!user.VerifyPassword(request.Password))
                 return new InvalidCredentialsException();
 
-            // Check if user is active
             if (!user.IsActive)
                 return new UserNotActiveException(user.Id);
 
-            // Get role name
             var roleOption = await rolesQueries.GetByIdAsync(user.RoleId, cancellationToken);
-            
+
             if (roleOption.IsNone)
                 return new RoleNotFoundForAuthenticationException(user.RoleId);
 
             var roleName = roleOption.Match(r => r.Title, () => "User");
 
-            // Generate JWT token
-            var token = jwtTokenGenerator.GenerateToken(user, roleName);
+            var accessToken = jwtTokenGenerator.GenerateAccessToken(user, roleName);
+            var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
 
-            return new AuthenticationResult(user, token);
+            user.SetRefreshToken(
+                refreshToken,
+                DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
+
+            await usersRepository.SaveChangesAsync(cancellationToken);
+
+            return new AuthenticationResult(user, accessToken, refreshToken);
         }
     }
 }
