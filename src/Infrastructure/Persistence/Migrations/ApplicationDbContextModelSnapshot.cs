@@ -248,10 +248,8 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<DateTime?>("ReturnedAt")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("returned_at")
-                        .HasDefaultValueSql("timezone('utc', now())");
+                        .HasColumnName("returned_at");
 
                     b.Property<Guid?>("ReturnedDetectedToolId")
                         .HasColumnType("uuid")
