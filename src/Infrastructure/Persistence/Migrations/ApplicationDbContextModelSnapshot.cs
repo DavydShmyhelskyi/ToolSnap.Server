@@ -427,6 +427,60 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("tool_photos", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolTransfers.ToolTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<DateTime>("InitiatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("initiated_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.Property<Guid>("ToolAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_assignment_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tool_transfers");
+
+                    b.HasIndex("FromUserId")
+                        .HasDatabaseName("ix_tool_transfers_from_user_id");
+
+                    b.HasIndex("ToUserId")
+                        .HasDatabaseName("ix_tool_transfers_to_user_id");
+
+                    b.HasIndex("ToolAssignmentId")
+                        .HasDatabaseName("ix_tool_transfers_tool_assignment_id");
+
+                    b.HasIndex("ToolId")
+                        .HasDatabaseName("ix_tool_transfers_tool_id");
+
+                    b.ToTable("tool_transfers", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Tools.Tool", b =>
                 {
                     b.Property<Guid>("Id")
@@ -699,6 +753,45 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("PhotoType");
 
                     b.Navigation("Tool");
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolTransfers.ToolTransfer", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "FromUser")
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_transfers_users_from_user_id");
+
+                    b.HasOne("Domain.Models.Users.User", "ToUser")
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_transfers_users_to_user_id");
+
+                    b.HasOne("Domain.Models.ToolAssignments.ToolAssignment", "ToolAssignment")
+                        .WithMany()
+                        .HasForeignKey("ToolAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_transfers_tool_assignments_tool_assignment_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_transfers_tools_tool_id");
+
+                    b.Navigation("FromUser");
+
+                    b.Navigation("ToUser");
+
+                    b.Navigation("Tool");
+
+                    b.Navigation("ToolAssignment");
                 });
 
             modelBuilder.Entity("Domain.Models.Tools.Tool", b =>
