@@ -373,6 +373,53 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("tool_types", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<decimal>("PriceAtAssignment")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price_at_assignment");
+
+                    b.Property<Guid>("ToolAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_assignment_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tool_liabilities");
+
+                    b.HasIndex("ToolAssignmentId")
+                        .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
+
+                    b.HasIndex("ToolId")
+                        .HasDatabaseName("ix_tool_liabilities_tool_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_tool_liabilities_user_id");
+
+                    b.ToTable("tool_liabilities", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.ToolPhotos.PhotoType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -500,6 +547,12 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ModelId")
                         .HasColumnType("uuid")
                         .HasColumnName("model_id");
+
+                    b.Property<decimal>("Price")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("price");
 
                     b.Property<string>("SerialNumber")
                         .HasColumnType("varchar(255)")
@@ -730,6 +783,36 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("TakenLocation");
 
                     b.Navigation("Tool");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
+                {
+                    b.HasOne("Domain.Models.ToolAssignments.ToolAssignment", "ToolAssignment")
+                        .WithMany()
+                        .HasForeignKey("ToolAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_liabilities_tool_assignments_tool_assignment_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_liabilities_tools_tool_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_liabilities_users_user_id");
+
+                    b.Navigation("Tool");
+
+                    b.Navigation("ToolAssignment");
 
                     b.Navigation("User");
                 });
