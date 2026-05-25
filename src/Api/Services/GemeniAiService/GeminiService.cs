@@ -107,7 +107,7 @@ public class GeminiService
 
         var httpRequest = new HttpRequestMessage(
             HttpMethod.Post,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent");
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent");
 
         httpRequest.Headers.Add("X-goog-api-key", GetApiKey());
         httpRequest.Content = new StringContent(
