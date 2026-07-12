@@ -14,6 +14,8 @@ namespace Application.Common.Interfaces.Queries
     public interface IToolAssignmentQueries
     {
         Task<IReadOnlyList<ToolAssignment>> GetAllAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<ToolAssignment>> GetPageAsync(int skip, int take, CancellationToken cancellationToken);
+        Task<int> CountAsync(CancellationToken cancellationToken);
         Task<Option<ToolAssignment>> GetByIdAsync(ToolAssignmentId toolId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetAllByUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetNotReturnedByUserAsync(UserId userId, CancellationToken cancellationToken);

@@ -17,6 +17,21 @@ namespace Infrastructure.Persistence.Queries
             return await context.ToolAssignments.ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<ToolAssignment>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
+        {
+            return await context.ToolAssignments
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
+                .Skip(skip)
+                .Take(take)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<int> CountAsync(CancellationToken cancellationToken)
+        {
+            return await context.ToolAssignments.CountAsync(cancellationToken);
+        }
+
         public async Task<Option<ToolAssignment>> GetByIdAsync(ToolAssignmentId toolId, CancellationToken cancellationToken)
         {
             var toolAssignment = await context.ToolAssignments.FirstOrDefaultAsync(ta => ta.Id == toolId, cancellationToken);

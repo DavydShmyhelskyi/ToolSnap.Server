@@ -23,14 +23,27 @@ namespace Api.Controllers
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolDto>>> GetTools(
+            [FromQuery(Name = "_start")] int? start,
+            [FromQuery(Name = "_end")] int? end,
             CancellationToken cancellationToken)
         {
+            if (Modules.Pagination.IsRequested(start, end))
+            {
+                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var page = await queries.GetPageAsync(skip, take, cancellationToken);
+                var total = await queries.CountAsync(cancellationToken);
+
+                Modules.Pagination.SetContentRange(Response, skip, page.Count, total);
+                return Ok(page.Select(ToolDto.FromDomain).ToList());
+            }
+
             var tools = await queries.GetAllAsync(cancellationToken);
 
             var result = tools
                 .Select(ToolDto.FromDomain)
                 .ToList();
 
+            Modules.Pagination.SetContentRange(Response, 0, result.Count, result.Count);
             return Ok(result);
         }
         [HttpGet("not-returned/user/{userId:guid}")]

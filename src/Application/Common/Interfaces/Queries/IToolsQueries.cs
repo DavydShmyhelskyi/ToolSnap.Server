@@ -9,6 +9,8 @@ namespace Application.Common.Interfaces.Queries
     public interface IToolsQueries
     {
         Task<IReadOnlyList<Tool>> GetAllAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<Tool>> GetPageAsync(int skip, int take, CancellationToken cancellationToken);
+        Task<int> CountAsync(CancellationToken cancellationToken);
         Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken);
         Task<IReadOnlyList<Tool>> GetAllByStatusIdAsync(ToolStatusId toolStatusId, CancellationToken cancellationToken);
         Task<Option<Tool>> GetByTypeAsync(ToolTypeId toolTypeId, CancellationToken cancellationToken);

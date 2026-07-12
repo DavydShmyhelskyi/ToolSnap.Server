@@ -20,14 +20,27 @@ namespace Api.Controllers
         [Authorize(Roles = "admin")]
         [ProducesResponseType(typeof(IReadOnlyList<DetectedToolDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<DetectedToolDto>>> GetDetectedTools(
+            [FromQuery(Name = "_start")] int? start,
+            [FromQuery(Name = "_end")] int? end,
             CancellationToken cancellationToken)
         {
+            if (Modules.Pagination.IsRequested(start, end))
+            {
+                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var page = await queries.GetPageAsync(skip, take, cancellationToken);
+                var total = await queries.CountAsync(cancellationToken);
+
+                Modules.Pagination.SetContentRange(Response, skip, page.Count, total);
+                return Ok(page.Select(DetectedToolDto.FromDomain).ToList());
+            }
+
             var detectedTools = await queries.GetAllAsync(cancellationToken);
 
             var result = detectedTools
                 .Select(DetectedToolDto.FromDomain)
                 .ToList();
 
+            Modules.Pagination.SetContentRange(Response, 0, result.Count, result.Count);
             return Ok(result);
         }
 
