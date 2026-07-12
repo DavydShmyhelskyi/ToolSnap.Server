@@ -8,7 +8,8 @@ public record RegisterDto(
     string FullName,
     string Email,
     string Password,
-    Guid? RoleId = null);
+    Guid? RoleId = null,
+    string? CompanyName = null);
 
 public record RefreshTokenDto(
     string RefreshToken);
@@ -21,4 +22,5 @@ public record AuthenticationResponseDto(
     bool IsActive,
     bool EmailConfirmed,
     string AccessToken,
-    string RefreshToken);
+    string RefreshToken,
+    Guid CompanyId);

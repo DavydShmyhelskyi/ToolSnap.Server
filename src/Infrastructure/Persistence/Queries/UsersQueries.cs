@@ -41,19 +41,25 @@ namespace Infrastructure.Persistence.Queries
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }
 
+        // IgnoreQueryFilters: login runs BEFORE a tenant exists (the tenant is
+        // resolved FROM the user found here). Email is globally unique, so the
+        // lookup is unambiguous across companies.
         public async Task<Option<User>> GetByEmailAsync(string email, CancellationToken cancellationToken)
         {
             var user = await context.Users
+                .IgnoreQueryFilters()
                 .Include(u => u.Role)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower(), cancellationToken);
-            
+
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }
 
+        // IgnoreQueryFilters: token refresh also runs before a tenant is known.
         public async Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken)
         {
             return await context.Users
+                .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(u => u.RefreshToken == refreshToken, cancellationToken);
         }
     }

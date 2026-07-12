@@ -28,7 +28,8 @@ namespace Api.Controllers
                 FullName = request.FullName,
                 Email = request.Email,
                 Password = request.Password,
-                RoleId = request.RoleId
+                RoleId = request.RoleId,
+                CompanyName = request.CompanyName
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -45,7 +46,8 @@ namespace Api.Controllers
                         authResult.User.IsActive,
                         authResult.User.ConfirmedEmail,
                         authResult.AccessToken,
-                        authResult.RefreshToken)),
+                        authResult.RefreshToken,
+                        authResult.User.CompanyId)),
                 error => error.ToObjectResult());
         }
 
@@ -78,7 +80,8 @@ namespace Api.Controllers
                     authResult.User.IsActive,
                     authResult.User.ConfirmedEmail,
                     authResult.AccessToken,
-                    authResult.RefreshToken)),
+                    authResult.RefreshToken,
+                    authResult.User.CompanyId)),
                 error => error.ToObjectResult());
         }
 
@@ -109,7 +112,8 @@ namespace Api.Controllers
                     authResult.User.IsActive,
                     authResult.User.ConfirmedEmail,
                     authResult.AccessToken,
-                    authResult.RefreshToken)),
+                    authResult.RefreshToken,
+                    authResult.User.CompanyId)),
                 error => error.ToObjectResult());
         }
 

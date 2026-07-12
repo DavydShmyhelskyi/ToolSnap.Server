@@ -1,8 +1,10 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
+using Domain.Models.Companies;
 using Domain.Models.Roles;
 using Domain.Models.Users;
 using LanguageExt;
@@ -16,12 +18,19 @@ namespace Application.Entities.Authentication.Commands
         public required string Email { get; init; }
         public required string Password { get; init; }
         public Guid? RoleId { get; init; }
+
+        // Registration creates a NEW company and makes the registrant its admin.
+        // When omitted, a name is derived from the email (kept unique because
+        // the email itself is globally unique).
+        public string? CompanyName { get; init; }
     }
 
     public class RegisterCommandHandler(
         IUsersRepository usersRepository,
         IUsersQueries usersQueries,
         IRolesQueries rolesQueries,
+        ICompaniesRepository companiesRepository,
+        IApplicationDbContext dbContext,
         IJwtTokenGenerator jwtTokenGenerator,
         JwtSettings jwtSettings)
         : IRequestHandler<RegisterCommand, Either<AuthenticationException, AuthenticationResult>>
@@ -52,43 +61,54 @@ namespace Application.Entities.Authentication.Commands
             }
             else
             {
-                // Find default user role
-                var defaultRole = await rolesQueries.GetByTitleAsync("user", cancellationToken);
-                
+                // The registrant becomes the admin of the newly created company.
+                var defaultRole = await rolesQueries.GetByTitleAsync("admin", cancellationToken);
+
                 if (defaultRole.IsNone)
                     return new DefaultRoleNotFoundException();
-                
+
                 roleId = defaultRole.Match(r => r.Id, () => throw new InvalidOperationException());
-                roleName = "user";
+                roleName = "admin";
             }
 
+            using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {
-                // Create new user
+                var companyName = string.IsNullOrWhiteSpace(request.CompanyName)
+                    ? $"{request.Email.Trim().ToLower()} company"
+                    : request.CompanyName;
+
+                var company = await companiesRepository.AddAsync(
+                    Company.New(companyName), cancellationToken);
+
+                // Create new user in the new company
                 var newUser = User.New(
                     request.FullName,
                     request.Email,
                     roleId,
                     request.Password,
                     isActive: true);
+                newUser.CompanyId = company.Id.Value;
 
                 var createdUser = await usersRepository.AddAsync(newUser, cancellationToken);
 
-                // Generate tokens
+                // Generate tokens (access token carries the company_id claim)
                 var accessToken = jwtTokenGenerator.GenerateAccessToken(createdUser, roleName);
                 var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
-                
+
                 // Save refresh token to DB
                 createdUser.SetRefreshToken(
-                    refreshToken, 
+                    refreshToken,
                     DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
-                
+
                 await usersRepository.UpdateAsync(createdUser, cancellationToken);
 
+                transaction.Commit();
                 return new AuthenticationResult(createdUser, accessToken, refreshToken);
             }
             catch (Exception ex)
             {
+                transaction.Rollback();
                 return new UnhandledAuthenticationException(ex);
             }
         }

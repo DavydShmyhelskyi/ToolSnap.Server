@@ -6,15 +6,15 @@ namespace Api.Services.GemeniAiService.Models
 {
     public class DetectionPromptBuilder
     {
-        // Multi-tenancy note: when a company_id is introduced, this key must be
-        // scoped per company (catalogs will differ per tenant).
-        private const string PromptCacheKey = "gemini:detection-prompt";
+        // Cache key is company-scoped: each tenant has its own catalog and the
+        // queries below are tenant-filtered by the global filter.
         private static readonly TimeSpan PromptCacheTtl = TimeSpan.FromMinutes(5);
 
         private readonly IBrandQueries _brandQueries;
         private readonly IModelQueries _modelQueries;
         private readonly IToolTypeQueries _toolTypeQueries;
         private readonly IToolsQueries _toolsQueries;
+        private readonly Application.Common.Interfaces.ICurrentTenant _currentTenant;
         private readonly IMemoryCache _cache;
 
         public DetectionPromptBuilder(
@@ -22,23 +22,27 @@ namespace Api.Services.GemeniAiService.Models
             IModelQueries modelQueries,
             IToolTypeQueries toolTypeQueries,
             IToolsQueries toolsQueries,
+            Application.Common.Interfaces.ICurrentTenant currentTenant,
             IMemoryCache cache)
         {
             _brandQueries = brandQueries;
             _modelQueries = modelQueries;
             _toolTypeQueries = toolTypeQueries;
             _toolsQueries = toolsQueries;
+            _currentTenant = currentTenant;
             _cache = cache;
         }
 
         public async Task<string> BuildDetectionPromptAsync(
             CancellationToken cancellationToken)
         {
-            if (_cache.TryGetValue(PromptCacheKey, out string? cachedPrompt) && cachedPrompt is not null)
+            var cacheKey = $"gemini:detection-prompt:{_currentTenant.CompanyId}";
+
+            if (_cache.TryGetValue(cacheKey, out string? cachedPrompt) && cachedPrompt is not null)
                 return cachedPrompt;
 
             var prompt = await BuildFreshPromptAsync(cancellationToken);
-            _cache.Set(PromptCacheKey, prompt, PromptCacheTtl);
+            _cache.Set(cacheKey, prompt, PromptCacheTtl);
             return prompt;
         }
 

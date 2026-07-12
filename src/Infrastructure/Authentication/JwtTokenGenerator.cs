@@ -37,6 +37,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new Claim(ClaimTypes.NameIdentifier, user.Id.Value.ToString()),
             new Claim(ClaimTypes.Role, roleName),
             new Claim("role_id", user.RoleId.Value.ToString()),
+            new Claim("company_id", user.CompanyId.ToString()),
             new Claim("is_active", user.IsActive.ToString()),
             new Claim("email_confirmed", user.ConfirmedEmail.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())

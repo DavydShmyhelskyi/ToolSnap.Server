@@ -37,6 +37,10 @@ public static class ConfigurePersistenceServices
     {
         //Auth jwt
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        // Companies (tenant root)
+        services.AddScoped<CompaniesRepository>();
+        services.AddScoped<ICompaniesRepository>(provider => provider.GetRequiredService<CompaniesRepository>());
         // Locations
         services.AddScoped<LocationsRepository>();
         services.AddScoped<ILocationRepository>(provider => provider.GetRequiredService<LocationsRepository>());

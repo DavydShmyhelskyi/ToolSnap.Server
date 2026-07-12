@@ -36,6 +36,12 @@ namespace Infrastructure.BackgroundJobs
         private async Task RunAsync(CancellationToken cancellationToken)
         {
             using var scope = scopeFactory.CreateScope();
+
+            // System job: reminders are scanned across ALL companies.
+            scope.ServiceProvider
+                .GetRequiredService<Application.Common.Interfaces.ITenantControl>()
+                .DisableIsolation();
+
             var assignmentQueries = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
             var usersQueries = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
             var repository = scope.ServiceProvider.GetRequiredService<IToolAssignmentsRepository>();
