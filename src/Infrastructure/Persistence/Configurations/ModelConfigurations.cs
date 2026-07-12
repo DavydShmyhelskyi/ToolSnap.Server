@@ -15,5 +15,13 @@ public class ModelConfiguration : IEntityTypeConfiguration<Model>
         builder.Property(x => x.Title)
             .HasColumnType("varchar(255)")
             .IsRequired();
+
+        builder.Property(x => x.BrandId)
+            .HasConversion(x => x!.Value, x => new BrandId(x));
+
+        builder.HasOne(x => x.Brand)
+            .WithMany(b => b.Models)
+            .HasForeignKey(x => x.BrandId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

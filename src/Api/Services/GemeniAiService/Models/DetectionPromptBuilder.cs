@@ -47,26 +47,49 @@ namespace Api.Services.GemeniAiService.Models
             var toolTypes = await _toolTypeQueries.GetAllAsync(cancellationToken);
 
             var brandList = string.Join(", ", brands.Select(b => b.Title));
-            var modelList = string.Join(", ", models.Select(m => m.Title));
             var toolTypeList = string.Join(", ", toolTypes.Select(t => t.Title));
+            var modelList = BuildModelList(brands, models);
 
             var systemPrompt =
 $@"Detect tools in the provided images.
 
 Available Brands: {brandList}
-Available Models: {modelList}
+Available Models (one line per brand, format 'brand: model1 | model2'):
+{modelList}
 Available Tool Types: {toolTypeList}
 
 For each detected tool:
 - Select toolType ONLY from Available Tool Types.
 - Select brand ONLY from Available Brands (or null).
-- Select model EXACTLY from Available Models.
+- Select model EXACTLY from Available Models, preferring a model listed
+  under the detected brand.
   Return the full model name exactly as written.
   Do not modify or split it. If no exact match is visible, return null.
 - Set confidence from 0 to 1.
 - Set redFlagged to true if serious damage or safety issues are visible, otherwise false.";
 
             return systemPrompt;
+        }
+
+        // Groups model titles under their brand so Gemini can use brand context
+        // to pick the right model. Models without a brand fall under 'unbranded'.
+        private static string BuildModelList(
+            IReadOnlyList<Brand> brands,
+            IReadOnlyList<Model> models)
+        {
+            if (models.Count == 0)
+                return "(none)";
+
+            var brandTitlesById = brands.ToDictionary(b => b.Id, b => b.Title);
+
+            var lines = models
+                .GroupBy(m => m.BrandId is not null && brandTitlesById.TryGetValue(m.BrandId, out var title)
+                    ? title
+                    : "unbranded")
+                .OrderBy(g => g.Key)
+                .Select(g => $"{g.Key}: {string.Join(" | ", g.Select(m => m.Title))}");
+
+            return string.Join(Environment.NewLine, lines);
         }
     }
 }

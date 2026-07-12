@@ -10,10 +10,12 @@ namespace Application.Entities.Models.Commands
     public record CreateModelCommand : IRequest<Either<ModelException, Model>>
     {
         public required string Title { get; init; }
+        public Guid? BrandId { get; init; }
     }
 
     public class CreateModelCommandHandler(
         IModelQueries queries,
+        IBrandQueries brandQueries,
         IModelRepository repository)
         : IRequestHandler<CreateModelCommand, Either<ModelException, Model>>
     {
@@ -21,6 +23,14 @@ namespace Application.Entities.Models.Commands
             CreateModelCommand request,
             CancellationToken cancellationToken)
         {
+            if (request.BrandId.HasValue)
+            {
+                var brandId = new BrandId(request.BrandId.Value);
+                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
+                if (brand.IsNone)
+                    return new BrandNotFoundForModelException(brandId);
+            }
+
             var existing = await queries.GetByTitleAsync(request.Title, cancellationToken);
 
             return await existing.MatchAsync(
@@ -34,7 +44,8 @@ namespace Application.Entities.Models.Commands
         {
             try
             {
-                var newModel = Model.New(request.Title);
+                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
+                var newModel = Model.New(request.Title, brandId);
                 var result = await repository.AddAsync(newModel, cancellationToken);
                 return result;
             }

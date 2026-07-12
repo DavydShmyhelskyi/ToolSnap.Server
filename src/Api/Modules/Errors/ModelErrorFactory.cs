@@ -12,6 +12,7 @@ public static class ModelErrorFactory
             {
                 ModelAlreadyExistsException => StatusCodes.Status409Conflict,
                 ModelNotFoundException => StatusCodes.Status404NotFound,
+                BrandNotFoundForModelException => StatusCodes.Status404NotFound,
                 UnhandledModelException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Model error handler not implemented")
             }

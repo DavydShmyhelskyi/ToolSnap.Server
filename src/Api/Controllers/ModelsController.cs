@@ -20,12 +20,15 @@ namespace Api.Controllers
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ModelDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ModelDto>>> GetModels(
+            [FromQuery] Guid? brandId,
             CancellationToken cancellationToken)
         {
-            var models = await queries.GetAllAsync(cancellationToken);
+            var models = brandId.HasValue
+                ? await queries.GetAllByBrandAsync(new Domain.Models.ToolInfo.BrandId(brandId.Value), cancellationToken)
+                : await queries.GetAllAsync(cancellationToken);
 
             var result = models
-                .Select(m => new ModelDto(m.Id.Value, m.Title))
+                .Select(ModelDto.FromDomain)
                 .ToList();
 
             return Ok(result);
@@ -42,7 +45,7 @@ namespace Api.Controllers
             var entity = await service.Get(id, cancellationToken);
 
             return entity.Match<ActionResult<ModelDto>>(
-                model => Ok(new ModelDto(model.Id, model.Title)),
+                model => Ok(model),
                 () => NotFound());
         }
 
@@ -56,7 +59,8 @@ namespace Api.Controllers
         {
             var command = new CreateModelCommand
             {
-                Title = request.Title
+                Title = request.Title,
+                BrandId = request.BrandId
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -65,7 +69,7 @@ namespace Api.Controllers
                 model => CreatedAtAction(
                     nameof(GetById),
                     new { id = model.Id.Value },
-                    new ModelDto(model.Id.Value, model.Title)),
+                    ModelDto.FromDomain(model)),
                 error => error.ToObjectResult());
         }
 
@@ -82,13 +86,14 @@ namespace Api.Controllers
             var command = new UpdateModelCommand
             {
                 ModelId = id,
-                Title = request.Title
+                Title = request.Title,
+                BrandId = request.BrandId
             };
 
             var result = await sender.Send(command, cancellationToken);
 
             return result.Match<ActionResult<ModelDto>>(
-                model => Ok(new ModelDto(model.Id.Value, model.Title)),
+                model => Ok(ModelDto.FromDomain(model)),
                 error => error.ToObjectResult());
         }
 

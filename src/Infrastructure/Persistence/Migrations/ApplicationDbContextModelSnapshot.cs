@@ -336,6 +336,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -343,6 +347,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_models");
+
+                    b.HasIndex("BrandId")
+                        .HasDatabaseName("ix_models_brand_id");
 
                     b.ToTable("models", (string)null);
                 });
@@ -799,6 +806,17 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolInfo.Model", b =>
+                {
+                    b.HasOne("Domain.Models.ToolInfo.Brand", "Brand")
+                        .WithMany("Models")
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_models_brands_brand_id");
+
+                    b.Navigation("Brand");
+                });
+
             modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
                 {
                     b.HasOne("Domain.Models.ToolAssignments.ToolAssignment", "ToolAssignment")
@@ -968,6 +986,8 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.ToolInfo.Brand", b =>
                 {
                     b.Navigation("DetectedTools");
+
+                    b.Navigation("Models");
 
                     b.Navigation("Tools");
                 });

@@ -11,10 +11,12 @@ namespace Application.Entities.Models.Commands
     {
         public required Guid ModelId { get; init; }
         public required string Title { get; init; }
+        public Guid? BrandId { get; init; }
     }
 
     public class UpdateModelCommandHandler(
         IModelQueries queries,
+        IBrandQueries brandQueries,
         IModelRepository repository)
         : IRequestHandler<UpdateModelCommand, Either<ModelException, Model>>
     {
@@ -22,6 +24,14 @@ namespace Application.Entities.Models.Commands
             UpdateModelCommand request,
             CancellationToken cancellationToken)
         {
+            if (request.BrandId.HasValue)
+            {
+                var brandId = new BrandId(request.BrandId.Value);
+                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
+                if (brand.IsNone)
+                    return new BrandNotFoundForModelException(brandId);
+            }
+
             var id = new ModelId(request.ModelId);
             var entity = await queries.GetByIdAsync(id, cancellationToken);
 
@@ -37,7 +47,8 @@ namespace Application.Entities.Models.Commands
         {
             try
             {
-                entity.Update(request.Title);
+                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
+                entity.Update(request.Title, brandId);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)

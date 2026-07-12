@@ -12,6 +12,13 @@ namespace Infrastructure.Persistence.Queries
             return await context.Models.ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<Model>> GetAllByBrandAsync(BrandId brandId, CancellationToken cancellationToken)
+        {
+            return await context.Models
+                .Where(m => m.BrandId == brandId)
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<Option<Model>> GetByIdAsync(ModelId modelId, CancellationToken cancellationToken)
         {
             var model = await context.Models.FirstOrDefaultAsync(m => m.Id == modelId, cancellationToken);

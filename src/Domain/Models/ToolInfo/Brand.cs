@@ -11,6 +11,7 @@ namespace Domain.Models.ToolInfo
         // navigation properties
         public IEnumerable<Tool> Tools { get; private set; } = new List<Tool>();
         public IEnumerable<DetectedTool> DetectedTools { get; private set; } = new List<DetectedTool>();
+        public IEnumerable<Model> Models { get; private set; } = new List<Model>();
 
         public Brand(BrandId id, string title)
         {
