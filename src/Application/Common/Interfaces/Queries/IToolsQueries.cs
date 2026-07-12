@@ -11,6 +11,8 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<Tool>> GetAllAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<Tool>> GetPageAsync(int skip, int take, CancellationToken cancellationToken);
         Task<int> CountAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<Tool>> GetByIdsAsync(IReadOnlyCollection<ToolId> ids, CancellationToken cancellationToken);
+        Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken);
         Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken);
         Task<IReadOnlyList<Tool>> GetAllByStatusIdAsync(ToolStatusId toolStatusId, CancellationToken cancellationToken);
         Task<Option<Tool>> GetByTypeAsync(ToolTypeId toolTypeId, CancellationToken cancellationToken);

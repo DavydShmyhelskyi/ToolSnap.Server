@@ -14,17 +14,20 @@ namespace Api.Services.GemeniAiService.Models
         private readonly IBrandQueries _brandQueries;
         private readonly IModelQueries _modelQueries;
         private readonly IToolTypeQueries _toolTypeQueries;
+        private readonly IToolsQueries _toolsQueries;
         private readonly IMemoryCache _cache;
 
         public DetectionPromptBuilder(
             IBrandQueries brandQueries,
             IModelQueries modelQueries,
             IToolTypeQueries toolTypeQueries,
+            IToolsQueries toolsQueries,
             IMemoryCache cache)
         {
             _brandQueries = brandQueries;
             _modelQueries = modelQueries;
             _toolTypeQueries = toolTypeQueries;
+            _toolsQueries = toolsQueries;
             _cache = cache;
         }
 
@@ -45,10 +48,20 @@ namespace Api.Services.GemeniAiService.Models
             var brands = await _brandQueries.GetAllAsync(cancellationToken);
             var models = await _modelQueries.GetAllAsync(cancellationToken);
             var toolTypes = await _toolTypeQueries.GetAllAsync(cancellationToken);
+            var stockedBrandIds = (await _toolsQueries.GetUsedBrandIdsAsync(cancellationToken)).ToHashSet();
+
+            // Detection is only used to match against inventory (take/return flows),
+            // so models of brands that no stocked tool carries add prompt size without
+            // adding matchable candidates. Unbranded models are kept - their relevance
+            // cannot be inferred. When no tool has a brand yet (fresh install),
+            // fall back to the full model list.
+            var relevantModels = stockedBrandIds.Count == 0
+                ? models
+                : models.Where(m => m.BrandId is null || stockedBrandIds.Contains(m.BrandId)).ToList();
 
             var brandList = string.Join(", ", brands.Select(b => b.Title));
             var toolTypeList = string.Join(", ", toolTypes.Select(t => t.Title));
-            var modelList = BuildModelList(brands, models);
+            var modelList = BuildModelList(brands, relevantModels);
 
             var systemPrompt =
 $@"Detect tools in the provided images.

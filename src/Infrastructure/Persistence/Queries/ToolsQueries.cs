@@ -30,6 +30,24 @@ namespace Infrastructure.Persistence.Queries
             return await context.Tools.CountAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<Tool>> GetByIdsAsync(IReadOnlyCollection<ToolId> ids, CancellationToken cancellationToken)
+        {
+            return await context.Tools
+                .Where(t => ids.Contains(t.Id))
+                .ToListAsync(cancellationToken);
+        }
+
+        // Distinct brands actually present in inventory - used to prune the
+        // Gemini detection prompt to models of stocked brands only.
+        public async Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken)
+        {
+            return await context.Tools
+                .Where(t => t.BrandId != null)
+                .Select(t => t.BrandId!)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken)
         {
             var tool = await context.Tools.FirstOrDefaultAsync(t => t.Id == toolPhotoId, cancellationToken);
