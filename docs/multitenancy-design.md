@@ -115,3 +115,28 @@ DeadlineCheckerJob scans across tenants by design.)
   automatically).
 - `GET action-types/by-title/{take|return}` keeps working for every tenant (global table).
 - Multi-device/multi-session limits, RLS hardening, superadmin role, invites: follow-ups.
+
+## 7. As-built notes & verification (2026-07-12)
+
+Implemented exactly as proposed, with one deviation: **Company uses a plain `Guid` key**
+(not a `CompanyId` record) because EF Core rejects a plain-Guid FK targeting a
+converter-typed PK; this keeps the generic `ITenantOwned` FK wiring type-safe.
+
+Migration `20260712195655_AddCompanyMultiTenancy` applied to the live DB with zero data
+loss (identical row counts before/after; every pre-existing row in the seed company).
+
+**Isolation proof** (`tests/ToolSnap.IntegrationTests/TenantIsolationTests.cs` + live HTTP
+E2E with two registered companies):
+- Company B cannot list, resolve by primary key, or update Company A's rows —
+  query-layer (`Option.None`), handler-layer (`NotFoundException`) and HTTP-layer (404),
+  and A's data is verifiably untouched after the attempt.
+- `B GET /users` does not reveal A's users.
+- The same brand title exists in both companies (201 + 201); a second same-title row
+  within one company is rejected by the composite unique index (SQLSTATE 23505 → 409).
+- SaveChanges auto-stamping verified: rows created under tenant A carry A's company id.
+
+**Client impact**: `POST /auth/register` now creates a company (optional `companyName`,
+derived from email when absent — the current mobile client keeps working) and the
+registrant gets the `admin` role; `AuthenticationResponseDto` gains `companyId`
+(appended, additive). Pre-tenancy JWTs see no data until the user logs in again.
+Admin panel needed no changes — it now shows exactly the caller's company.
