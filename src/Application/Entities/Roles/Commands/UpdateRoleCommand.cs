@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Roles.Exceptions;
 using Domain.Models.Roles;
@@ -39,6 +40,10 @@ namespace Application.Entities.Roles.Commands
             {
                 entity.Update(request.Name);
                 return await repository.UpdateAsync(entity, cancellationToken);
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new RoleAlreadyExistsException(entity.Id);
             }
             catch (Exception ex)
             {

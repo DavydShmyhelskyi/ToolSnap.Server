@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Locations.Exceptions;
 using Domain.Models.Locations;
@@ -60,6 +61,10 @@ namespace Application.Entities.Locations.Commands
 
                 var result = await repository.AddAsync(newLocation, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new LocationAlreadyExistsException(LocationId.Empty());
             }
             catch (Exception ex)
             {

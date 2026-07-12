@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.LocationTypes.Exceptions;
 using Domain.Models.Locations;
@@ -37,6 +38,10 @@ namespace Application.Entities.LocationTypes.Commands
                 var newLocationType = LocationType.New(request.Title);
                 var result = await repository.AddAsync(newLocationType, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new LocationTypeAlreadyExistsException(LocationTypeId.Empty());
             }
             catch (Exception ex)
             {

@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Models.Exceptions;
 using Domain.Models.ToolInfo;
@@ -48,6 +49,10 @@ namespace Application.Entities.Models.Commands
                 var newModel = Model.New(request.Title, brandId);
                 var result = await repository.AddAsync(newModel, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ModelAlreadyExistsException(ModelId.Empty());
             }
             catch (Exception ex)
             {

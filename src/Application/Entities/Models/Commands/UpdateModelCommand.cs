@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Models.Exceptions;
 using Domain.Models.ToolInfo;
@@ -50,6 +51,10 @@ namespace Application.Entities.Models.Commands
                 var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
                 entity.Update(request.Title, brandId);
                 return await repository.UpdateAsync(entity, cancellationToken);
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ModelAlreadyExistsException(entity.Id);
             }
             catch (Exception ex)
             {

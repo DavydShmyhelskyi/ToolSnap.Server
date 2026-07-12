@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolStatuses.Exceptions;
 using Domain.Models.ToolInfo;
@@ -37,6 +38,10 @@ namespace Application.Entities.ToolStatuses.Commands
                 var newToolStatus = ToolStatus.New(request.Title);
                 var result = await repository.AddAsync(newToolStatus, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ToolStatusAlreadyExistsException(ToolStatusId.Empty());
             }
             catch (Exception ex)
             {

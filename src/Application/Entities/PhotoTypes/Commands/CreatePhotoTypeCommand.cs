@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.PhotoTypes.Exceptions;
 using Domain.Models.ToolPhotos;
@@ -37,6 +38,10 @@ namespace Application.Entities.PhotoTypes.Commands
                 var newPhotoType = PhotoType.New(request.Title);
                 var result = await repository.AddAsync(newPhotoType, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new PhotoTypeAlreadyExistsException(PhotoTypeId.Empty());
             }
             catch (Exception ex)
             {

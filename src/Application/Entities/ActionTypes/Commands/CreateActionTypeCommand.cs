@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ActionTypes.Exceptions;
 using Domain.Models.PhotoSessions;
@@ -37,6 +38,10 @@ namespace Application.Entities.ActionTypes.Commands
                 var newActionType = ActionType.New(request.Title);
                 var result = await repository.AddAsync(newActionType, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ActionTypeAlreadyExistsException(ActionTypeId.Empty());
             }
             catch (Exception ex)
             {

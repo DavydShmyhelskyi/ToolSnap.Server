@@ -1,4 +1,5 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTypes.Exceptions;
 using Domain.Models.ToolInfo;
@@ -37,6 +38,10 @@ namespace Application.Entities.ToolTypes.Commands
                 var newToolType = ToolType.New(request.Title);
                 var result = await repository.AddAsync(newToolType, cancellationToken);
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ToolTypeAlreadyExistsException(ToolTypeId.Empty());
             }
             catch (Exception ex)
             {

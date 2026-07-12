@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Locations.Exceptions;
@@ -49,6 +50,10 @@ namespace Application.Entities.Locations.Commands
                 var locationTypeId = new LocationTypeId(request.LocationTypeId);
                 entity.Update(request.Name, locationTypeId, request.Address, request.Latitude, request.Longitude);
                 return await repository.UpdateAsync(entity, cancellationToken);
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new LocationAlreadyExistsException(entity.Id);
             }
             catch (Exception ex)
             {
