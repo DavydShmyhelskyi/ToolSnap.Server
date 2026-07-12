@@ -5,6 +5,7 @@ using Application.Common.Interfaces.Queries;
 using Application.Entities.Tools.Commands;
 using Application.Entities.Tools.Exceptions;
 using Domain.Models.ToolInfo;
+using Domain.Models.Tools;
 using Domain.Models.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -25,8 +26,23 @@ namespace Api.Controllers
         public async Task<ActionResult<IReadOnlyList<ToolDto>>> GetTools(
             [FromQuery(Name = "_start")] int? start,
             [FromQuery(Name = "_end")] int? end,
+            [FromQuery] Guid[]? ids,
             CancellationToken cancellationToken)
         {
+            // Batch fetch (?ids=a&ids=b) - lets clients resolve many tools in one
+            // round trip instead of N GET /tools/{id} calls.
+            if (ids is { Length: > 0 })
+            {
+                if (ids.Length > 200)
+                    return BadRequest("At most 200 ids per request.");
+
+                var byIds = await queries.GetByIdsAsync(
+                    ids.Select(id => new ToolId(id)).ToArray(),
+                    cancellationToken);
+
+                return Ok(byIds.Select(ToolDto.FromDomain).ToList());
+            }
+
             if (Modules.Pagination.IsRequested(start, end))
             {
                 var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
