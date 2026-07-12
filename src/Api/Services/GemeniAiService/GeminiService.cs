@@ -1,5 +1,5 @@
 ﻿using Api.Services.GemeniAiService.Models;
-using Application.Common.Interfaces.Queries;
+using Application.Common.Settings;
 using Application.Entities.PhotoSessions.Commands;
 using MediatR;
 using Microsoft.AspNetCore.StaticFiles;
@@ -12,31 +12,26 @@ namespace Api.Services.GemeniAiService;
 public class GeminiService
 {
     private readonly HttpClient _httpClient;
-    private readonly IConfiguration _configuration;
-    private readonly IBrandQueries _brandQueries;
-    private readonly IModelQueries _modelQueries;
-    private readonly IToolTypeQueries _toolTypeQueries;
+    private readonly GeminiSettings _settings;
+    private readonly DetectionPromptBuilder _promptBuilder;
     private readonly IMediator _mediator;
 
     public GeminiService(
         HttpClient httpClient,
-        IConfiguration configuration,
-        IBrandQueries brandQueries,
-        IModelQueries modelQueries,
-        IToolTypeQueries toolTypeQueries,
+        GeminiSettings settings,
+        DetectionPromptBuilder promptBuilder,
         IMediator mediator)
     {
         _httpClient = httpClient;
-        _configuration = configuration;
-        _brandQueries = brandQueries;
-        _modelQueries = modelQueries;
-        _toolTypeQueries = toolTypeQueries;
+        _settings = settings;
+        _promptBuilder = promptBuilder;
         _mediator = mediator;
     }
 
     private string GetApiKey()
-        => _configuration["GeminiSettings:ApiKey"]
-           ?? throw new InvalidOperationException("Gemini API key is not configured");
+        => string.IsNullOrWhiteSpace(_settings.ApiKey)
+           ? throw new InvalidOperationException("Gemini API key is not configured")
+           : _settings.ApiKey;
 
     // ===== ЄДИНИЙ метод спілкування з Gemini =====
     public async Task<string> ChatWithImagesAsync(
@@ -107,7 +102,7 @@ public class GeminiService
 
         var httpRequest = new HttpRequestMessage(
             HttpMethod.Post,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent");
+            $"https://generativelanguage.googleapis.com/v1beta/models/{_settings.Model}:generateContent");
 
         httpRequest.Headers.Add("X-goog-api-key", GetApiKey());
         httpRequest.Content = new StringContent(
@@ -147,12 +142,7 @@ public class GeminiService
         if (photoFiles.Count == 0)
             throw new InvalidOperationException("No photos found in the session");
 
-        var promptBuilder = new DetectionPromptBuilder(
-            _brandQueries,
-            _modelQueries,
-            _toolTypeQueries);
-
-        var prompt = await promptBuilder.BuildDetectionPromptAsync(
+        var prompt = await _promptBuilder.BuildDetectionPromptAsync(
             cancellationToken);
 
         var images = photoFiles
@@ -162,6 +152,10 @@ public class GeminiService
                 MimeType = GetMimeType(p.FileName),
                 FileName = p.FileName
             })
+            .Select(image => DetectionImageOptimizer.Optimize(
+                image,
+                _settings.MaxImageDimension,
+                _settings.ImageJpegQuality))
             .ToList();
 
         var request = new ChatWithImagesRequest

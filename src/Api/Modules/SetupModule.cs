@@ -48,6 +48,10 @@ namespace Api.Modules
             {
                 services.AddSingleton(settings);
             }
+
+            var geminiSettings = configuration.GetSection(GeminiSettings.SectionName).Get<GeminiSettings>()
+                                 ?? new GeminiSettings();
+            services.AddSingleton(geminiSettings);
         }
 
 
@@ -72,6 +76,7 @@ namespace Api.Modules
             services.AddScoped<IUserControllerService, UserControllerService>();
             services.AddScoped<IToolWithAssignmentService, ToolWithAssignmentService>();
             services.AddScoped<IToolTransferControllerService, ToolTransferControllerService>();
+            services.AddScoped<Services.GemeniAiService.Models.DetectionPromptBuilder>();
         }
     }
 }
