@@ -21,12 +21,15 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<PhotoSession>> GetByUserIdAsync(UserId userId, CancellationToken cancellationToken)
         {
+            // Assignments reference detections (taken/returned), not the other way
+            // around - the old dt.ToolAssignment navigation went over a dead shadow
+            // FK that was never written and matched nothing.
             return await context.PhotoSessions
-                .Where(ps =>
+                .Where(ps => context.ToolAssignments.Any(ta =>
+                    ta.UserId == userId &&
                     ps.DetectedTools.Any(dt =>
-                        dt.ToolAssignment != null &&
-                        dt.ToolAssignment.UserId == userId))
-                .Distinct()
+                        dt.Id == ta.TakenDetectedToolId ||
+                        dt.Id == ta.ReturnedDetectedToolId)))
                 .ToListAsync(cancellationToken);
         }
 

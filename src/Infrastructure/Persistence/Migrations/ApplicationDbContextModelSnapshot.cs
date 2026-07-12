@@ -52,10 +52,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("serial_number");
 
-                    b.Property<Guid?>("ToolAssignmentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tool_assignment_id");
-
                     b.Property<Guid>("ToolTypeId")
                         .HasColumnType("uuid")
                         .HasColumnName("tool_type_id");
@@ -71,9 +67,6 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PhotoSessionId")
                         .HasDatabaseName("ix_detected_tools_photo_session_id");
-
-                    b.HasIndex("ToolAssignmentId")
-                        .HasDatabaseName("ix_detected_tools_tool_assignment_id");
 
                     b.HasIndex("ToolTypeId")
                         .HasDatabaseName("ix_detected_tools_tool_type_id");
@@ -748,11 +741,6 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_detected_tools_photo_sessions_photo_session_id");
 
-                    b.HasOne("Domain.Models.ToolAssignments.ToolAssignment", "ToolAssignment")
-                        .WithMany()
-                        .HasForeignKey("ToolAssignmentId")
-                        .HasConstraintName("fk_detected_tools_tool_assignments_tool_assignment_id");
-
                     b.HasOne("Domain.Models.ToolInfo.ToolType", "ToolType")
                         .WithMany("DetectedTools")
                         .HasForeignKey("ToolTypeId")
@@ -765,8 +753,6 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
-
-                    b.Navigation("ToolAssignment");
 
                     b.Navigation("ToolType");
                 });
