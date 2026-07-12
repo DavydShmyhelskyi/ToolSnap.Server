@@ -226,3 +226,38 @@ Note: the task brief said "16 tables"; the snapshot contains **18** (the count p
 Multi-tenancy: none of these block a future `company_id`. Unique keys would widen to
 `(company_id, title)` — a straight index swap; the partial unique index likewise gains a
 leading column. Recorded in `toolsnap-database` skill.
+
+## Phase 3 — Post-change verification (2026-07-12)
+
+Applied via `dotnet ef database update` against the live PostgreSQL 16 container:
+`20260712182636_EnforceReferenceTitleUniqueness`, `20260712183138_DropDetectedToolAssignmentShadowFk`,
+`20260712183306_EnforceSingleOpenLiability` — all applied cleanly, zero rows lost
+(all pre-checks were 0; the dropped column contained only NULLs).
+
+Verified in `pg_indexes`/`information_schema`:
+- 9 unique indexes present (`ix_roles_title`, `ix_brands_title`, `ix_models_title`,
+  `ix_tool_types_title`, `ix_tool_statuses_title`, `ix_action_types_title`,
+  `ix_photo_types_title`, `ix_location_types_title`, `ix_locations_name`), all `unique=true`.
+- `ix_tool_liabilities_assignment_open` is now `unique=true` (partial, `closed_at IS NULL`).
+- `detected_tools.tool_assignment_id` no longer exists.
+- Functional proof: inserting two `roles` rows with the same title fails with
+  `duplicate key value violates unique constraint "ix_roles_title"`; the transaction
+  rolls back atomically (0 residual rows).
+
+### Final normal-form statement
+
+All 18 tables are in **BCNF with respect to their intra-relation functional
+dependencies**, and every candidate key that the application logic relies on is now
+**enforced by the DBMS** (surrogate `id` PKs, `users.email`, all reference titles,
+`locations.name`, and the conditional key "one open liability per assignment").
+Three documented cross-relation redundancies remain by deliberate choice:
+
+1. `tools.brand_id` ∥ `tools.model_id` — brand is not always derivable from model
+   (nullable both sides); direct brand filtering serves the availability search hot path.
+2. `detected_tools.brand_id`/`model_id`/`serial_number` — immutable observation snapshot;
+   update anomalies impossible by construction.
+3. `tool_liabilities.price_at_assignment`/`user_id` (temporal snapshots of mutable
+   sources — not redundancies in the FD sense), `tool_liabilities.tool_id` and
+   `tool_transfers.tool_id`/`from_user_id` (immutable-source copies serving direct,
+   indexed read endpoints; update anomalies impossible because both source and copy
+   are immutable after creation).
