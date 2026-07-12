@@ -59,9 +59,14 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
         // re-declared so they are kept alongside the filtered ones.
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_tool_assignment_id")
             .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
+        // UNIQUE enforces the business rule "at most one OPEN liability per
+        // assignment" (return-flow reads it as Option). Historical 1:N stays
+        // possible - closed liabilities are outside the filter - so a future
+        // transfer fix can close A's liability and open B's on the same assignment.
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_assignment_open")
             .HasDatabaseName("ix_tool_liabilities_assignment_open")
-            .HasFilter("closed_at IS NULL");
+            .HasFilter("closed_at IS NULL")
+            .IsUnique();
 
         builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id")
             .HasDatabaseName("ix_tool_liabilities_user_id");

@@ -464,6 +464,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tool_liabilities_tool_id");
 
                     b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_assignment_open")
+                        .IsUnique()
                         .HasDatabaseName("ix_tool_liabilities_assignment_open")
                         .HasFilter("closed_at IS NULL");
 
