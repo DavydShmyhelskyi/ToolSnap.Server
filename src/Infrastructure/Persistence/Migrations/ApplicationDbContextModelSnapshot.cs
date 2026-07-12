@@ -124,6 +124,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("LocationTypeId")
                         .HasDatabaseName("ix_locations_location_type_id");
 
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_locations_name");
+
                     b.ToTable("locations", (string)null);
                 });
 
@@ -141,6 +145,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_location_types");
 
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_location_types_title");
+
                     b.ToTable("location_types", (string)null);
                 });
 
@@ -157,6 +165,10 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_action_types");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_action_types_title");
 
                     b.ToTable("action_types", (string)null);
                 });
@@ -237,6 +249,10 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_roles");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_roles_title");
 
                     b.ToTable("roles", (string)null);
                 });
@@ -339,6 +355,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_brands");
 
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_brands_title");
+
                     b.ToTable("brands", (string)null);
                 });
 
@@ -363,6 +383,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("BrandId")
                         .HasDatabaseName("ix_models_brand_id");
 
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_models_title");
+
                     b.ToTable("models", (string)null);
                 });
 
@@ -380,6 +404,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_statuses");
 
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_statuses_title");
+
                     b.ToTable("tool_statuses", (string)null);
                 });
 
@@ -396,6 +424,10 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_tool_types");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_types_title");
 
                     b.ToTable("tool_types", (string)null);
                 });
@@ -468,6 +500,10 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_photo_types");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_types_title");
 
                     b.ToTable("photo_types", (string)null);
                 });

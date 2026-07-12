@@ -15,5 +15,8 @@ public class ToolStatusConfiguration : IEntityTypeConfiguration<ToolStatus>
         builder.Property(x => x.Title)
             .HasColumnType("varchar(255)")
             .IsRequired();
+
+        // title is the business candidate key (app already rejects duplicates)
+        builder.HasIndex(x => x.Title).IsUnique();
     }
 }

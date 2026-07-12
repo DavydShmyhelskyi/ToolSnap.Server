@@ -15,5 +15,8 @@ public class PhotoTypeConfiguration : IEntityTypeConfiguration<PhotoType>
         builder.Property(x => x.Title)
             .HasColumnType("varchar(255)")
             .IsRequired();
+
+        // title is the business candidate key (by-title photo lookups rely on it)
+        builder.HasIndex(x => x.Title).IsUnique();
     }
 }

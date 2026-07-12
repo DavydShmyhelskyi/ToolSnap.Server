@@ -17,6 +17,9 @@ public class LocationConfiguration : IEntityTypeConfiguration<Location>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
+        // name is the business candidate key (CreateLocationCommand rejects duplicates)
+        builder.HasIndex(x => x.Name).IsUnique();
+
         builder.Property(x => x.Address)
             .HasColumnType("varchar(500)");
 

@@ -15,5 +15,9 @@ public class ActionTypeConfiguration : IEntityTypeConfiguration<ActionType>
         builder.Property(x => x.Title)
             .HasColumnType("varchar(255)")
             .IsRequired();
+
+        // title is the business candidate key; GET action-types/by-title/{title}
+        // (mobile take/return flow) relies on it being unambiguous
+        builder.HasIndex(x => x.Title).IsUnique();
     }
 }
