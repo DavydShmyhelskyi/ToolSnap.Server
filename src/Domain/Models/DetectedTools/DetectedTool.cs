@@ -3,9 +3,10 @@ using Domain.Models.ToolInfo;
 
 namespace Domain.Models.DetectedTools
 {
-    public class DetectedTool
+    public class DetectedTool : ITenantOwned
     {
         public DetectedToolId Id { get;}
+        public Guid CompanyId { get; set; }
         public PhotoSessionId PhotoSessionId { get; init; }
         public ToolTypeId ToolTypeId { get; init; }
         public BrandId? BrandId { get; private set; }

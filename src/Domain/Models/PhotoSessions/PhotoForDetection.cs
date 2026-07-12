@@ -2,9 +2,10 @@
 
 namespace Domain.Models.PhotoSessions
 {
-    public class PhotoForDetection
+    public class PhotoForDetection : ITenantOwned
     {
         public PhotoForDetectionId Id { get; }
+        public Guid CompanyId { get; set; }
         public PhotoSessionId PhotoSessionId { get; }
         public string OriginalName { get; }
         public DateTime UploadDate { get; }

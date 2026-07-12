@@ -1,5 +1,7 @@
+using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Entities.Models.Commands;
+using Domain.Models.Companies;
 using Application.Entities.Models.Exceptions;
 using Domain.Models.Locations;
 using Domain.Models.PhotoSessions;
@@ -29,6 +31,13 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
 
     private ApplicationDbContext _context = null!;
     private IDbContextTransaction _transaction = null!;
+    private readonly StubTenant _tenant = new();
+
+    internal sealed class StubTenant : ICurrentTenant
+    {
+        public Guid CompanyId { get; set; }
+        public bool IsolationDisabled { get; set; }
+    }
 
     public async Task InitializeAsync()
     {
@@ -37,8 +46,15 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        _context = new ApplicationDbContext(options);
+        _context = new ApplicationDbContext(options, _tenant);
         _transaction = await _context.Database.BeginTransactionAsync();
+
+        // All test rows live in a throwaway company; the stub tenant makes the
+        // global filter and SaveChanges stamping behave exactly as in production.
+        var company = Company.New(Unique("itest-co"));
+        _context.Companies.Add(company);
+        await _context.SaveChangesAsync();
+        _tenant.CompanyId = company.Id.Value;
     }
 
     public async Task DisposeAsync()

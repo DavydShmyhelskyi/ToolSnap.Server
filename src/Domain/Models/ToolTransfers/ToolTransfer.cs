@@ -1,12 +1,13 @@
-using Domain.Models.ToolAssignments;
+﻿using Domain.Models.ToolAssignments;
 using Domain.Models.Tools;
 using Domain.Models.Users;
 
 namespace Domain.Models.ToolTransfers
 {
-    public class ToolTransfer
+    public class ToolTransfer : ITenantOwned
     {
         public ToolTransferId Id { get; }
+        public Guid CompanyId { get; set; }
         public ToolId ToolId { get; }
         public ToolAssignmentId ToolAssignmentId { get; }
         public UserId FromUserId { get; }

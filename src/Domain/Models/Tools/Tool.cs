@@ -1,12 +1,13 @@
-using Domain.Models.ToolAssignments;
+﻿using Domain.Models.ToolAssignments;
 using Domain.Models.ToolInfo;
 using Domain.Models.ToolPhotos;
 
 namespace Domain.Models.Tools
 {
-    public class Tool
+    public class Tool : ITenantOwned
     {
         public ToolId Id { get; }
+        public Guid CompanyId { get; set; }
         public ToolTypeId ToolTypeId { get; init; }
         public BrandId? BrandId { get; private set; }
         public ModelId? ModelId { get; private set; }

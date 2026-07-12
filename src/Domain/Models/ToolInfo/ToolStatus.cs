@@ -2,9 +2,10 @@
 
 namespace Domain.Models.ToolInfo
 {
-    public class ToolStatus
+    public class ToolStatus : ITenantOwned
     {
         public ToolStatusId Id { get; }
+        public Guid CompanyId { get; set; }
         public string Title { get; private set; }
 
         // navigation properties

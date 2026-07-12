@@ -1,8 +1,9 @@
 ﻿namespace Domain.Models.Locations
 {
-    public class LocationType
+    public class LocationType : ITenantOwned
     {
         public LocationTypeId Id { get; }
+        public Guid CompanyId { get; set; }
         public string Title { get; private set; }
 
         // navigation properties

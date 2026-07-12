@@ -3,9 +3,10 @@ using Domain.Models.Locations;
 
 namespace Domain.Models.PhotoSessions
 {
-    public class PhotoSession
+    public class PhotoSession : ITenantOwned
     {
         public PhotoSessionId Id { get; init; }
+        public Guid CompanyId { get; set; }
         public double Latitude { get; set; }
         public double Longitude { get; set; }
         public ActionTypeId ActionTypeId { get; set; }

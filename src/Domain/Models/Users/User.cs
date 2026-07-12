@@ -3,9 +3,10 @@ using Domain.Models.ToolAssignments;
 
 namespace Domain.Models.Users
 {
-    public class User
+    public class User : ITenantOwned
     {
         public UserId Id { get; }
+        public Guid CompanyId { get; set; }
         public string FullName { get; private set; }
         public string Email { get; private set; }
         public bool ConfirmedEmail { get; private set; }

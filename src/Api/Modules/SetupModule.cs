@@ -59,6 +59,11 @@ namespace Api.Modules
 
         private static void AddControllerServices(this IServiceCollection services)
         {
+            services.AddScoped<Services.CurrentTenant>();
+            services.AddScoped<Application.Common.Interfaces.ICurrentTenant>(
+                sp => sp.GetRequiredService<Services.CurrentTenant>());
+            services.AddScoped<Application.Common.Interfaces.ITenantControl>(
+                sp => sp.GetRequiredService<Services.CurrentTenant>());
             services.AddScoped<IActionTypeControllerService, ActionTypeControllerService>();
             services.AddScoped<IBrandControllerService, BrandControllerService>();          
             services.AddScoped<IDetectedToolControllerService, DetectedToolControllerService>();

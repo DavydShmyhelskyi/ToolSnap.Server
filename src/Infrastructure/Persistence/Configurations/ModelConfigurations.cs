@@ -16,10 +16,10 @@ public class ModelConfiguration : IEntityTypeConfiguration<Model>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // Globally unique model title (matches CreateModelCommand's check; Gemini
-        // and mobile resolve models by bare title). If per-brand uniqueness is
-        // ever wanted instead, switch to a composite unique (BrandId, Title).
-        builder.HasIndex(x => x.Title).IsUnique();
+        // Model title unique per company (Gemini and mobile resolve models by
+        // bare title within one company's catalog). If per-brand uniqueness is
+        // ever wanted instead, switch to (CompanyId, BrandId, Title).
+        builder.HasIndex("CompanyId", "Title").IsUnique();
 
         builder.Property(x => x.BrandId)
             .HasConversion(x => x!.Value, x => new BrandId(x));

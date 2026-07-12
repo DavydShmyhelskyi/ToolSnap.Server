@@ -70,7 +70,7 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
 
         builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id")
             .HasDatabaseName("ix_tool_liabilities_user_id");
-        builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id_open")
+        builder.HasIndex(new[] { "CompanyId", "UserId" }, "ix_tool_liabilities_user_id_open")
             .HasDatabaseName("ix_tool_liabilities_user_id_open")
             .HasFilter("closed_at IS NULL");
     }

@@ -2,9 +2,10 @@
 
 namespace Domain.Models.ToolPhotos
 {
-    public class ToolPhoto
+    public class ToolPhoto : ITenantOwned
     {
         public ToolPhotoId Id { get; }
+        public Guid CompanyId { get; set; }
         public string OriginalName { get; }
         public ToolId ToolId { get; }
         public DateTime UploadDate { get; }

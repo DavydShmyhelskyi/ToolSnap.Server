@@ -16,7 +16,7 @@ public class ToolTypeConfiguration : IEntityTypeConfiguration<ToolType>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // title is the business candidate key (app already rejects duplicates)
-        builder.HasIndex(x => x.Title).IsUnique();
+        // title is the business candidate key per company
+        builder.HasIndex("CompanyId", "Title").IsUnique();
     }
 }

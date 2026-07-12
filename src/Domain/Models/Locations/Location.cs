@@ -2,9 +2,10 @@
 
 namespace Domain.Models.Locations
 {
-    public class Location
+    public class Location : ITenantOwned
     {
         public LocationId Id { get; }
+        public Guid CompanyId { get; set; }
         public string Name { get; private set; }
         public LocationTypeId LocationTypeId { get; private set; }
         public string? Address { get; private set; }

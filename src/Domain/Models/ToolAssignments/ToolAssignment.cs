@@ -5,9 +5,10 @@ using Domain.Models.Users;
 
 namespace Domain.Models.ToolAssignments
 {
-    public class ToolAssignment
+    public class ToolAssignment : ITenantOwned
     {
         public ToolAssignmentId Id { get; }
+        public Guid CompanyId { get; set; }
         public DetectedToolId TakenDetectedToolId { get; set; }
         public DetectedToolId? ReturnedDetectedToolId { get; set; }
         public ToolId ToolId { get; private set; }

@@ -1,12 +1,13 @@
-using Domain.Models.ToolAssignments;
+﻿using Domain.Models.ToolAssignments;
 using Domain.Models.Tools;
 using Domain.Models.Users;
 
 namespace Domain.Models.ToolLiabilities
 {
-    public class ToolLiability
+    public class ToolLiability : ITenantOwned
     {
         public ToolLiabilityId Id { get; }
+        public Guid CompanyId { get; set; }
         public ToolId ToolId { get; }
         public ToolAssignmentId ToolAssignmentId { get; }
         public UserId UserId { get; }
@@ -14,7 +15,7 @@ namespace Domain.Models.ToolLiabilities
         public DateTime AssignedAt { get; }
         public DateTime? ClosedAt { get; private set; }
 
-        // computed — not persisted
+        // computed вЂ” not persisted
         public bool IsOpen => ClosedAt == null;
 
         // navigation properties

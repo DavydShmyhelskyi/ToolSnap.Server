@@ -3,9 +3,10 @@ using Domain.Models.Tools;
 
 namespace Domain.Models.ToolInfo
 {
-    public class ToolType
+    public class ToolType : ITenantOwned
     {
         public ToolTypeId Id { get; set; }
+        public Guid CompanyId { get; set; }
         public string Title { get; set; }
 
         // navigation properties
