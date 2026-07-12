@@ -1,12 +1,15 @@
 namespace Domain.Models.Companies
 {
+    // Deviation from the strong-typed id convention: the tenant root uses a
+    // plain Guid key so every ITenantOwned.CompanyId (also plain Guid) can be
+    // a real foreign key configured generically in ApplicationDbContext.
     public class Company
     {
-        public CompanyId Id { get; }
+        public Guid Id { get; }
         public string Name { get; private set; }
         public DateTime CreatedAt { get; }
 
-        private Company(CompanyId id, string name, DateTime createdAt)
+        private Company(Guid id, string name, DateTime createdAt)
         {
             Id = id;
             Name = name;
@@ -14,7 +17,7 @@ namespace Domain.Models.Companies
         }
 
         public static Company New(string name)
-            => new(CompanyId.New(), name.Trim(), DateTime.UtcNow);
+            => new(Guid.NewGuid(), name.Trim(), DateTime.UtcNow);
 
         public void Rename(string name) => Name = name.Trim();
     }

@@ -88,7 +88,7 @@ namespace Application.Entities.Authentication.Commands
                     roleId,
                     request.Password,
                     isActive: true);
-                newUser.CompanyId = company.Id.Value;
+                newUser.CompanyId = company.Id;
 
                 var createdUser = await usersRepository.AddAsync(newUser, cancellationToken);
 

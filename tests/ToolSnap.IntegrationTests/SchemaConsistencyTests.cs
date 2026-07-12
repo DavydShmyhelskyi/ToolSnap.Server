@@ -54,7 +54,7 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
         var company = Company.New(Unique("itest-co"));
         _context.Companies.Add(company);
         await _context.SaveChangesAsync();
-        _tenant.CompanyId = company.Id.Value;
+        _tenant.CompanyId = company.Id;
     }
 
     public async Task DisposeAsync()

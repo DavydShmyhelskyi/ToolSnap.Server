@@ -10,8 +10,6 @@ public class CompanyConfiguration : IEntityTypeConfiguration<Company>
     public void Configure(EntityTypeBuilder<Company> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id)
-            .HasConversion(x => x.Value, x => new CompanyId(x));
 
         builder.Property(x => x.Name)
             .HasColumnType("varchar(255)")
