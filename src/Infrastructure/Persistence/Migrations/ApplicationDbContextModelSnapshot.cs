@@ -304,11 +304,23 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("TakenLocationId")
                         .HasDatabaseName("ix_tool_assignments_taken_location_id");
 
-                    b.HasIndex("ToolId")
+                    b.HasIndex(new[] { "DueAt" }, "ix_tool_assignments_due_reminder_pending")
+                        .HasDatabaseName("ix_tool_assignments_due_reminder_pending")
+                        .HasFilter("returned_at IS NULL AND reminder_sent_at IS NULL");
+
+                    b.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id")
                         .HasDatabaseName("ix_tool_assignments_tool_id");
 
-                    b.HasIndex("UserId")
+                    b.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id_active")
+                        .HasDatabaseName("ix_tool_assignments_tool_id_active")
+                        .HasFilter("returned_at IS NULL");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_assignments_user_id")
                         .HasDatabaseName("ix_tool_assignments_user_id");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_assignments_user_id_active")
+                        .HasDatabaseName("ix_tool_assignments_user_id_active")
+                        .HasFilter("returned_at IS NULL");
 
                     b.ToTable("tool_assignments", (string)null);
                 });
@@ -423,14 +435,22 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_liabilities");
 
-                    b.HasIndex("ToolAssignmentId")
-                        .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
-
                     b.HasIndex("ToolId")
                         .HasDatabaseName("ix_tool_liabilities_tool_id");
 
-                    b.HasIndex("UserId")
+                    b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_assignment_open")
+                        .HasDatabaseName("ix_tool_liabilities_assignment_open")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_tool_assignment_id")
+                        .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_liabilities_user_id")
                         .HasDatabaseName("ix_tool_liabilities_user_id");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_liabilities_user_id_open")
+                        .HasDatabaseName("ix_tool_liabilities_user_id_open")
+                        .HasFilter("closed_at IS NULL");
 
                     b.ToTable("tool_liabilities", (string)null);
                 });

@@ -76,5 +76,28 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
             .HasConversion(new DateTimeUtcConverter());
 
         builder.Ignore(x => x.IsOverdue);
+
+        // Partial indexes for the hot "active assignment" predicates. The plain
+        // FK indexes are re-declared explicitly so EF keeps them alongside the
+        // filtered ones (an explicit HasIndex on the same column would otherwise
+        // replace the conventional index).
+        // Multi-tenancy note: when company_id is added these should be
+        // recreated with company_id as the leading column.
+        builder.HasIndex(x => x.ToolId, "ix_tool_assignments_tool_id")
+            .HasDatabaseName("ix_tool_assignments_tool_id");
+        builder.HasIndex(x => x.ToolId, "ix_tool_assignments_tool_id_active")
+            .HasDatabaseName("ix_tool_assignments_tool_id_active")
+            .HasFilter("returned_at IS NULL");
+
+        builder.HasIndex(x => x.UserId, "ix_tool_assignments_user_id")
+            .HasDatabaseName("ix_tool_assignments_user_id");
+        builder.HasIndex(x => x.UserId, "ix_tool_assignments_user_id_active")
+            .HasDatabaseName("ix_tool_assignments_user_id_active")
+            .HasFilter("returned_at IS NULL");
+
+        // DeadlineCheckerJob polls due-soon-without-reminder every 5 minutes.
+        builder.HasIndex(x => x.DueAt, "ix_tool_assignments_due_reminder_pending")
+            .HasDatabaseName("ix_tool_assignments_due_reminder_pending")
+            .HasFilter("returned_at IS NULL AND reminder_sent_at IS NULL");
     }
 }

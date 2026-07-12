@@ -53,5 +53,20 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
             .HasConversion(new DateTimeUtcConverter());
 
         builder.Ignore(x => x.IsOpen);
+
+        // Open-liability lookups: by assignment on every tool return,
+        // by user for the valuation/overdue reports. Plain FK indexes are
+        // re-declared so they are kept alongside the filtered ones.
+        builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_tool_assignment_id")
+            .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
+        builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_assignment_open")
+            .HasDatabaseName("ix_tool_liabilities_assignment_open")
+            .HasFilter("closed_at IS NULL");
+
+        builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id")
+            .HasDatabaseName("ix_tool_liabilities_user_id");
+        builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id_open")
+            .HasDatabaseName("ix_tool_liabilities_user_id_open")
+            .HasFilter("closed_at IS NULL");
     }
 }
