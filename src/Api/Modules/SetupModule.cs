@@ -18,6 +18,7 @@ namespace Api.Modules
                options.Filters.Add<ValidationExceptionFilter>();
             });
             services.AddCors();
+            services.AddMemoryCache();
             services.AddRequestValidators();
             services.AddApplicationSettings(configuration);
             services.AddControllerServices();
