@@ -126,7 +126,7 @@ public class GeminiService
     }
 
     // ===== Бізнес-кейс: детекція інструментів =====
-    public async Task<string> DetectToolsFromSessionAsync(
+    public async Task<ToolDetectionResult> DetectToolsFromSessionAsync(
         Guid photoSessionId,
         CancellationToken cancellationToken = default)
     {
@@ -164,7 +164,8 @@ public class GeminiService
             Images = images
         };
 
-        return await ChatWithImagesAsync(request, cancellationToken);
+        var rawJson = await ChatWithImagesAsync(request, cancellationToken);
+        return ToolDetectionResult.FromGeminiText(rawJson);
     }
 
     private static string GetMimeType(string fileName)

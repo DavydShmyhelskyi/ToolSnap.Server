@@ -127,11 +127,18 @@ namespace Api.Controllers
 
             try
             {
-                var response = await geminiService.DetectToolsFromSessionAsync(
+                var result = await geminiService.DetectToolsFromSessionAsync(
                     sessionId,
                     cancellationToken);
 
-                return Ok(new { detection = response });
+                // detections: parsed, single-parse contract for new clients.
+                // detection: legacy double-encoded string kept for the current
+                // mobile app (DetectionParsingService) - remove once clients migrate.
+                return Ok(new
+                {
+                    detections = result.Detections,
+                    detection = result.RawJson
+                });
             }
             catch (InvalidOperationException ex)
             {
