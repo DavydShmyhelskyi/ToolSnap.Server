@@ -48,6 +48,7 @@ public class ApplicationDbContext(
     public DbSet<Brand> Brands { get; set; }
     public DbSet<Model> Models { get; set; }
     public DbSet<ToolType> ToolTypes { get; set; }
+    public DbSet<ToolSubtype> ToolSubtypes { get; set; }
     public DbSet<PhotoSession> PhotoSessions { get; set; }
     public DbSet<PhotoForDetection> PhotosForDetection { get; set; }
     public DbSet<DetectedTool> DetectedTools { get; set; }

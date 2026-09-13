@@ -5,6 +5,7 @@ namespace Api.DTOs
     public record ToolDto(
         Guid Id,
         Guid? ToolTypeId,
+        Guid? ToolSubtypeId,
         Guid? BrandId,
         Guid ModelId,
         string? SerialNumber,
@@ -15,8 +16,9 @@ namespace Api.DTOs
         public static ToolDto FromDomain(Tool tool) =>
             new(
                 tool.Id.Value,
-                // Тип і бренд читаються через модель (Include(t => t.Model)).
+                // Тип, підтип і бренд читаються через модель (Include(t => t.Model)).
                 tool.Model?.ToolTypeId.Value,
+                tool.Model?.ToolSubtypeId?.Value,
                 tool.Model?.BrandId.Value,
                 tool.ModelId.Value,
                 tool.SerialNumber,

@@ -61,7 +61,8 @@ namespace Api.Controllers
             {
                 Title = request.Title,
                 BrandId = request.BrandId,
-                ToolTypeId = request.ToolTypeId
+                ToolTypeId = request.ToolTypeId,
+                ToolSubtypeId = request.ToolSubtypeId
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -89,7 +90,8 @@ namespace Api.Controllers
                 ModelId = id,
                 Title = request.Title,
                 BrandId = request.BrandId,
-                ToolTypeId = request.ToolTypeId
+                ToolTypeId = request.ToolTypeId,
+                ToolSubtypeId = request.ToolSubtypeId
             };
 
             var result = await sender.Send(command, cancellationToken);

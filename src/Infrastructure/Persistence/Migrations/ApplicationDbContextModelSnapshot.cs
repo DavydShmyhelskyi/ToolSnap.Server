@@ -460,12 +460,19 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("title");
 
+                    b.Property<Guid?>("ToolSubtypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_subtype_id");
+
                     b.Property<Guid>("ToolTypeId")
                         .HasColumnType("uuid")
                         .HasColumnName("tool_type_id");
 
                     b.HasKey("Id")
                         .HasName("pk_models");
+
+                    b.HasIndex("ToolSubtypeId")
+                        .HasDatabaseName("ix_models_tool_subtype_id");
 
                     b.HasIndex(new[] { "ToolTypeId", "BrandId" }, "ix_models_type_brand")
                         .HasDatabaseName("ix_models_tool_type_id_brand_id");
@@ -501,6 +508,27 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tool_statuses_title");
 
                     b.ToTable("tool_statuses", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolInfo.ToolSubtype", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tool_subtypes");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_subtypes_title");
+
+                    b.ToTable("tool_subtypes", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>
@@ -797,6 +825,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(500)")
                         .HasColumnName("password_hash");
 
+                    b.Property<Guid?>("PhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_file_id");
+
                     b.Property<string>("RefreshToken")
                         .HasColumnType("varchar(500)")
                         .HasColumnName("refresh_token");
@@ -818,6 +850,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
+
+                    b.HasIndex("PhotoFileId")
+                        .HasDatabaseName("ix_users_photo_file_id");
 
                     b.HasIndex("RoleId")
                         .HasDatabaseName("ix_users_role_id");
@@ -1554,6 +1589,12 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_models_brands_brand_id");
 
+                    b.HasOne("Domain.Models.ToolInfo.ToolSubtype", "ToolSubtype")
+                        .WithMany("Models")
+                        .HasForeignKey("ToolSubtypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_models_tool_subtypes_tool_subtype_id");
+
                     b.HasOne("Domain.Models.ToolInfo.ToolType", "ToolType")
                         .WithMany("Models")
                         .HasForeignKey("ToolTypeId")
@@ -1562,6 +1603,8 @@ namespace Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_models_tool_types_tool_type_id");
 
                     b.Navigation("Brand");
+
+                    b.Navigation("ToolSubtype");
 
                     b.Navigation("ToolType");
                 });
@@ -1684,12 +1727,20 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_users_companies_company_id");
 
+                    b.HasOne("Domain.Models.Files.StoredFile", "Photo")
+                        .WithMany()
+                        .HasForeignKey("PhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_users_files_photo_file_id");
+
                     b.HasOne("Domain.Models.Roles.Role", "Role")
                         .WithMany("Users")
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_users_roles_role_id");
+
+                    b.Navigation("Photo");
 
                     b.Navigation("Role");
                 });
@@ -1975,6 +2026,11 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.ToolInfo.ToolStatus", b =>
                 {
                     b.Navigation("Tools");
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolInfo.ToolSubtype", b =>
+                {
+                    b.Navigation("Models");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>

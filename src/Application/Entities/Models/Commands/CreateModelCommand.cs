@@ -15,6 +15,8 @@ namespace Application.Entities.Models.Commands
         // дізнається свій тип і бренд.
         public required Guid BrandId { get; init; }
         public required Guid ToolTypeId { get; init; }
+        // Підтип (електричний / бензиновий / ручний) — необов'язковий.
+        public Guid? ToolSubtypeId { get; init; }
     }
 
     public class CreateModelCommandHandler(
@@ -57,7 +59,11 @@ namespace Application.Entities.Models.Commands
                 var newModel = Model.New(
                     request.Title,
                     new BrandId(request.BrandId),
-                    new ToolTypeId(request.ToolTypeId));
+                    new ToolTypeId(request.ToolTypeId),
+                    isGeneric: false,
+                    toolSubtypeId: request.ToolSubtypeId.HasValue
+                        ? new ToolSubtypeId(request.ToolSubtypeId.Value)
+                        : null);
                 var result = await repository.AddAsync(newModel, cancellationToken);
                 return result;
             }

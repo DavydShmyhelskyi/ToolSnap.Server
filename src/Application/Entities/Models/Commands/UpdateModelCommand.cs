@@ -14,6 +14,8 @@ namespace Application.Entities.Models.Commands
         public required string Title { get; init; }
         public required Guid BrandId { get; init; }
         public required Guid ToolTypeId { get; init; }
+        // Підтип (електричний / бензиновий / ручний) — необов'язковий.
+        public Guid? ToolSubtypeId { get; init; }
     }
 
     public class UpdateModelCommandHandler(
@@ -55,7 +57,10 @@ namespace Application.Entities.Models.Commands
                 entity.Update(
                     request.Title,
                     new BrandId(request.BrandId),
-                    new ToolTypeId(request.ToolTypeId));
+                    new ToolTypeId(request.ToolTypeId),
+                    request.ToolSubtypeId.HasValue
+                        ? new ToolSubtypeId(request.ToolSubtypeId.Value)
+                        : null);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

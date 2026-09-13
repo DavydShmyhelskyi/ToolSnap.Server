@@ -32,9 +32,17 @@ public class ApplicationDbContextInitialiser(
 
     private static readonly string[] LocationTypes = ["склад", "об'єкт"];
 
-    // Базові категорії інструменту (техніка — окремий майбутній модуль).
+    // Тип інструмента відповідає на питання «що це»: дриль, молоток, болгарка.
     private static readonly string[] ToolTypes =
-        ["електроінструмент", "бензоінструмент", "ручний інструмент"];
+    [
+        "дриль", "шуруповерт", "перфоратор", "болгарка", "пила",
+        "молоток", "викрутка", "бетономішалка", "тример"
+    ];
+
+    // Підтип — «чим працює»: джерело живлення чи спосіб приводу. Належить
+    // моделі, бо та сама пила буває і електричною, і бензиновою.
+    private static readonly string[] ToolSubtypes =
+        ["електричний", "бензиновий", "ручний"];
 
     private static readonly string[] Brands = ["generic", "bosch", "makita", "dewalt"];
 
@@ -113,6 +121,9 @@ public class ApplicationDbContextInitialiser(
 
         createdSomething |= await SeedDictionaryAsync(
             dbContext.ToolTypes, ToolTypes, title => ToolType.New(title), t => t.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.ToolSubtypes, ToolSubtypes, title => ToolSubtype.New(title), t => t.Title);
 
         createdSomething |= await SeedDictionaryAsync(
             dbContext.Brands, Brands, title => Brand.New(title), b => b.Title);

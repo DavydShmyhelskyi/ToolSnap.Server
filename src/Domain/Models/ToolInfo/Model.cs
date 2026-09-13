@@ -15,6 +15,11 @@ namespace Domain.Models.ToolInfo
         public BrandId BrandId { get; private set; }
         public ToolTypeId ToolTypeId { get; private set; }
 
+        // Підтип (електричний / бензиновий / ручний) — властивість саме
+        // моделі: одна й та сама пила буває і електричною, і бензиновою.
+        // Необов'язковий: старі записи можуть його не мати.
+        public ToolSubtypeId? ToolSubtypeId { get; private set; }
+
         // Узагальнена модель типу ("<тип> (generic)") — заглушка для інструментів
         // і детекцій, де конкретну модель не розпізнано; створюється на вимогу.
         public bool IsGeneric { get; private set; }
@@ -22,6 +27,7 @@ namespace Domain.Models.ToolInfo
         // navigation properties
         public Brand? Brand { get; private set; }
         public ToolType? ToolType { get; private set; }
+        public ToolSubtype? ToolSubtype { get; private set; }
         public IEnumerable<Tool> Tools { get; private set; } = new List<Tool>();
         public IEnumerable<DetectedTool> DetectedTools { get; private set; } = new List<DetectedTool>();
 
@@ -30,12 +36,14 @@ namespace Domain.Models.ToolInfo
             string title,
             BrandId brandId,
             ToolTypeId toolTypeId,
+            ToolSubtypeId? toolSubtypeId,
             bool isGeneric)
         {
             Id = id;
             Title = title;
             BrandId = brandId;
             ToolTypeId = toolTypeId;
+            ToolSubtypeId = toolSubtypeId;
             IsGeneric = isGeneric;
         }
 
@@ -43,14 +51,20 @@ namespace Domain.Models.ToolInfo
             string title,
             BrandId brandId,
             ToolTypeId toolTypeId,
-            bool isGeneric = false)
-            => new(ModelId.New(), title.Trim().ToLower(), brandId, toolTypeId, isGeneric);
+            bool isGeneric = false,
+            ToolSubtypeId? toolSubtypeId = null)
+            => new(ModelId.New(), title.Trim().ToLower(), brandId, toolTypeId, toolSubtypeId, isGeneric);
 
-        public void Update(string title, BrandId brandId, ToolTypeId toolTypeId)
+        public void Update(
+            string title,
+            BrandId brandId,
+            ToolTypeId toolTypeId,
+            ToolSubtypeId? toolSubtypeId = null)
         {
             Title = title.Trim().ToLower();
             BrandId = brandId;
             ToolTypeId = toolTypeId;
+            ToolSubtypeId = toolSubtypeId;
         }
     }
 }

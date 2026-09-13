@@ -33,6 +33,14 @@ public class ModelConfiguration : IEntityTypeConfiguration<Model>
             .HasForeignKey(x => x.ToolTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Підтип необов'язковий: історичні моделі могли його не мати.
+        builder.Property(x => x.ToolSubtypeId)
+            .HasConversion(x => x!.Value, x => new ToolSubtypeId(x));
+        builder.HasOne(x => x.ToolSubtype)
+            .WithMany(t => t.Models)
+            .HasForeignKey(x => x.ToolSubtypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(x => x.IsGeneric)
             .HasDefaultValue(false)
             .IsRequired();

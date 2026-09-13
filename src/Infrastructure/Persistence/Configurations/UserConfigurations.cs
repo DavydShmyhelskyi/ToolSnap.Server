@@ -1,4 +1,5 @@
-﻿using Domain.Models.Roles;
+﻿using Domain.Models.Files;
+using Domain.Models.Roles;
 using Domain.Models.Users;
 using Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,14 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.RoleId)
             .HasConversion(x => x.Value, x => new RoleId(x))
             .IsRequired();
+
+        builder.Property(x => x.PhotoFileId)
+            .HasConversion(x => x!.Value, x => new StoredFileId(x));
+
+        builder.HasOne(x => x.Photo)
+            .WithMany()
+            .HasForeignKey(x => x.PhotoFileId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(x => x.Role)
             .WithMany(x => x.Users)

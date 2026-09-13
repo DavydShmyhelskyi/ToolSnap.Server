@@ -43,4 +43,10 @@ namespace Api.DTOs
         string NewPassword);
 
     public record SetUserFcmTokenDto(string? FcmToken);
+
+    /// <summary>Фото профілю надсилається multipart-ом.</summary>
+    public class UploadUserPhotoDto
+    {
+        public IFormFile File { get; set; } = default!;
+    }
 }

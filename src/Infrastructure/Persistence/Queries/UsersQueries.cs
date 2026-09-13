@@ -18,6 +18,7 @@ namespace Infrastructure.Persistence.Queries
         {
             var user = await context.Users
                 .Include(u => u.Role)
+                .Include(u => u.Photo)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
             

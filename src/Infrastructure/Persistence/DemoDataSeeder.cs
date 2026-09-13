@@ -61,25 +61,33 @@ public class DemoDataSeeder(
             return;
         }
 
-        var company = await dbContext.Companies.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(cancellationToken);
+        // Компанію беремо від адміністратора, а не першу-ліпшу з таблиці:
+        // після міграції багатокомпанійності в базі лежить ще й «Default
+        // Company» з backfill. Демо-дані, записані в неї, адміністратор не
+        // побачив би взагалі — фільтр тенанта відсіює чужу компанію.
+        var adminEmail = configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local";
 
-        if (company is null)
+        var admin = await dbContext.Users.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.Email == adminEmail, cancellationToken);
+
+        var companyId = admin?.CompanyId
+                        ?? (await dbContext.Companies.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(cancellationToken))?.Id;
+
+        if (companyId is null)
         {
             logger.LogWarning("Компанії немає — демо-дані не додано.");
             return;
         }
 
-        var companyId = company.Id;
+        logger.LogInformation("Додаємо демо-дані для компанії {Company}…", companyId);
 
-        logger.LogInformation("Додаємо демо-дані…");
-
-        var users = await SeedUsersAsync(companyId, cancellationToken);
-        var locations = await SeedLocationsAsync(companyId, cancellationToken);
-        var tools = await SeedToolsAsync(companyId, cancellationToken);
-        await SeedToolHistoryAsync(companyId, users, locations, tools, cancellationToken);
-        var vehicles = await SeedVehiclesAsync(companyId, cancellationToken);
-        await SeedFleetHistoryAsync(companyId, users, locations, vehicles, cancellationToken);
+        var users = await SeedUsersAsync(companyId.Value, cancellationToken);
+        var locations = await SeedLocationsAsync(companyId.Value, cancellationToken);
+        var tools = await SeedToolsAsync(companyId.Value, cancellationToken);
+        await SeedToolHistoryAsync(companyId.Value, users, locations, tools, cancellationToken);
+        var vehicles = await SeedVehiclesAsync(companyId.Value, cancellationToken);
+        await SeedFleetHistoryAsync(companyId.Value, users, locations, vehicles, cancellationToken);
 
         logger.LogInformation(
             "Демо-дані додано: {Users} працівників, {Tools} інструментів, {Vehicles} одиниць техніки.",
@@ -157,7 +165,7 @@ public class DemoDataSeeder(
 
         // Головний склад створює базовий сидер — додаємо його до списку.
         var existing = await dbContext.Locations.IgnoreQueryFilters()
-            .Where(l => !created.Select(c => c.Id).Contains(l.Id))
+            .Where(l => l.CompanyId == companyId && !created.Select(c => c.Id).Contains(l.Id))
             .ToListAsync(cancellationToken);
 
         created.AddRange(existing);
@@ -172,9 +180,7 @@ public class DemoDataSeeder(
         var brands = await dbContext.Brands.ToListAsync(cancellationToken);
         var statuses = await dbContext.ToolStatuses.ToListAsync(cancellationToken);
 
-        var power = toolTypes.First(t => t.Title == "електроінструмент");
-        var petrol = toolTypes.First(t => t.Title == "бензоінструмент");
-        var hand = toolTypes.First(t => t.Title == "ручний інструмент");
+        var subtypes = await dbContext.ToolSubtypes.ToListAsync(cancellationToken);
 
         var bosch = brands.First(b => b.Title == "bosch");
         var makita = brands.First(b => b.Title == "makita");
@@ -186,18 +192,28 @@ public class DemoDataSeeder(
         var lost = statuses.First(s => s.Title == "втрачений");
 
         // Конкретні моделі поверх узагальнених, які створює базовий сидер.
-        var models = new[]
+        // Кожна має тип (що це) і підтип (чим працює).
+        var modelPlans = new (string Title, Domain.Models.ToolInfo.BrandId Brand, string Type, string Subtype)[]
         {
-            Model.New("bosch gsb 18v-55", bosch.Id, power.Id),
-            Model.New("bosch gws 750-125", bosch.Id, power.Id),
-            Model.New("makita hp488d", makita.Id, power.Id),
-            Model.New("makita hr2470", makita.Id, power.Id),
-            Model.New("dewalt dcd778", dewalt.Id, power.Id),
-            Model.New("makita ea3203s", makita.Id, petrol.Id),
-            Model.New("makita em2650lh", makita.Id, petrol.Id),
-            Model.New("dewalt dwht51054", dewalt.Id, hand.Id),
-            Model.New("bosch professional set 40", bosch.Id, hand.Id),
+            ("bosch gsb 18v-55", bosch.Id, "дриль", "електричний"),
+            ("bosch gws 750-125", bosch.Id, "болгарка", "електричний"),
+            ("makita hp488d", makita.Id, "дриль", "електричний"),
+            ("makita hr2470", makita.Id, "перфоратор", "електричний"),
+            ("dewalt dcd778", dewalt.Id, "шуруповерт", "електричний"),
+            ("makita ea3203s", makita.Id, "пила", "бензиновий"),
+            ("makita em2650lh", makita.Id, "тример", "бензиновий"),
+            ("dewalt dwht51054", dewalt.Id, "молоток", "ручний"),
+            ("bosch professional set 40", bosch.Id, "викрутка", "ручний"),
         };
+
+        var models = modelPlans
+            .Select(plan => Model.New(
+                plan.Title,
+                plan.Brand,
+                toolTypes.First(t => t.Title == plan.Type).Id,
+                isGeneric: false,
+                toolSubtypeId: subtypes.First(t => t.Title == plan.Subtype).Id))
+            .ToArray();
 
         await dbContext.Models.AddRangeAsync(models, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);

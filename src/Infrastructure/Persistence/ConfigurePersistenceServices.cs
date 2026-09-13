@@ -178,6 +178,9 @@ public static class ConfigurePersistenceServices
         services.AddScoped<ToolTypeQueries>();
         services.AddScoped<IToolTypeQueries>(provider => provider.GetRequiredService<ToolTypeQueries>());
 
+        services.AddScoped<ToolSubtypeQueries>();
+        services.AddScoped<IToolSubtypeQueries>(provider => provider.GetRequiredService<ToolSubtypeQueries>());
+
         // PhotoSessions
         services.AddScoped<PhotoSessionsRepository>();
         services.AddScoped<IPhotoSessionsRepository>(provider => provider.GetRequiredService<PhotoSessionsRepository>());

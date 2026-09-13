@@ -1,4 +1,5 @@
-﻿using Domain.Models.Roles;
+﻿using Domain.Models.Files;
+using Domain.Models.Roles;
 using Domain.Models.ToolAssignments;
 
 namespace Domain.Models.Users
@@ -20,8 +21,12 @@ namespace Domain.Models.Users
         public DateTime? RefreshTokenExpiryTime { get; private set; }
         public string? FcmToken { get; private set; }
 
+        /// <summary>Фото профілю (необов'язкове): рядок у files.</summary>
+        public StoredFileId? PhotoFileId { get; private set; }
+
         // navigation properties
         public Role? Role { get; private set; }
+        public StoredFile? Photo { get; private set; }
         public IEnumerable<ToolAssignment> ToolAssignments { get; private set; } = new List<ToolAssignment>();
 
         private User(UserId id, string fullName, string email, bool confirmedEmail, RoleId roleId, string passwordHash, bool isActive, DateTime createdAt, double? latitude,
@@ -87,6 +92,26 @@ namespace Domain.Models.Users
         }
 
         public void SetFcmToken(string? token) => FcmToken = token;
+
+        /// <summary>
+        /// Прив'язує нове фото профілю. Навігацію обнуляємо навмисно: сутність
+        /// оновлюється у від'єднаному стані, і завантажений StoredFile інакше
+        /// потрапив би в граф як Added (спроба вставити наявний рядок).
+        /// </summary>
+        public void SetPhoto(StoredFileId fileId)
+        {
+            PhotoFileId = fileId;
+            Photo = null;
+        }
+
+        public void RemovePhoto()
+        {
+            PhotoFileId = null;
+            Photo = null;
+        }
+
+        /// <summary>Префікс сховища для фото профілю.</summary>
+        public static string PhotoStoragePrefix(UserId userId) => $"users/{userId.Value}";
 
         public void RevokeRefreshToken()
         {
