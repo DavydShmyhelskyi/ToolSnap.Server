@@ -17,6 +17,6 @@ public class ToolStatusConfiguration : IEntityTypeConfiguration<ToolStatus>
             .IsRequired();
 
         // title is the business candidate key per company
-        builder.HasIndex("CompanyId", "Title").IsUnique();
+        builder.HasIndex(s => s.Title).IsUnique();
     }
 }

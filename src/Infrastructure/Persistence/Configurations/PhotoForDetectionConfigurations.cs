@@ -1,4 +1,5 @@
-﻿using Domain.Models.PhotoSessions;
+﻿using Domain.Models.Files;
+using Domain.Models.PhotoSessions;
 using Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,9 +17,15 @@ public class PhotoForDetectionConfiguration : IEntityTypeConfiguration<PhotoForD
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new PhotoForDetectionId(x));
 
-        builder.Property(x => x.OriginalName)
-            .HasColumnType("varchar(500)")
+        // Назва файлу і шлях - у files; тут лише посилання 1:1.
+        builder.Property(x => x.FileId)
+            .HasConversion(x => x.Value, x => new StoredFileId(x))
             .IsRequired();
+        builder.HasOne(x => x.File)
+            .WithMany()
+            .HasForeignKey(x => x.FileId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.FileId).IsUnique();
 
         builder.Property(x => x.UploadDate)
             .HasConversion(new DateTimeUtcConverter())

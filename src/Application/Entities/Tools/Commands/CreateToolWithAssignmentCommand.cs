@@ -26,6 +26,7 @@ namespace Application.Entities.Tools.Commands
         public string? SerialNumber { get; init; }
 
         public required string OriginalName { get; init; }
+        public string? ContentType { get; init; }
         public required Stream FileStream { get; init; }
     }
 
@@ -55,6 +56,7 @@ namespace Application.Entities.Tools.Commands
                 modelId: request.ModelId,
                 serialNumber: request.SerialNumber,
                 originalName: request.OriginalName,
+                contentType: request.ContentType,
                 fileStream: request.FileStream,
                 cancellationToken: cancellationToken);
         }

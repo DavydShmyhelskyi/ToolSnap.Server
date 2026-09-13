@@ -81,11 +81,9 @@ namespace Application.Entities.ToolAssignments.Commands
                 var result = await repository.AddRangeAsync(created, cancellationToken);
 
                 var liabilities = result.Select(a => ToolLiability.New(
-                    a.ToolId,
                     a.Id,
                     a.UserId,
-                    toolPrices[a.ToolId.Value],
-                    a.TakenAt)).ToList();
+                    toolPrices[a.ToolId.Value])).ToList();
 
                 await liabilityRepository.AddRangeAsync(liabilities, cancellationToken);
 

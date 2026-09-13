@@ -1,4 +1,4 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolPhotos.Exceptions;
@@ -16,6 +16,7 @@ namespace Application.Entities.ToolPhotos.Commands
     public class DeleteToolPhotoCommandHandler(
         IToolPhotosQueries queries,
         IToolPhotosRepository repository,
+        IStoredFileRepository fileRepository,
         IFileStorage fileStorage)
         : IRequestHandler<DeleteToolPhotoCommand, Either<ToolPhotoException, ToolPhoto>>
     {
@@ -32,12 +33,14 @@ namespace Application.Entities.ToolPhotos.Commands
                     try
                     {
                         // 1️⃣ Видаляємо файл
-                        await fileStorage.DeleteAsync(
-                            tp.GetFilePath(),
-                            cancellationToken);
+                        if (tp.File is not null)
+                            await fileStorage.DeleteAsync(tp.File.StorageKey, cancellationToken);
 
-                        // 2️⃣ Потім видаляємо запис з БД
+                        // 2. Потім видаляємо запис з БД разом із метаданими файлу
                         await repository.DeleteAsync(tp, cancellationToken);
+
+                        if (tp.File is not null)
+                            await fileRepository.DeleteAsync(tp.File, cancellationToken);
 
                         return tp;
                     }

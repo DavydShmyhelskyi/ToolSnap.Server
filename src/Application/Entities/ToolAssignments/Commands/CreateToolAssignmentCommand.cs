@@ -1,4 +1,4 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
@@ -82,12 +82,12 @@ namespace Application.Entities.ToolAssignments.Commands
 
                 var result = await repository.AddAsync(newAssignment, cancellationToken);
 
+                // Інструмент і час видачі беруться з призначення, тому
+                // зобовʼязання зберігає лише те, що не виводиться: носія і ціну.
                 var liability = ToolLiability.New(
-                    new ToolId(request.ToolId),
                     result.Id,
                     new UserId(request.UserId),
-                    toolPrice,
-                    result.TakenAt);
+                    toolPrice);
 
                 await liabilityRepository.AddAsync(liability, cancellationToken);
 

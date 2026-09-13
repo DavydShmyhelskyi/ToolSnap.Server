@@ -1,4 +1,4 @@
-using Domain.Models.ToolPhotos;
+﻿using Domain.Models.ToolPhotos;
 
 namespace Api.DTOs
 {
@@ -6,14 +6,17 @@ namespace Api.DTOs
         Guid Id,
         string OriginalName,
         Guid ToolId,
-        DateTime UploadDate)
+        DateTime UploadDate,
+        Guid FileId)
     {
+        // Назва файлу - з files (Include(x => x.File) у ToolPhotosQueries).
         public static ToolPhotoDto FromDomain(ToolPhoto toolPhoto) =>
             new(
                 toolPhoto.Id.Value,
-                toolPhoto.OriginalName,
+                toolPhoto.File?.OriginalName ?? string.Empty,
                 toolPhoto.ToolId.Value,
-                toolPhoto.UploadDate);
+                toolPhoto.UploadDate,
+                toolPhoto.FileId.Value);
     }
 
     public class CreateToolPhotoDto

@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+п»їusing Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.PhotoSessions.Exceptions;
 using Domain.Models.PhotoSessions;
@@ -25,7 +25,7 @@ namespace Application.Entities.PhotoSessions.Commands
         {
             var actionTypeId = new ActionTypeId(request.ActionTypeId);
 
-            // Перевірка існування ActionType
+            // РџРµСЂРµРІС–СЂРєР° С–СЃРЅСѓРІР°РЅРЅСЏ ActionType
             var actionType = await actionTypeQueries.GetByIdAsync(actionTypeId, cancellationToken);
             if (actionType.IsNone)
                 return new ActionTypeNotFoundForPhotoSessionException(actionTypeId);

@@ -39,10 +39,12 @@ namespace Application.Entities.ToolPhotos.Commands
                 // 2️⃣ Читаємо всі файли з диска
                 foreach (var photo in photos)
                 {
-                    var filePath = photo.GetFilePath();
-                    var content = await fileStorage.ReadAsync(filePath, cancellationToken);
+                    if (photo.File is null)
+                        continue;
 
-                    files.Add((photo.OriginalName, content));
+                    var content = await fileStorage.ReadAsync(photo.File.StorageKey, cancellationToken);
+
+                    files.Add((photo.File.OriginalName, content));
                 }
 
                 return files;

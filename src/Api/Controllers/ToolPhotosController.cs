@@ -1,4 +1,4 @@
-using Api.DTOs;
+﻿using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -63,6 +63,7 @@ namespace Api.Controllers
                 ToolId = request.ToolId,
                 PhotoTypeId = request.PhotoTypeId,
                 OriginalName = request.File.FileName,
+                ContentType = request.File.ContentType,
                 FileStream = request.File.OpenReadStream()
             };
 

@@ -1,4 +1,4 @@
-using Domain.Models.ToolInfo;
+﻿using Domain.Models.ToolInfo;
 
 namespace Application.Entities.Models.Exceptions
 {
@@ -16,6 +16,9 @@ namespace Application.Entities.Models.Exceptions
 
     public class BrandNotFoundForModelException(BrandId brandId)
         : ModelException(ModelId.Empty(), $"Brand with id '{brandId}' was not found for the model.");
+
+    public class ToolTypeNotFoundForModelException(ToolTypeId toolTypeId)
+        : ModelException(ModelId.Empty(), $"Tool type with id '{toolTypeId}' was not found for the model.");
 
     public class UnhandledModelException(ModelId id, Exception? innerException = null)
         : ModelException(id, "Unexpected error occured", innerException);

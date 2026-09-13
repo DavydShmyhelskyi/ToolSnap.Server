@@ -1,0 +1,125 @@
+﻿using Api.DTOs;
+using Api.Modules.Errors;
+using Application.Common.Interfaces.Queries;
+using Application.Entities.VehicleAssignments.Commands;
+using Domain.Models.Users;
+using Domain.Models.Vehicles;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Api.Controllers
+{
+    [ApiController]
+    [Route("vehicle-assignments")]
+    public class VehicleAssignmentsController(
+        IVehicleOperationQueries queries,
+        ISender sender) : ControllerBase
+    {
+        [HttpGet]
+        [Authorize]
+        [ProducesResponseType(typeof(IReadOnlyList<VehicleAssignmentDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetAll(CancellationToken cancellationToken)
+        {
+            var items = await queries.GetAssignmentsAsync(cancellationToken);
+            return Ok(items.Select(VehicleAssignmentDto.FromDomain).ToList());
+        }
+
+        [HttpGet("{id:guid}")]
+        [Authorize]
+        [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<VehicleAssignmentDto>> GetById(Guid id, CancellationToken cancellationToken)
+        {
+            var item = await queries.GetAssignmentByIdAsync(new VehicleAssignmentId(id), cancellationToken);
+
+            return item.Match<ActionResult<VehicleAssignmentDto>>(
+                entity => Ok(VehicleAssignmentDto.FromDomain(entity)),
+                () => NotFound());
+        }
+
+        [HttpGet("user/{userId:guid}")]
+        [Authorize]
+        [ProducesResponseType(typeof(IReadOnlyList<VehicleAssignmentDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetByUser(
+            Guid userId,
+            CancellationToken cancellationToken)
+        {
+            var items = await queries.GetAssignmentsByUserAsync(new UserId(userId), cancellationToken);
+            return Ok(items.Select(VehicleAssignmentDto.FromDomain).ToList());
+        }
+
+        [HttpGet("vehicle/{vehicleId:guid}/active")]
+        [Authorize]
+        [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<VehicleAssignmentDto>> GetActive(
+            Guid vehicleId,
+            CancellationToken cancellationToken)
+        {
+            var item = await queries.GetActiveAssignmentAsync(new VehicleId(vehicleId), cancellationToken);
+
+            return item.Match<ActionResult<VehicleAssignmentDto>>(
+                entity => Ok(VehicleAssignmentDto.FromDomain(entity)),
+                () => NotFound());
+        }
+
+        [HttpPost]
+        [Authorize]
+        [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status201Created)]
+        public async Task<ActionResult<VehicleAssignmentDto>> Create(
+            [FromBody] CreateVehicleAssignmentDto request,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new CreateVehicleAssignmentCommand
+            {
+                VehicleId = request.VehicleId,
+                UserId = request.UserId,
+                TakenLocationId = request.TakenLocationId,
+                DueAt = request.DueAt
+            }, cancellationToken);
+
+            return result.Match<ActionResult<VehicleAssignmentDto>>(
+                entity => CreatedAtAction(nameof(GetById), new { id = entity.Id.Value }, VehicleAssignmentDto.FromDomain(entity)),
+                error => error.ToObjectResult());
+        }
+
+        [HttpPatch("{id:guid}/return")]
+        [Authorize]
+        [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
+        public async Task<ActionResult<VehicleAssignmentDto>> Return(
+            Guid id,
+            [FromBody] ReturnVehicleAssignmentDto request,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new ReturnVehicleAssignmentCommand
+            {
+                Id = id,
+                ReturnedLocationId = request.ReturnedLocationId
+            }, cancellationToken);
+
+            return result.Match<ActionResult<VehicleAssignmentDto>>(
+                entity => Ok(VehicleAssignmentDto.FromDomain(entity)),
+                error => error.ToObjectResult());
+        }
+
+        [HttpPatch("{id:guid}/due")]
+        [Authorize(Roles = "admin")]
+        [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
+        public async Task<ActionResult<VehicleAssignmentDto>> SetDue(
+            Guid id,
+            [FromBody] SetVehicleAssignmentDueDto request,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new SetVehicleAssignmentDueCommand
+            {
+                Id = id,
+                DueAt = request.DueAt
+            }, cancellationToken);
+
+            return result.Match<ActionResult<VehicleAssignmentDto>>(
+                entity => Ok(VehicleAssignmentDto.FromDomain(entity)),
+                error => error.ToObjectResult());
+        }
+    }
+}

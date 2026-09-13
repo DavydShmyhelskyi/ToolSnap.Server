@@ -51,10 +51,12 @@ namespace Application.Entities.ToolPhotos.Commands
                 var photo = photoOption.First();
 
                 // 3️⃣ Читаємо файл
-                var filePath = photo.GetFilePath();
-                var content = await fileStorage.ReadAsync(filePath, cancellationToken);
+                if (photo.File is null)
+                    return ("", Array.Empty<byte>());
 
-                return (photo.OriginalName, content);
+                var content = await fileStorage.ReadAsync(photo.File.StorageKey, cancellationToken);
+
+                return (photo.File.OriginalName, content);
             }
             catch (Exception ex)
             {

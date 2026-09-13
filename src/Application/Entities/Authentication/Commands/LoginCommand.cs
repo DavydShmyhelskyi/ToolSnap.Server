@@ -59,6 +59,8 @@ namespace Application.Entities.Authentication.Commands
                 refreshToken,
                 DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
 
+            // GetByEmailAsync повертає відстежувану сутність, тому звичайного
+            // SaveChanges досить, щоб refresh-токен потрапив у БД.
             await usersRepository.SaveChangesAsync(cancellationToken);
 
             return new AuthenticationResult(user, accessToken, refreshToken);

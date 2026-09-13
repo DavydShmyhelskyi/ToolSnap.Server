@@ -1,5 +1,4 @@
 ﻿using Application.Common.Interfaces.Queries;
-using Domain.Models.ToolAssignments;
 using Domain.Models.ToolInfo;
 using Domain.Models.Tools;
 using Domain.Models.Users;
@@ -10,14 +9,18 @@ namespace Infrastructure.Persistence.Queries
 {
     public class ToolsQueries(ApplicationDbContext context) : IToolsQueries
     {
+        // Тип і бренд інструмента живуть на моделі, тому Model підвантажується
+        // завжди: без неї ToolDto не може віддати ToolTypeId/BrandId.
+        private IQueryable<Tool> Tools => context.Tools.Include(t => t.Model);
+
         public async Task<IReadOnlyList<Tool>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.Tools.ToListAsync(cancellationToken);
+            return await Tools.ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<Tool>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
         {
-            return await context.Tools
+            return await Tools
                 .OrderBy(t => t.CreatedAt)
                 .ThenBy(t => t.Id)
                 .Skip(skip)
@@ -32,7 +35,7 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<Tool>> GetByIdsAsync(IReadOnlyCollection<ToolId> ids, CancellationToken cancellationToken)
         {
-            return await context.Tools
+            return await Tools
                 .Where(t => ids.Contains(t.Id))
                 .ToListAsync(cancellationToken);
         }
@@ -42,44 +45,41 @@ namespace Infrastructure.Persistence.Queries
         public async Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken)
         {
             return await context.Tools
-                .Where(t => t.BrandId != null)
-                .Select(t => t.BrandId!)
+                .Select(t => t.Model!.BrandId)
                 .Distinct()
                 .ToListAsync(cancellationToken);
         }
 
         public async Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken)
         {
-            var tool = await context.Tools.FirstOrDefaultAsync(t => t.Id == toolPhotoId, cancellationToken);
+            var tool = await Tools.FirstOrDefaultAsync(t => t.Id == toolPhotoId, cancellationToken);
             return tool != null ? Option<Tool>.Some(tool) : Option<Tool>.None;
         }
 
         public async Task<IReadOnlyList<Tool>> GetAllByStatusIdAsync(ToolStatusId toolStatusId, CancellationToken cancellationToken)
         {
-            return await context.Tools.Where(t => t.ToolStatusId == toolStatusId).ToListAsync(cancellationToken);
+            return await Tools.Where(t => t.ToolStatusId == toolStatusId).ToListAsync(cancellationToken);
         }
 
         public async Task<Option<Tool>> GetByTypeAsync(ToolTypeId toolTypeId, CancellationToken cancellationToken)
         {
-            var tool = await context.Tools.FirstOrDefaultAsync(t => t.ToolTypeId == toolTypeId, cancellationToken);
+            var tool = await Tools.FirstOrDefaultAsync(t => t.Model!.ToolTypeId == toolTypeId, cancellationToken);
             return tool != null ? Option<Tool>.Some(tool) : Option<Tool>.None;
         }
 
         public async Task<Option<Tool>> GetByBrandAsync(BrandId brandId, CancellationToken cancellationToken)
         {
-            var tool = await context.Tools.FirstOrDefaultAsync(t => t.BrandId == brandId, cancellationToken);
+            var tool = await Tools.FirstOrDefaultAsync(t => t.Model!.BrandId == brandId, cancellationToken);
             return tool != null ? Option<Tool>.Some(tool) : Option<Tool>.None;
         }
 
         public async Task<IReadOnlyList<Tool>> GetAllByTypeAndModelAsync(ToolTypeId toolTypeId, BrandId? brandId, ModelId? modelId, CancellationToken cancellationToken)
         {
-            var query = context.Tools
-        .AsQueryable()
-        .Where(t => t.ToolTypeId == toolTypeId);
+            var query = Tools.Where(t => t.Model!.ToolTypeId == toolTypeId);
 
             if (brandId is not null)
             {
-                query = query.Where(t => t.BrandId == brandId);
+                query = query.Where(t => t.Model!.BrandId == brandId);
             }
 
             if (modelId is not null)
@@ -101,6 +101,7 @@ namespace Infrastructure.Persistence.Queries
                     ta.ReturnedLocationId == null &&
                     ta.ReturnedDetectedToolId == null)
                 .Include(ta => ta.Tool)
+                    .ThenInclude(t => t!.Model)
                 .Select(ta => ta.Tool!)
                 .Distinct()
                 .ToListAsync(cancellationToken);
@@ -112,13 +113,11 @@ namespace Infrastructure.Persistence.Queries
            ModelId? modelId,
            CancellationToken cancellationToken)
         {
-            var query = context.Tools
-                .AsQueryable()
-                .Where(t => t.ToolTypeId == toolTypeId);
+            var query = Tools.Where(t => t.Model!.ToolTypeId == toolTypeId);
 
             if (brandId is not null)
             {
-                query = query.Where(t => t.BrandId == brandId);
+                query = query.Where(t => t.Model!.BrandId == brandId);
             }
 
             if (modelId is not null)
@@ -146,17 +145,18 @@ namespace Infrastructure.Persistence.Queries
         {
             var query = context.ToolAssignments
                 .Include(ta => ta.Tool)
+                    .ThenInclude(t => t!.Model)
                 .Where(ta =>
                     ta.UserId == userId &&
                     ta.ReturnedAt == null &&
                     ta.ReturnedLocationId == null &&
                     ta.ReturnedDetectedToolId == null &&
                     ta.Tool != null &&
-                    ta.Tool.ToolTypeId == toolTypeId);
+                    ta.Tool.Model!.ToolTypeId == toolTypeId);
 
             if (brandId is not null)
             {
-                query = query.Where(ta => ta.Tool!.BrandId == brandId);
+                query = query.Where(ta => ta.Tool!.Model!.BrandId == brandId);
             }
 
             if (modelId is not null)
@@ -171,17 +171,17 @@ namespace Infrastructure.Persistence.Queries
         }
 
         public async Task<IReadOnlyList<Tool>> GetAnyToolsByTypeAndBrandAsync(
-    ToolTypeId? toolTypeId,
-    BrandId? brandId,
-    CancellationToken cancellationToken)
+            ToolTypeId? toolTypeId,
+            BrandId? brandId,
+            CancellationToken cancellationToken)
         {
-            var query = context.Tools.AsQueryable();
+            var query = Tools;
 
             if (toolTypeId is not null)
-                query = query.Where(t => t.ToolTypeId == toolTypeId);
+                query = query.Where(t => t.Model!.ToolTypeId == toolTypeId);
 
             if (brandId is not null)
-                query = query.Where(t => t.BrandId == brandId);
+                query = query.Where(t => t.Model!.BrandId == brandId);
 
             return await query.ToListAsync(cancellationToken);
         }

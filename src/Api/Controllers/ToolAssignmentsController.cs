@@ -1,4 +1,4 @@
-using Api.DTOs;
+﻿using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -173,7 +173,10 @@ namespace Api.Controllers
             {
                 ToolAssignmentId = id,
                 LocationId = request.ReturnedLocationId,
-                ReturnedDetectedToolId = request.ReturnedDetectedToolId
+                ReturnedDetectedToolId = request.ReturnedDetectedToolId,
+                Damaged = request.Damaged,
+                CompensationAmount = request.CompensationAmount,
+                DamageNote = request.DamageNote
             };
 
             var result = await sender.Send(command, cancellationToken);

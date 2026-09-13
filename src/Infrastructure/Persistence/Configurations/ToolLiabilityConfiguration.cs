@@ -1,5 +1,4 @@
-using Domain.Models.ToolAssignments;
-using Domain.Models.Tools;
+﻿using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
 using Domain.Models.Users;
 using Infrastructure.Persistence.Converters;
@@ -16,14 +15,8 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new ToolLiabilityId(x));
 
-        builder.Property(x => x.ToolId)
-            .HasConversion(x => x.Value, x => new ToolId(x))
-            .IsRequired();
-        builder.HasOne(x => x.Tool)
-            .WithMany()
-            .HasForeignKey(x => x.ToolId)
-            .OnDelete(DeleteBehavior.Restrict);
-
+        // tool_id і assigned_at прибрано: інструмент і час видачі читаються
+        // через призначення (3НФ).
         builder.Property(x => x.ToolAssignmentId)
             .HasConversion(x => x.Value, x => new ToolAssignmentId(x))
             .IsRequired();
@@ -44,7 +37,17 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
             .HasColumnType("numeric(18,2)")
             .IsRequired();
 
-        builder.Property(x => x.AssignedAt)
+        builder.Property(x => x.Status)
+            .HasConversion<int>()
+            .IsRequired();
+
+        builder.Property(x => x.CompensationAmount)
+            .HasColumnType("numeric(18,2)");
+
+        builder.Property(x => x.Note)
+            .HasColumnType("varchar(1000)");
+
+        builder.Property(x => x.CreatedAt)
             .HasConversion(new DateTimeUtcConverter())
             .HasDefaultValueSql("timezone('utc', now())")
             .IsRequired();
@@ -53,16 +56,14 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
             .HasConversion(new DateTimeUtcConverter());
 
         builder.Ignore(x => x.IsOpen);
+        builder.Ignore(x => x.IsDebt);
 
-        // Open-liability lookups: by assignment on every tool return,
-        // by user for the valuation/overdue reports. Plain FK indexes are
-        // re-declared so they are kept alongside the filtered ones.
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_tool_assignment_id")
             .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
-        // UNIQUE enforces the business rule "at most one OPEN liability per
-        // assignment" (return-flow reads it as Option). Historical 1:N stays
-        // possible - closed liabilities are outside the filter - so a future
-        // transfer fix can close A's liability and open B's on the same assignment.
+
+        // Одне ВІДКРИТЕ зобовʼязання на призначення. Історія 1:N лишається
+        // можливою: при передачі старе закривається (Transferred), нове
+        // відкривається на нового носія — обидва на тому самому призначенні.
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_assignment_open")
             .HasDatabaseName("ix_tool_liabilities_assignment_open")
             .HasFilter("closed_at IS NULL")
@@ -70,8 +71,13 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
 
         builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id")
             .HasDatabaseName("ix_tool_liabilities_user_id");
-        builder.HasIndex(new[] { "CompanyId", "UserId" }, "ix_tool_liabilities_user_id_open")
+        builder.HasIndex(new[] { "UserId" }, "ix_tool_liabilities_user_id_open")
             .HasDatabaseName("ix_tool_liabilities_user_id_open")
             .HasFilter("closed_at IS NULL");
+
+        // Звіт "борги": пошкоджено/загублено і ще не погашено.
+        builder.HasIndex(new[] { "Status" }, "ix_tool_liabilities_debt_open")
+            .HasDatabaseName("ix_tool_liabilities_debt_open")
+            .HasFilter("closed_at IS NULL AND status IN (3, 4)");
     }
 }

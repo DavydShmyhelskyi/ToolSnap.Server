@@ -14,27 +14,20 @@ public class ToolConfiguration : IEntityTypeConfiguration<Tool>
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new ToolId(x));
 
-        builder.Property(x => x.ToolTypeId)
-            .HasConversion(x => x.Value, x => new ToolTypeId(x))
-            .IsRequired();
-        builder.HasOne(x => x.ToolType)
-            .WithMany(x => x.Tools)
-            .HasForeignKey(x => x.ToolTypeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.Property(x => x.BrandId)
-            .HasConversion(x => x.Value, x => new BrandId(x));
-        builder.HasOne(x => x.Brand)
-            .WithMany(x => x.Tools)
-            .HasForeignKey(x => x.BrandId)
-            .OnDelete(DeleteBehavior.SetNull);
-
+        // Єдиний звʼязок із каталогом. Тип і бренд — через Model, тому ModelId
+        // обовʼязковий; інструмент без розпізнаної моделі отримує узагальнену
+        // модель свого типу (Model.IsGeneric).
         builder.Property(x => x.ModelId)
-            .HasConversion(x => x.Value, x => new ModelId(x));
+            .HasConversion(x => x.Value, x => new ModelId(x))
+            .IsRequired();
         builder.HasOne(x => x.Model)
             .WithMany(x => x.Tools)
             .HasForeignKey(x => x.ModelId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Обчислювані проєкції — не колонки.
+        builder.Ignore(x => x.ToolTypeId);
+        builder.Ignore(x => x.BrandId);
 
         builder.Property(x => x.SerialNumber)
             .HasColumnType("varchar(255)");

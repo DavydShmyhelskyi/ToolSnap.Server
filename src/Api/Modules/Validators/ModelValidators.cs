@@ -14,6 +14,12 @@ namespace Api.Modules.Validators
                 .WithMessage("Title cannot consist only of whitespace.")
                 .MinimumLength(2).WithMessage("Title must be at least 2 characters long.")
                 .MaximumLength(100).WithMessage("Title must not exceed 100 characters.");
+
+            RuleFor(x => x.BrandId)
+                .NotEmpty().WithMessage("BrandId is required.");
+
+            RuleFor(x => x.ToolTypeId)
+                .NotEmpty().WithMessage("ToolTypeId is required.");
         }
     }
 
@@ -28,6 +34,12 @@ namespace Api.Modules.Validators
                 .WithMessage("Title cannot consist only of whitespace.")
                 .MinimumLength(2).WithMessage("Title must be at least 2 characters long.")
                 .MaximumLength(100).WithMessage("Title must not exceed 100 characters.");
+
+            RuleFor(x => x.BrandId)
+                .NotEmpty().WithMessage("BrandId is required.");
+
+            RuleFor(x => x.ToolTypeId)
+                .NotEmpty().WithMessage("ToolTypeId is required.");
         }
     }
 }

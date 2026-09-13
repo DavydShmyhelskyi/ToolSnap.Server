@@ -22,27 +22,24 @@ public class DetectedToolConfiguration : IEntityTypeConfiguration<DetectedTool>
             .HasForeignKey(x => x.PhotoSessionId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(x => x.ToolTypeId)
-            .HasConversion(x => x.Value, x => new ToolTypeId(x))
-            .IsRequired();
-        builder.HasOne(x => x.ToolType)
-            .WithMany(x => x.DetectedTools)
-            .HasForeignKey(x => x.ToolTypeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.Property(x => x.BrandId)
-            .HasConversion(x => x.Value, x => new BrandId(x));
-        builder.HasOne(x => x.Brand)
-            .WithMany(x => x.DetectedTools)
-            .HasForeignKey(x => x.BrandId)
-            .OnDelete(DeleteBehavior.SetNull);
-
+        // Резолв детекції в каталог: тип і бренд читаються через Model.
         builder.Property(x => x.ModelId)
-            .HasConversion(x => x.Value, x => new ModelId(x));
+            .HasConversion(x => x!.Value, x => new ModelId(x));
         builder.HasOne(x => x.Model)
             .WithMany(x => x.DetectedTools)
             .HasForeignKey(x => x.ModelId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Ignore(x => x.ToolTypeId);
+        builder.Ignore(x => x.BrandId);
+
+        // Сира відповідь Gemini (до резолву) — текст, не FK.
+        builder.Property(x => x.TypeText)
+            .HasColumnType("varchar(255)");
+        builder.Property(x => x.BrandText)
+            .HasColumnType("varchar(255)");
+        builder.Property(x => x.ModelText)
+            .HasColumnType("varchar(500)");
 
         builder.Property(x => x.SerialNumber)
             .HasColumnType("varchar(255)");
@@ -52,5 +49,8 @@ public class DetectedToolConfiguration : IEntityTypeConfiguration<DetectedTool>
 
         builder.Property(x => x.RedFlagged)
             .IsRequired();
+
+        builder.HasIndex(x => x.ModelId)
+            .HasDatabaseName("ix_detected_tools_model_id");
     }
 }

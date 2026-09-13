@@ -1,7 +1,8 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.PhotoForDetections.Exceptions;
+using Domain.Models.Files;
 using Domain.Models.PhotoSessions;
 using LanguageExt;
 using MediatR;
@@ -13,11 +14,13 @@ namespace Application.Entities.PhotoForDetections.Commands
     {
         public required Guid PhotoSessionId { get; init; }
         public required string OriginalName { get; init; }
+        public string? ContentType { get; init; }
         public required Stream FileStream { get; init; }
     }
 
     public class CreatePhotoForDetectionCommandHandler(
     IPhotoForDetectionRepository repository,
+    IStoredFileRepository fileRepository,
     IPhotoSessionsQueries photoSessionQueries,
     IFileStorage fileStorage)
     : IRequestHandler<CreatePhotoForDetectionCommand, Either<PhotoForDetectionException, PhotoForDetection>>
@@ -40,26 +43,36 @@ namespace Application.Entities.PhotoForDetections.Commands
             PhotoSessionId photoSessionId,
             CancellationToken cancellationToken)
         {
-            var entity = PhotoForDetection.New(
-                photoSessionId,
-                request.OriginalName);
+            PhotoForDetection? entity = null;
 
             try
             {
-                // 1?? �������� upload
+                // Метадані файлу - у files; звідти й шлях у сховищі.
+                var file = StoredFile.New(
+                    PhotoForDetection.StoragePrefix(photoSessionId),
+                    request.OriginalName,
+                    request.ContentType,
+                    request.FileStream.CanSeek ? request.FileStream.Length : 0);
+
+                await fileRepository.AddAsync(file, cancellationToken);
+
+                entity = PhotoForDetection.New(photoSessionId, file.Id);
+
+                // 1?? Спочатку upload
                 await fileStorage.UploadAsync(
                     request.FileStream,
-                    entity.GetFilePath(),
+                    file.StorageKey,
                     cancellationToken);
 
-                // 2?? ���� ���������� � ��
+                // 2?? Потім збереження в БД
                 await repository.AddAsync(entity, cancellationToken);
 
                 return entity;
             }
             catch (Exception ex)
             {
-                return new UnhandledPhotoForDetectionException(entity.Id, ex);
+                return new UnhandledPhotoForDetectionException(
+                    entity?.Id ?? PhotoForDetectionId.Empty(), ex);
             }
         }
     }

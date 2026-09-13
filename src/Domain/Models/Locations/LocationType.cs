@@ -1,9 +1,9 @@
 ﻿namespace Domain.Models.Locations
 {
-    public class LocationType : ITenantOwned
+    public class LocationType
     {
         public LocationTypeId Id { get; }
-        public Guid CompanyId { get; set; }
+        // Глобальний довідник: типи локацій спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; private set; }
 
         // navigation properties

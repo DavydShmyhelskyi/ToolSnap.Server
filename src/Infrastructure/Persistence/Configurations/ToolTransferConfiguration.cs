@@ -1,5 +1,4 @@
-using Domain.Models.ToolAssignments;
-using Domain.Models.Tools;
+﻿using Domain.Models.ToolAssignments;
 using Domain.Models.ToolTransfers;
 using Domain.Models.Users;
 using Infrastructure.Persistence.Converters;
@@ -16,14 +15,7 @@ public class ToolTransferConfiguration : IEntityTypeConfiguration<ToolTransfer>
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new ToolTransferId(x));
 
-        builder.Property(x => x.ToolId)
-            .HasConversion(x => x.Value, x => new ToolId(x))
-            .IsRequired();
-        builder.HasOne(x => x.Tool)
-            .WithMany()
-            .HasForeignKey(x => x.ToolId)
-            .OnDelete(DeleteBehavior.Restrict);
-
+        // tool_id прибрано: інструмент відомий через призначення (3НФ).
         builder.Property(x => x.ToolAssignmentId)
             .HasConversion(x => x.Value, x => new ToolAssignmentId(x))
             .IsRequired();
@@ -59,5 +51,10 @@ public class ToolTransferConfiguration : IEntityTypeConfiguration<ToolTransfer>
 
         builder.Property(x => x.RespondedAt)
             .HasConversion(new DateTimeUtcConverter());
+
+        builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_transfers_tool_assignment_id")
+            .HasDatabaseName("ix_tool_transfers_tool_assignment_id");
+        builder.HasIndex(new[] { "ToUserId", "Status" }, "ix_tool_transfers_inbox")
+            .HasDatabaseName("ix_tool_transfers_inbox");
     }
 }

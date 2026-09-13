@@ -1,10 +1,10 @@
-using Domain.Models.ToolTransfers;
+﻿using Domain.Models.ToolTransfers;
 
 namespace Api.DTOs
 {
     public record ToolTransferDto(
         Guid Id,
-        Guid ToolId,
+        Guid? ToolId,
         Guid ToolAssignmentId,
         Guid FromUserId,
         Guid ToUserId,
@@ -15,7 +15,8 @@ namespace Api.DTOs
         public static ToolTransferDto FromDomain(ToolTransfer transfer) =>
             new(
                 transfer.Id.Value,
-                transfer.ToolId.Value,
+                // Інструмент - через призначення (власного tool_id немає).
+                transfer.ToolAssignment?.ToolId.Value,
                 transfer.ToolAssignmentId.Value,
                 transfer.FromUserId.Value,
                 transfer.ToUserId.Value,

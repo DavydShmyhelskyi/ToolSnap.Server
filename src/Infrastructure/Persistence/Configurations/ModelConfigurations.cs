@@ -16,17 +16,36 @@ public class ModelConfiguration : IEntityTypeConfiguration<Model>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // Model title unique per company (Gemini and mobile resolve models by
-        // bare title within one company's catalog). If per-brand uniqueness is
-        // ever wanted instead, switch to (CompanyId, BrandId, Title).
-        builder.HasIndex("CompanyId", "Title").IsUnique();
-
+        // Модель — єдина точка звʼязку з брендом і типом, тому обидва обовʼязкові.
         builder.Property(x => x.BrandId)
-            .HasConversion(x => x!.Value, x => new BrandId(x));
-
+            .HasConversion(x => x.Value, x => new BrandId(x))
+            .IsRequired();
         builder.HasOne(x => x.Brand)
             .WithMany(b => b.Models)
             .HasForeignKey(x => x.BrandId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.ToolTypeId)
+            .HasConversion(x => x.Value, x => new ToolTypeId(x))
+            .IsRequired();
+        builder.HasOne(x => x.ToolType)
+            .WithMany(t => t.Models)
+            .HasForeignKey(x => x.ToolTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.IsGeneric)
+            .HasDefaultValue(false)
+            .IsRequired();
+
+        // Назва моделі унікальна в межах (бренд, тип): "gs-180" від Bosch
+        // і від Makita — різні моделі. Довідник глобальний, тому без компанії.
+        builder.HasIndex(new[] { "BrandId", "ToolTypeId", "Title" }, "ux_models_brand_type_title").IsUnique();
+
+        // Узагальнена модель — рівно одна на пару (бренд, тип).
+        builder.HasIndex(new[] { "BrandId", "ToolTypeId" }, "ux_models_generic_per_type")
+            .IsUnique()
+            .HasFilter("is_generic = true");
+
+        builder.HasIndex(new[] { "ToolTypeId", "BrandId" }, "ix_models_type_brand");
     }
 }

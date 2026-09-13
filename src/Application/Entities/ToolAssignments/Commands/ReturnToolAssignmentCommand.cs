@@ -1,4 +1,4 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
@@ -15,6 +15,12 @@ namespace Application.Entities.ToolAssignments.Commands
         public required Guid ToolAssignmentId { get; init; }
         public required Guid LocationId { get; init; }
         public required Guid ReturnedDetectedToolId { get; init; }
+
+        // Повернення з пошкодженням: призначення закривається, а матеріальна
+        // відповідальність лишається відкритим боргом (Damaged).
+        public bool Damaged { get; init; }
+        public decimal? CompensationAmount { get; init; }
+        public string? DamageNote { get; init; }
     }
 
     public class ReturnToolAssignmentCommandHandler(
@@ -48,7 +54,7 @@ namespace Application.Entities.ToolAssignments.Commands
                 return new DetectedToolNotFoundForToolAssignmentException(detectedToolId);
 
             return await toolAssignment.MatchAsync(
-                ta => SetReturnedLocation(ta, toolAssignmentId, locationId, detectedToolId, cancellationToken),
+                ta => SetReturnedLocation(ta, toolAssignmentId, locationId, detectedToolId, request, cancellationToken),
                 () => new ToolAssignmentNotFoundException(toolAssignmentId));
         }
 
@@ -57,6 +63,7 @@ namespace Application.Entities.ToolAssignments.Commands
             ToolAssignmentId toolAssignmentId,
             LocationId returnedLocationId,
             DetectedToolId returnedDetectedToolId,
+            ReturnToolAssignmentCommand request,
             CancellationToken cancellationToken)
         {
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
@@ -68,7 +75,11 @@ namespace Application.Entities.ToolAssignments.Commands
                 var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(toolAssignmentId, cancellationToken);
                 await liabilityOpt.IfSomeAsync(async liability =>
                 {
-                    liability.Close();
+                    if (request.Damaged)
+                        liability.MarkDamaged(request.CompensationAmount, request.DamageNote);
+                    else
+                        liability.CloseAsReturned();
+
                     await liabilityRepository.UpdateAsync(liability, cancellationToken);
                 });
 

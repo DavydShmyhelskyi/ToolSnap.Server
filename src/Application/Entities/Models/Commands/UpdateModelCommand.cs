@@ -12,12 +12,14 @@ namespace Application.Entities.Models.Commands
     {
         public required Guid ModelId { get; init; }
         public required string Title { get; init; }
-        public Guid? BrandId { get; init; }
+        public required Guid BrandId { get; init; }
+        public required Guid ToolTypeId { get; init; }
     }
 
     public class UpdateModelCommandHandler(
         IModelQueries queries,
         IBrandQueries brandQueries,
+        IToolTypeQueries toolTypeQueries,
         IModelRepository repository)
         : IRequestHandler<UpdateModelCommand, Either<ModelException, Model>>
     {
@@ -25,13 +27,15 @@ namespace Application.Entities.Models.Commands
             UpdateModelCommand request,
             CancellationToken cancellationToken)
         {
-            if (request.BrandId.HasValue)
-            {
-                var brandId = new BrandId(request.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForModelException(brandId);
-            }
+            var brandId = new BrandId(request.BrandId);
+            var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
+            if (brand.IsNone)
+                return new BrandNotFoundForModelException(brandId);
+
+            var toolTypeId = new ToolTypeId(request.ToolTypeId);
+            var toolType = await toolTypeQueries.GetByIdAsync(toolTypeId, cancellationToken);
+            if (toolType.IsNone)
+                return new ToolTypeNotFoundForModelException(toolTypeId);
 
             var id = new ModelId(request.ModelId);
             var entity = await queries.GetByIdAsync(id, cancellationToken);
@@ -48,8 +52,10 @@ namespace Application.Entities.Models.Commands
         {
             try
             {
-                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
-                entity.Update(request.Title, brandId);
+                entity.Update(
+                    request.Title,
+                    new BrandId(request.BrandId),
+                    new ToolTypeId(request.ToolTypeId));
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

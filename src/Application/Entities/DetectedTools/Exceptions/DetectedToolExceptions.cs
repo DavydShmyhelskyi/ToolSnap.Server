@@ -1,4 +1,4 @@
-using Domain.Models.PhotoSessions;
+﻿using Domain.Models.PhotoSessions;
 using Domain.Models.DetectedTools;
 using Domain.Models.ToolInfo;
 
@@ -33,6 +33,14 @@ namespace Application.Entities.DetectedTools.Exceptions
 
     public class ModelNotFoundForDetectedToolException(ModelId modelId)
         : DetectedToolException(DetectedToolId.Empty(), $"Model with id '{modelId}' was not found. Cannot create detected tool.")
+    {
+        public ModelId ModelId { get; } = modelId;
+    }
+
+    // Модель суперечить присланому типу/бренду: тип і бренд детекції визначає
+    // саме модель, тому розбіжність - помилка запиту.
+    public class ModelMismatchForDetectedToolException(ModelId modelId)
+        : DetectedToolException(DetectedToolId.Empty(), $"Model '{modelId}' does not match the detected tool type or brand.")
     {
         public ModelId ModelId { get; } = modelId;
     }

@@ -1,5 +1,6 @@
 ﻿using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.DetectedTools.Exceptions;
 using Domain.Models.DetectedTools;
 using Domain.Models.PhotoSessions;
@@ -7,7 +8,6 @@ using Domain.Models.ToolInfo;
 using LanguageExt;
 using MediatR;
 using static LanguageExt.Prelude;
-using Unit = LanguageExt.Unit;
 
 namespace Application.Entities.DetectedTools.Commands
 {
@@ -17,6 +17,9 @@ namespace Application.Entities.DetectedTools.Commands
         public required Guid ToolTypeId { get; init; }
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
+        public string? TypeText { get; init; }
+        public string? BrandText { get; init; }
+        public string? ModelText { get; init; }
         public string? SerialNumber { get; init; }
         public required float Confidence { get; init; }
         public required bool RedFlagged { get; init; }
@@ -31,29 +34,45 @@ namespace Application.Entities.DetectedTools.Commands
     public class CreateDetectedToolsCommandHandler(
         IDetectedToolRepository repository,
         IPhotoSessionsQueries photoSessionQueries,
-        IToolTypeQueries toolTypeQueries,
-        IBrandQueries brandQueries,
-        IModelQueries modelQueries)
+        IModelResolver modelResolver)
         : IRequestHandler<CreateDetectedToolsCommand, Either<DetectedToolException, IReadOnlyList<DetectedTool>>>
     {
         public async Task<Either<DetectedToolException, IReadOnlyList<DetectedTool>>> Handle(
             CreateDetectedToolsCommand request,
             CancellationToken cancellationToken)
         {
-
             var created = new List<DetectedTool>(request.Items.Count);
 
             try
             {
                 foreach (var item in request.Items)
                 {
-                    var validationResult = await ValidateItem(item, cancellationToken);
+                    var photoSessionId = new PhotoSessionId(item.PhotoSessionId);
 
-                    if (validationResult.IsLeft)
-                        return validationResult.LeftToSeq().First(); // повертаємо першу помилку
+                    var photoSession = await photoSessionQueries.GetByIdAsync(photoSessionId, cancellationToken);
+                    if (photoSession.IsNone)
+                        return new PhotoSessionNotFoundForDetectedToolException(photoSessionId);
 
-                    var detectedTool = CreateEntity(item);
-                    created.Add(detectedTool);
+                    var resolved = await modelResolver.ResolveAsync(
+                        new ToolTypeId(item.ToolTypeId),
+                        item.BrandId.HasValue ? new BrandId(item.BrandId.Value) : null,
+                        item.ModelId.HasValue ? new ModelId(item.ModelId.Value) : null,
+                        cancellationToken);
+
+                    if (resolved.IsLeft)
+                        return resolved.LeftToSeq().First().ToDetectedToolException();
+
+                    var model = resolved.RightToSeq().First();
+
+                    created.Add(DetectedTool.New(
+                        photoSessionId,
+                        model.Id,
+                        item.TypeText,
+                        item.BrandText,
+                        item.ModelText,
+                        item.SerialNumber,
+                        item.Confidence,
+                        item.RedFlagged));
                 }
 
                 var result = await repository.AddRangeAsync(created, cancellationToken);
@@ -63,57 +82,6 @@ namespace Application.Entities.DetectedTools.Commands
             {
                 return new UnhandledDetectedToolException(DetectedToolId.Empty(), ex);
             }
-        }
-
-        private async Task<Either<DetectedToolException, Unit>> ValidateItem(
-            CreateDetectedToolsCommandItem item,
-            CancellationToken cancellationToken)
-        {
-            var photoSessionId = new PhotoSessionId(item.PhotoSessionId);
-            var toolTypeId = new ToolTypeId(item.ToolTypeId);
-
-            var photoSession = await photoSessionQueries.GetByIdAsync(photoSessionId, cancellationToken);
-            if (photoSession.IsNone)
-                return new PhotoSessionNotFoundForDetectedToolException(photoSessionId);
-
-            var toolType = await toolTypeQueries.GetByIdAsync(toolTypeId, cancellationToken);
-            if (toolType.IsNone)
-                return new ToolTypeNotFoundForDetectedToolException(toolTypeId);
-
-            if (item.BrandId.HasValue)
-            {
-                var brandId = new BrandId(item.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForDetectedToolException(brandId);
-            }
-
-            if (item.ModelId.HasValue)
-            {
-                var modelId = new ModelId(item.ModelId.Value);
-                var model = await modelQueries.GetByIdAsync(modelId, cancellationToken);
-                if (model.IsNone)
-                    return new ModelNotFoundForDetectedToolException(modelId);
-            }
-
-            return Unit.Default;
-        }
-
-        private static DetectedTool CreateEntity(CreateDetectedToolsCommandItem item)
-        {
-            var toolTypeId = new ToolTypeId(item.ToolTypeId);
-            var photoSessionId = new PhotoSessionId(item.PhotoSessionId);
-            var brandId = item.BrandId.HasValue ? new BrandId(item.BrandId.Value) : null;
-            var modelId = item.ModelId.HasValue ? new ModelId(item.ModelId.Value) : null;
-
-            return DetectedTool.New(
-                toolTypeId,
-                photoSessionId,
-                brandId,
-                modelId,
-                item.SerialNumber,
-                item.Confidence,
-                item.RedFlagged);
         }
     }
 }

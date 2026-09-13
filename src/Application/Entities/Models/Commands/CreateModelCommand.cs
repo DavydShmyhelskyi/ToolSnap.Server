@@ -11,12 +11,16 @@ namespace Application.Entities.Models.Commands
     public record CreateModelCommand : IRequest<Either<ModelException, Model>>
     {
         public required string Title { get; init; }
-        public Guid? BrandId { get; init; }
+        // Бренд і тип обовязкові: модель - єдина точка, звідки інструмент
+        // дізнається свій тип і бренд.
+        public required Guid BrandId { get; init; }
+        public required Guid ToolTypeId { get; init; }
     }
 
     public class CreateModelCommandHandler(
         IModelQueries queries,
         IBrandQueries brandQueries,
+        IToolTypeQueries toolTypeQueries,
         IModelRepository repository)
         : IRequestHandler<CreateModelCommand, Either<ModelException, Model>>
     {
@@ -24,15 +28,20 @@ namespace Application.Entities.Models.Commands
             CreateModelCommand request,
             CancellationToken cancellationToken)
         {
-            if (request.BrandId.HasValue)
-            {
-                var brandId = new BrandId(request.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForModelException(brandId);
-            }
+            var brandId = new BrandId(request.BrandId);
+            var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
+            if (brand.IsNone)
+                return new BrandNotFoundForModelException(brandId);
 
-            var existing = await queries.GetByTitleAsync(request.Title, cancellationToken);
+            var toolTypeId = new ToolTypeId(request.ToolTypeId);
+            var toolType = await toolTypeQueries.GetByIdAsync(toolTypeId, cancellationToken);
+            if (toolType.IsNone)
+                return new ToolTypeNotFoundForModelException(toolTypeId);
+
+            // Ключ моделі - (бренд, тип, назва): "gs-180" від різних брендів
+            // це різні моделі, тому глобальна перевірка по назві більше не діє.
+            var existing = await queries.GetByBrandTypeTitleAsync(
+                brandId, toolTypeId, request.Title.Trim().ToLower(), cancellationToken);
 
             return await existing.MatchAsync(
                 m => new ModelAlreadyExistsException(m.Id),
@@ -45,8 +54,10 @@ namespace Application.Entities.Models.Commands
         {
             try
             {
-                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
-                var newModel = Model.New(request.Title, brandId);
+                var newModel = Model.New(
+                    request.Title,
+                    new BrandId(request.BrandId),
+                    new ToolTypeId(request.ToolTypeId));
                 var result = await repository.AddAsync(newModel, cancellationToken);
                 return result;
             }

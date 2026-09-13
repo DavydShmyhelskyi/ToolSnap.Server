@@ -1,17 +1,14 @@
-﻿using Domain.Models.DetectedTools;
-using Domain.Models.Tools;
-
-namespace Domain.Models.ToolInfo
+﻿namespace Domain.Models.ToolInfo
 {
-    public class ToolType : ITenantOwned
+    public class ToolType
     {
         public ToolTypeId Id { get; set; }
-        public Guid CompanyId { get; set; }
+        // Глобальний довідник: типи спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; set; }
 
         // navigation properties
-        public IEnumerable<Tool> Tools { get; private set; } = new List<Tool>();
-        public IEnumerable<DetectedTool> DetectedTools { get; private set; } = new List<DetectedTool>();
+        // Інструменти/детекції пов'язані з типом лише через Model (3НФ).
+        public IEnumerable<Model> Models { get; private set; } = new List<Model>();
 
         public ToolType(ToolTypeId id, string title)
         {

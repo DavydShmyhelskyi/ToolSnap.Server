@@ -1,17 +1,13 @@
-﻿using Domain.Models.Tools;
-using Domain.Models.DetectedTools;
-
-namespace Domain.Models.ToolInfo
+﻿namespace Domain.Models.ToolInfo
 {
-    public class Brand : ITenantOwned
+    public class Brand
     {
         public BrandId Id { get; set; }
-        public Guid CompanyId { get; set; }
+        // Глобальний довідник: бренди спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; set; }
 
         // navigation properties
-        public IEnumerable<Tool> Tools { get; private set; } = new List<Tool>();
-        public IEnumerable<DetectedTool> DetectedTools { get; private set; } = new List<DetectedTool>();
+        // Інструменти/детекції звʼязані з брендом лише через Model (3НФ).
         public IEnumerable<Model> Models { get; private set; } = new List<Model>();
 
         public Brand(BrandId id, string title)

@@ -16,6 +16,7 @@ namespace Application.Entities.PhotoForDetections.Commands
     public class DeletePhotoForDetectionCommandHandler(
     IPhotoForDetectionQueries queries,
     IPhotoForDetectionRepository repository,
+    IStoredFileRepository fileRepository,
     IFileStorage fileStorage)
     : IRequestHandler<DeletePhotoForDetectionCommand, Either<PhotoForDetectionException, PhotoForDetection>>
     {
@@ -32,12 +33,14 @@ namespace Application.Entities.PhotoForDetections.Commands
                     try
                     {
                         // 1️⃣ Спочатку видаляємо файл
-                        await fileStorage.DeleteAsync(
-                            entity.GetFilePath(),
-                            cancellationToken);
+                        if (entity.File is not null)
+                            await fileStorage.DeleteAsync(entity.File.StorageKey, cancellationToken);
 
                         // 2️⃣ Потім запис у БД
                         await repository.DeleteAsync(entity, cancellationToken);
+
+                        if (entity.File is not null)
+                            await fileRepository.DeleteAsync(entity.File, cancellationToken);
 
                         return entity;
                     }

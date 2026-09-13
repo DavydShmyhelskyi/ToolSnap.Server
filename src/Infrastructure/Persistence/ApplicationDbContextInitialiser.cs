@@ -1,22 +1,302 @@
+﻿using Domain.Models.Companies;
+using Domain.Models.Locations;
+using Domain.Models.PhotoSessions;
+using Domain.Models.Roles;
+using Domain.Models.ToolInfo;
+using Domain.Models.ToolPhotos;
+using Domain.Models.Users;
+using Domain.Models.Vehicles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Persistence;
 
 public class ApplicationDbContextInitialiser(
     ILogger<ApplicationDbContextInitialiser> logger,
-    ApplicationDbContext dbContext)
+    ApplicationDbContext dbContext,
+    IConfiguration configuration)
 {
+    // Ролі, на які спирається код: RegisterCommand шукає "admin",
+    // веб-панель мапить owner/admin/worker (ToolSnap.Admin/src/utils/roles.js).
+    private static readonly string[] Roles = ["owner", "admin", "worker"];
+
+    // Назви, за якими клієнти шукають довідники ПО ТЕКСТУ, тому їх не можна
+    // перекладати: мобільний бере action-types/by-title/{take|return} і
+    // tool-photos/file?photoTypeTitle=front.
+    private static readonly string[] ActionTypes = ["take", "return"];
+    private static readonly string[] PhotoTypes = ["front", "back"];
+
+    private static readonly string[] ToolStatuses =
+        ["доступний", "використовується", "на обслуговуванні", "втрачений"];
+
+    private static readonly string[] LocationTypes = ["склад", "об'єкт"];
+
+    // Базові категорії інструменту (техніка — окремий майбутній модуль).
+    private static readonly string[] ToolTypes =
+        ["електроінструмент", "бензоінструмент", "ручний інструмент"];
+
+    private static readonly string[] Brands = ["generic", "bosch", "makita", "dewalt"];
+
+    // ---- Модуль техніки -----------------------------------------------------
+    // Бренди техніки ведуться окремо від брендів інструменту.
+    private static readonly string[] VehicleBrands =
+        ["generic", "mercedes-benz", "man", "volvo", "scania", "ford", "jcb", "caterpillar", "komatsu"];
+
+    private static readonly string[] VehicleStatuses =
+        ["в роботі", "на то", "в ремонті", "простій", "списана"];
+
+    private static readonly string[] VehicleDocumentTypes =
+        ["осцпв", "каско", "техпаспорт", "дозвіл", "тахограф"];
+
+    // Категорія визначає, чим міряється напрацювання: дорожня техніка -
+    // кілометрами, спецтехніка - мотогодинами, причепи не міряються.
+    private static readonly (string Title, VehicleUsageUnit Unit)[] VehicleCategories =
+    [
+        ("бус", VehicleUsageUnit.Kilometers),
+        ("мікроавтобус", VehicleUsageUnit.Kilometers),
+        ("вантажівка", VehicleUsageUnit.Kilometers),
+        ("сідловий тягач", VehicleUsageUnit.Kilometers),
+        ("самоскид", VehicleUsageUnit.Kilometers),
+        ("фургон", VehicleUsageUnit.Kilometers),
+        ("легковий", VehicleUsageUnit.Kilometers),
+        ("причіп", VehicleUsageUnit.None),
+        ("напівпричіп", VehicleUsageUnit.None),
+        ("автокран", VehicleUsageUnit.EngineHours),
+        ("автовишка", VehicleUsageUnit.EngineHours),
+        ("бетонозмішувач", VehicleUsageUnit.Kilometers),
+        ("екскаватор", VehicleUsageUnit.EngineHours),
+        ("екскаватор-навантажувач", VehicleUsageUnit.EngineHours),
+        ("бульдозер", VehicleUsageUnit.EngineHours),
+        ("фронтальний навантажувач", VehicleUsageUnit.EngineHours),
+        ("автогрейдер", VehicleUsageUnit.EngineHours),
+        ("каток", VehicleUsageUnit.EngineHours),
+        ("трактор", VehicleUsageUnit.EngineHours),
+    ];
+
     public async Task InitialiseAsync()
     {
         try
         {
             await dbContext.Database.MigrateAsync();
+            await SeedAsync();
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "An error occurred while initialising the database.");
             throw;
         }
+    }
+
+    /// <summary>
+    /// Стартові дані для порожньої БД. Ідемпотентний: кожен запис додається лише
+    /// якщо такого ще немає, тому метод безпечно виконувати на кожному старті.
+    /// </summary>
+    public async Task SeedAsync()
+    {
+        var createdSomething = false;
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.Roles, Roles, title => Role.New(title), r => r.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.ActionTypes, ActionTypes, title => ActionType.New(title), a => a.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.PhotoTypes, PhotoTypes, title => PhotoType.New(title), p => p.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.ToolStatuses, ToolStatuses, title => ToolStatus.New(title), s => s.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.LocationTypes, LocationTypes, title => LocationType.New(title), t => t.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.ToolTypes, ToolTypes, title => ToolType.New(title), t => t.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.Brands, Brands, title => Brand.New(title), b => b.Title);
+
+        createdSomething |= await SeedGenericModelsAsync();
+
+        // ---- довідники техніки ----
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.VehicleBrands, VehicleBrands, title => VehicleBrand.New(title), b => b.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.VehicleStatuses, VehicleStatuses, title => VehicleStatus.New(title), s => s.Title);
+
+        createdSomething |= await SeedDictionaryAsync(
+            dbContext.VehicleDocumentTypes, VehicleDocumentTypes,
+            title => VehicleDocumentType.New(title), t => t.Title);
+
+        createdSomething |= await SeedVehicleCategoriesAsync();
+        createdSomething |= await SeedGenericVehicleModelsAsync();
+
+        createdSomething |= await SeedCompanyWithAdminAsync();
+
+        if (createdSomething)
+            logger.LogInformation("Стартові дані додано.");
+    }
+
+    // Довідники глобальні (без company_id), тому звичайного запиту достатньо.
+    private async Task<bool> SeedDictionaryAsync<TEntity>(
+        DbSet<TEntity> set,
+        IEnumerable<string> titles,
+        Func<string, TEntity> factory,
+        Func<TEntity, string> titleOf)
+        where TEntity : class
+    {
+        var existing = (await set.ToListAsync())
+            .Select(titleOf)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var missing = titles
+            .Where(title => !existing.Contains(title.Trim().ToLower()))
+            .Select(factory)
+            .ToList();
+
+        if (missing.Count == 0) return false;
+
+        await set.AddRangeAsync(missing);
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Додано {Count} записів у {Entity}.", missing.Count, typeof(TEntity).Name);
+        return true;
+    }
+
+    /// <summary>
+    /// Узагальнена ("службова") модель на кожну категорію: інструмент без
+    /// розпізнаної моделі все одно має мати model_id (3НФ).
+    /// </summary>
+    private async Task<bool> SeedGenericModelsAsync()
+    {
+        var genericBrand = await dbContext.Brands.FirstOrDefaultAsync(b => b.Title == "generic");
+        if (genericBrand is null) return false;
+
+        var toolTypes = await dbContext.ToolTypes.ToListAsync();
+        var existing = await dbContext.Models
+            .Where(m => m.IsGeneric)
+            .Select(m => m.ToolTypeId)
+            .ToListAsync();
+
+        var missing = toolTypes
+            .Where(type => !existing.Contains(type.Id))
+            .Select(type => Model.New($"{type.Title} (generic)", genericBrand.Id, type.Id, isGeneric: true))
+            .ToList();
+
+        if (missing.Count == 0) return false;
+
+        await dbContext.Models.AddRangeAsync(missing);
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Додано {Count} узагальнених моделей.", missing.Count);
+        return true;
+    }
+
+    /// <summary>Категорії техніки разом з одиницею напрацювання.</summary>
+    private async Task<bool> SeedVehicleCategoriesAsync()
+    {
+        var existing = (await dbContext.VehicleCategories.ToListAsync())
+            .Select(c => c.Title)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var missing = VehicleCategories
+            .Where(c => !existing.Contains(c.Title))
+            .Select(c => VehicleCategory.New(c.Title, c.Unit))
+            .ToList();
+
+        if (missing.Count == 0) return false;
+
+        await dbContext.VehicleCategories.AddRangeAsync(missing);
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Додано {Count} категорій техніки.", missing.Count);
+        return true;
+    }
+
+    /// <summary>
+    /// Узагальнена модель на кожну категорію техніки: одиниця без точної
+    /// моделі все одно мусить мати vehicle_model_id.
+    /// </summary>
+    private async Task<bool> SeedGenericVehicleModelsAsync()
+    {
+        var genericBrand = await dbContext.VehicleBrands.FirstOrDefaultAsync(b => b.Title == "generic");
+        if (genericBrand is null) return false;
+
+        var categories = await dbContext.VehicleCategories.ToListAsync();
+        var existing = await dbContext.VehicleModels
+            .Where(m => m.IsGeneric)
+            .Select(m => m.VehicleCategoryId)
+            .ToListAsync();
+
+        var missing = categories
+            .Where(category => !existing.Contains(category.Id))
+            .Select(category => VehicleModel.New(
+                $"{category.Title} (generic)", genericBrand.Id, category.Id, isGeneric: true))
+            .ToList();
+
+        if (missing.Count == 0) return false;
+
+        await dbContext.VehicleModels.AddRangeAsync(missing);
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Додано {Count} узагальнених моделей техніки.", missing.Count);
+        return true;
+    }
+
+    /// <summary>
+    /// Перша компанія, її адміністратор і склад за замовчуванням.
+    /// Створюється лише коли в базі ще немає жодного користувача.
+    /// Дані беруться з конфігурації (секція Seed), інакше — значення нижче.
+    /// </summary>
+    private async Task<bool> SeedCompanyWithAdminAsync()
+    {
+        // Фільтр тенанта на старті порожній (немає JWT), тож читаємо без нього.
+        var anyUser = await dbContext.Users.IgnoreQueryFilters().AnyAsync();
+        if (anyUser) return false;
+
+        var adminRole = await dbContext.Roles.FirstOrDefaultAsync(r => r.Title == "admin");
+        if (adminRole is null)
+        {
+            logger.LogWarning("Роль admin відсутня — користувача не створено.");
+            return false;
+        }
+
+        var email = configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local";
+        var password = configuration["Seed:AdminPassword"] ?? "REDACTED";
+        var fullName = configuration["Seed:AdminFullName"] ?? "Адміністратор";
+        var companyName = configuration["Seed:CompanyName"] ?? "ToolSnap";
+
+        var company = Company.New(companyName);
+        await dbContext.Companies.AddAsync(company);
+        await dbContext.SaveChangesAsync();
+
+        var admin = User.New(fullName, email, adminRole.Id, password, isActive: true);
+        admin.CompanyId = company.Id;
+        await dbContext.Users.AddAsync(admin);
+
+        // Склад за замовчуванням, щоб видача/повернення мали куди прив'язатись.
+        var warehouseType = await dbContext.LocationTypes.FirstOrDefaultAsync(t => t.Title == "склад");
+        if (warehouseType is not null)
+        {
+            var warehouse = Location.New(
+                "Головний склад",
+                warehouseType.Id,
+                address: null,
+                latitude: 50.4501,
+                longitude: 30.5234,
+                isActive: true);
+            warehouse.CompanyId = company.Id;
+            await dbContext.Locations.AddAsync(warehouse);
+        }
+
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation(
+            "Створено компанію '{Company}' і адміністратора {Email} (пароль з конфігурації Seed:AdminPassword).",
+            companyName, email);
+
+        return true;
     }
 }

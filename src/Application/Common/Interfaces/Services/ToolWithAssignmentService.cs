@@ -41,6 +41,7 @@ namespace Application.Services
             Guid? modelId,
             string? serialNumber,
             string originalName,
+            string? contentType,
             Stream fileStream,
             CancellationToken cancellationToken)
         {
@@ -90,6 +91,7 @@ namespace Application.Services
                     ToolId = tool.Id.Value,
                     PhotoTypeId = photoTypeId,
                     OriginalName = originalName,
+                    ContentType = contentType,
                     FileStream = CreateImageStream()
                 }, cancellationToken);
 
@@ -114,6 +116,7 @@ namespace Application.Services
                 {
                     PhotoSessionId = photoSession.Id.Value,
                     OriginalName = originalName,
+                    ContentType = contentType,
                     FileStream = CreateImageStream()
                 }, cancellationToken);
 
@@ -127,9 +130,11 @@ namespace Application.Services
                 var createDetectedToolResult = await _mediator.Send(new CreateDetectedToolCommand
                 {
                     PhotoSessionId = photoSession.Id.Value,
-                    ToolTypeId = tool.ToolTypeId.Value,
-                    BrandId = tool.BrandId?.Value,
-                    ModelId = tool.ModelId?.Value,
+                    // Тип/бренд беремо з запиту, а модель - ту, у яку резолвнувся
+                    // інструмент (у tool.Model навігація не підвантажена).
+                    ToolTypeId = toolTypeId,
+                    BrandId = brandId,
+                    ModelId = tool.ModelId.Value,
                     SerialNumber = tool.SerialNumber,
                     Confidence = 1.0f,
                     RedFlagged = false

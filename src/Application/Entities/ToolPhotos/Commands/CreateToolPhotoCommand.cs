@@ -2,6 +2,9 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolPhotos.Exceptions;
+using Domain.Models.Files;
+using Domain.Models.Files;
+using Domain.Models.Files;
 using Domain.Models.ToolPhotos;
 using Domain.Models.Tools;
 using LanguageExt;
@@ -14,11 +17,13 @@ namespace Application.Entities.ToolPhotos.Commands
         public required Guid ToolId { get; init; }
         public required Guid PhotoTypeId { get; init; }
         public required string OriginalName { get; init; }
+        public string? ContentType { get; init; }
         public required Stream FileStream { get; init; }
     }
 
     public class CreateToolPhotoCommandHandler(
         IToolPhotosRepository repository,
+        IStoredFileRepository fileRepository,
         IToolsQueries toolsQueries,
         IPhotoTypeQueries photoTypeQueries,
         IFileStorage fileStorage)
@@ -55,15 +60,21 @@ namespace Application.Entities.ToolPhotos.Commands
                 var toolId = new ToolId(request.ToolId);
                 var photoTypeId = new PhotoTypeId(request.PhotoTypeId);
 
-                entity = ToolPhoto.New(
-                    toolId,
-                    photoTypeId,
-                    request.OriginalName);
+                // Метадані файлу - окремий рядок у files, звідти ж і шлях.
+                var file = StoredFile.New(
+                    ToolPhoto.StoragePrefix(toolId),
+                    request.OriginalName,
+                    request.ContentType,
+                    request.FileStream.CanSeek ? request.FileStream.Length : 0);
+
+                await fileRepository.AddAsync(file, cancellationToken);
+
+                entity = ToolPhoto.New(toolId, photoTypeId, file.Id);
 
                 // 1️⃣ Спочатку upload файлу
                 await fileStorage.UploadAsync(
                     request.FileStream,
-                    entity.GetFilePath(),
+                    file.StorageKey,
                     cancellationToken);
 
                 // 2️⃣ Потім збереження у БД

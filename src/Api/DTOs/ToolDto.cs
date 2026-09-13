@@ -1,12 +1,12 @@
-using Domain.Models.Tools;
+﻿using Domain.Models.Tools;
 
 namespace Api.DTOs
 {
     public record ToolDto(
         Guid Id,
-        Guid ToolTypeId,
+        Guid? ToolTypeId,
         Guid? BrandId,
-        Guid? ModelId,
+        Guid ModelId,
         string? SerialNumber,
         Guid ToolStatusId,
         decimal Price,
@@ -15,9 +15,10 @@ namespace Api.DTOs
         public static ToolDto FromDomain(Tool tool) =>
             new(
                 tool.Id.Value,
-                tool.ToolTypeId.Value,
-                tool.BrandId?.Value,
-                tool.ModelId?.Value,
+                // Тип і бренд читаються через модель (Include(t => t.Model)).
+                tool.Model?.ToolTypeId.Value,
+                tool.Model?.BrandId.Value,
+                tool.ModelId.Value,
                 tool.SerialNumber,
                 tool.ToolStatusId.Value,
                 tool.Price,
@@ -33,6 +34,7 @@ namespace Api.DTOs
         decimal Price = 0);
 
     public record UpdateToolDto(
+        Guid? ToolTypeId,
         Guid? BrandId,
         Guid? ModelId,
         string? SerialNumber,

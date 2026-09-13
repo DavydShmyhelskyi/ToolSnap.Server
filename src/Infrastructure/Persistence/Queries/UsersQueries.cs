@@ -44,12 +44,16 @@ namespace Infrastructure.Persistence.Queries
         // IgnoreQueryFilters: login runs BEFORE a tenant exists (the tenant is
         // resolved FROM the user found here). Email is globally unique, so the
         // lookup is unambiguous across companies.
+        //
+        // БЕЗ AsNoTracking: логін записує користувачеві refresh-токен, а на
+        // від'єднаній сутності SaveChanges нічого не зберігав — сесія жила
+        // лише до кінця дії access-токена. Відстеження також дає спільний
+        // екземпляр Role із RolesQueries, тож конфлікту ключів не виникає.
         public async Task<Option<User>> GetByEmailAsync(string email, CancellationToken cancellationToken)
         {
             var user = await context.Users
                 .IgnoreQueryFilters()
                 .Include(u => u.Role)
-                .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower(), cancellationToken);
 
             return user == null ? Option<User>.None : Option<User>.Some(user);

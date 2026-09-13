@@ -1,4 +1,4 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -29,6 +29,7 @@ public static class ConfigurePersistenceServices
             .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
 
         services.AddScoped<ApplicationDbContextInitialiser>();
+        services.AddScoped<DemoDataSeeder>();
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddRepositories();
     }
@@ -53,7 +54,65 @@ public static class ConfigurePersistenceServices
         services.AddScoped<LocationTypeQueries>();
         services.AddScoped<ILocationTypeQueries>(provider => provider.GetRequiredService<LocationTypeQueries>());
 
+        // ---- Модуль техніки ----
+        services.AddScoped<VehicleBrandRepository>();
+        services.AddScoped<IVehicleBrandRepository>(p => p.GetRequiredService<VehicleBrandRepository>());
+        services.AddScoped<VehicleBrandQueries>();
+        services.AddScoped<IVehicleBrandQueries>(p => p.GetRequiredService<VehicleBrandQueries>());
+
+        services.AddScoped<VehicleCategoryRepository>();
+        services.AddScoped<IVehicleCategoryRepository>(p => p.GetRequiredService<VehicleCategoryRepository>());
+        services.AddScoped<VehicleCategoryQueries>();
+        services.AddScoped<IVehicleCategoryQueries>(p => p.GetRequiredService<VehicleCategoryQueries>());
+
+        services.AddScoped<VehicleStatusRepository>();
+        services.AddScoped<IVehicleStatusRepository>(p => p.GetRequiredService<VehicleStatusRepository>());
+        services.AddScoped<VehicleStatusQueries>();
+        services.AddScoped<IVehicleStatusQueries>(p => p.GetRequiredService<VehicleStatusQueries>());
+
+        services.AddScoped<VehicleDocumentTypeRepository>();
+        services.AddScoped<IVehicleDocumentTypeRepository>(p => p.GetRequiredService<VehicleDocumentTypeRepository>());
+        services.AddScoped<VehicleDocumentTypeQueries>();
+        services.AddScoped<IVehicleDocumentTypeQueries>(p => p.GetRequiredService<VehicleDocumentTypeQueries>());
+
+        services.AddScoped<VehicleModelRepository>();
+        services.AddScoped<IVehicleModelRepository>(p => p.GetRequiredService<VehicleModelRepository>());
+        services.AddScoped<VehicleModelQueries>();
+        services.AddScoped<IVehicleModelQueries>(p => p.GetRequiredService<VehicleModelQueries>());
+
+        services.AddScoped<VehicleRepository>();
+        services.AddScoped<IVehicleRepository>(p => p.GetRequiredService<VehicleRepository>());
+        services.AddScoped<VehicleQueries>();
+        services.AddScoped<IVehicleQueries>(p => p.GetRequiredService<VehicleQueries>());
+
+        services.AddScoped<VehiclePhotoRepository>();
+        services.AddScoped<IVehiclePhotoRepository>(p => p.GetRequiredService<VehiclePhotoRepository>());
+        services.AddScoped<VehiclePhotoQueries>();
+        services.AddScoped<IVehiclePhotoQueries>(p => p.GetRequiredService<VehiclePhotoQueries>());
+
+        // Операції техніки читаються через один спільний клас запитів.
+        services.AddScoped<VehicleOperationQueries>();
+        services.AddScoped<IVehicleOperationQueries>(p => p.GetRequiredService<VehicleOperationQueries>());
+
+        services.AddScoped<VehicleAssignmentRepository>();
+        services.AddScoped<IVehicleAssignmentRepository>(p => p.GetRequiredService<VehicleAssignmentRepository>());
+        services.AddScoped<VehicleTransferRepository>();
+        services.AddScoped<IVehicleTransferRepository>(p => p.GetRequiredService<VehicleTransferRepository>());
+        services.AddScoped<VehicleCouplingRepository>();
+        services.AddScoped<IVehicleCouplingRepository>(p => p.GetRequiredService<VehicleCouplingRepository>());
+        services.AddScoped<VehicleMaintenanceRepository>();
+        services.AddScoped<IVehicleMaintenanceRepository>(p => p.GetRequiredService<VehicleMaintenanceRepository>());
+        services.AddScoped<VehicleDocumentRepository>();
+        services.AddScoped<IVehicleDocumentRepository>(p => p.GetRequiredService<VehicleDocumentRepository>());
+        services.AddScoped<FuelLogRepository>();
+        services.AddScoped<IFuelLogRepository>(p => p.GetRequiredService<FuelLogRepository>());
+
         // Tools
+        // files: метадані завантажених файлів (спільні для tool_photos і
+        // photos_for_detection)
+        services.AddScoped<StoredFileRepository>();
+        services.AddScoped<IStoredFileRepository>(provider => provider.GetRequiredService<StoredFileRepository>());
+
         services.AddScoped<ToolsRepository>();
         services.AddScoped<IToolsRepository>(provider => provider.GetRequiredService<ToolsRepository>());
         services.AddScoped<ToolsQueries>();

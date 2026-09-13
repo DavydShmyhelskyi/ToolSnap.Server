@@ -1,12 +1,16 @@
-﻿using Domain.Models.Tools;
+﻿using Domain.Models.Files;
+using Domain.Models.Tools;
 
 namespace Domain.Models.ToolPhotos
 {
-    public class ToolPhoto : ITenantOwned
+    public class ToolPhoto
     {
         public ToolPhotoId Id { get; }
-        public Guid CompanyId { get; set; }
-        public string OriginalName { get; }
+        // company_id прибрано: компанія виводиться через Tool.CompanyId (3НФ).
+
+        // Назва файлу і шлях у сховищі живуть у files (original_name звідси
+        // прибрано - це був дубль).
+        public StoredFileId FileId { get; }
         public ToolId ToolId { get; }
         public DateTime UploadDate { get; }
         public PhotoTypeId PhotoTypeId { get; }
@@ -14,17 +18,17 @@ namespace Domain.Models.ToolPhotos
         // navigation properties
         public PhotoType? PhotoType { get; private set; }
         public Tool? Tool { get; private set; }
+        public StoredFile? File { get; private set; }
 
         private ToolPhoto(
             ToolPhotoId id,
-            string originalName,
+            StoredFileId fileId,
             ToolId toolId,
             PhotoTypeId photoTypeId,
             DateTime uploadDate)
-            
         {
             Id = id;
-            OriginalName = originalName;
+            FileId = fileId;
             ToolId = toolId;
             PhotoTypeId = photoTypeId;
             UploadDate = uploadDate;
@@ -33,24 +37,18 @@ namespace Domain.Models.ToolPhotos
         public static ToolPhoto New(
             ToolId toolId,
             PhotoTypeId photoTypeId,
-            string originalName)
+            StoredFileId fileId)
         {
-            if (string.IsNullOrWhiteSpace(originalName))
-                throw new ArgumentException("OriginalName is required.", nameof(originalName));
-
             return new ToolPhoto(
                 ToolPhotoId.New(),
-                originalName,
+                fileId,
                 toolId,
                 photoTypeId,
                 DateTime.UtcNow
             );
         }
 
-        public string GetFilePath()
-    => Path.Combine(
-        "tools",
-        ToolId.Value.ToString(),
-        $"{Id.Value}{Path.GetExtension(OriginalName)}");
+        /// <summary>Префікс сховища для фото інструмента.</summary>
+        public static string StoragePrefix(ToolId toolId) => $"tools/{toolId.Value}";
     }
 }

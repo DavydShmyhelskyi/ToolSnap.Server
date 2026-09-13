@@ -17,6 +17,6 @@ public class BrandConfiguration : IEntityTypeConfiguration<Brand>
             .IsRequired();
 
         // title is the business candidate key per company
-        builder.HasIndex("CompanyId", "Title").IsUnique();
+        builder.HasIndex(b => b.Title).IsUnique();
     }
 }

@@ -17,6 +17,6 @@ public class LocationTypeConfiguration : IEntityTypeConfiguration<LocationType>
             .IsRequired();
 
         // title is the business candidate key per company
-        builder.HasIndex("CompanyId", "Title").IsUnique();
+        builder.HasIndex(t => t.Title).IsUnique();
     }
 }

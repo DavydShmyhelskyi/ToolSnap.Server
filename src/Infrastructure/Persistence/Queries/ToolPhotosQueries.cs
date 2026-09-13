@@ -10,23 +10,23 @@ namespace Infrastructure.Persistence.Queries
     {
         public async Task<IReadOnlyList<ToolPhoto>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.ToolPhotos.ToListAsync(cancellationToken);
+            return await context.ToolPhotos.Include(x => x.File).ToListAsync(cancellationToken);
         }
 
         public async Task<Option<ToolPhoto>> GetByIdAsync(ToolPhotoId toolPhotoId, CancellationToken cancellationToken)
         {
-            var toolPhoto = await context.ToolPhotos.FirstOrDefaultAsync(tp => tp.Id == toolPhotoId, cancellationToken);
+            var toolPhoto = await context.ToolPhotos.Include(x => x.File).FirstOrDefaultAsync(tp => tp.Id == toolPhotoId, cancellationToken);
             return toolPhoto != null ? Option<ToolPhoto>.Some(toolPhoto) : Option<ToolPhoto>.None;
         }
 
         public async Task<IReadOnlyList<ToolPhoto>> GetAllByToolAsync(ToolId toolId, CancellationToken cancellationToken)
         {
-            return await context.ToolPhotos.Where(tp => tp.ToolId == toolId).ToListAsync(cancellationToken);
+            return await context.ToolPhotos.Include(x => x.File).Where(tp => tp.ToolId == toolId).ToListAsync(cancellationToken);
         }
 
         public async Task<Option<ToolPhoto>> GetByToolIdAndPhotoTypeIdAsync(ToolId toolId, PhotoTypeId photoTypeId, CancellationToken cancellationToken)
         {
-            var entity = await context.ToolPhotos
+            var entity = await context.ToolPhotos.Include(x => x.File)
                 .Where(tp => tp.ToolId == toolId && tp.PhotoTypeId == photoTypeId)
                 .OrderByDescending(tp => tp.UploadDate)
                 .FirstOrDefaultAsync(cancellationToken);

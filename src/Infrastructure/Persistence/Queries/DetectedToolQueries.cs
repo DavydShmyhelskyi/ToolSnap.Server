@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
 using Domain.Models.DetectedTools;
 using Domain.Models.PhotoSessions;
 using LanguageExt;
@@ -8,14 +8,19 @@ namespace Infrastructure.Persistence.Queries
 {
     public class DetectedToolQueries(ApplicationDbContext context) : IDetectedToolQueries
     {
+        // Тип і бренд розпізнаного читаються через модель, тому вона потрібна
+        // кожному читанню (DetectedToolDto бере з неї ToolTypeId/BrandId).
+        private IQueryable<DetectedTool> DetectedTools => context.DetectedTools.Include(dt => dt.Model);
+
         public async Task<IReadOnlyList<DetectedTool>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.DetectedTools.ToListAsync(cancellationToken);
+            return await DetectedTools
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<DetectedTool>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
         {
-            return await context.DetectedTools
+            return await DetectedTools
                 .OrderBy(dt => dt.Id)
                 .Skip(skip)
                 .Take(take)
@@ -29,13 +34,15 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<Option<DetectedTool>> GetByIdAsync(DetectedToolId detectedToolId, CancellationToken cancellationToken)
         {
-            var detectedTool = await context.DetectedTools.FirstOrDefaultAsync(dt => dt.Id == detectedToolId, cancellationToken);
+            var detectedTool = await DetectedTools
+                .FirstOrDefaultAsync(dt => dt.Id == detectedToolId, cancellationToken);
             return detectedTool != null ? Option<DetectedTool>.Some(detectedTool) : Option<DetectedTool>.None;
         }
 
         public async Task<IReadOnlyList<DetectedTool>> GetByPhotoSessionIdAsync(PhotoSessionId photoSessionId, CancellationToken cancellationToken)
         {
-            return await context.DetectedTools.Where(dt => dt.PhotoSessionId == photoSessionId).ToListAsync(cancellationToken);
+            return await DetectedTools
+                .Where(dt => dt.PhotoSessionId == photoSessionId).ToListAsync(cancellationToken);
         }
     }
 }

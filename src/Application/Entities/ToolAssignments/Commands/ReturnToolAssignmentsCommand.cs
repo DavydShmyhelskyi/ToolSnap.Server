@@ -76,7 +76,9 @@ namespace Application.Entities.ToolAssignments.Commands
                     var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(assignmentId, cancellationToken);
                     await liabilityOpt.IfSomeAsync(async liability =>
                     {
-                        liability.Close();
+                        // Пакетне повернення - завжди "справним": пошкодження
+                        // оформлюється поштучно (ReturnToolAssignmentCommand).
+                        liability.CloseAsReturned();
                         await liabilityRepository.UpdateAsync(liability, cancellationToken);
                     });
                 }

@@ -1,4 +1,4 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Entities.Models.Commands;
 using Domain.Models.Companies;
@@ -70,17 +70,31 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
     public async Task UpdatingModelToExistingTitle_ReturnsAlreadyExists_Not500()
     {
         var repo = new ModelRepository(_context);
+        var brand = Brand.New(Unique("itest-brand"));
+        var toolType = ToolType.New(Unique("itest-type"));
+        _context.Brands.Add(brand);
+        _context.ToolTypes.Add(toolType);
+        await _context.SaveChangesAsync();
+
         var takenTitle = Unique("itest-model");
-        var modelA = await repo.AddAsync(Model.New(takenTitle), CancellationToken.None);
-        var modelB = await repo.AddAsync(Model.New(Unique("itest-model")), CancellationToken.None);
+        var modelA = await repo.AddAsync(Model.New(takenTitle, brand.Id, toolType.Id), CancellationToken.None);
+        var modelB = await repo.AddAsync(Model.New(Unique("itest-model"), brand.Id, toolType.Id), CancellationToken.None);
 
         var handler = new UpdateModelCommandHandler(
             new ModelQueries(_context),
             new BrandQueries(_context),
+            new ToolTypeQueries(_context),
             repo);
 
+        // Та сама назва в межах того ж (бренд, тип) - конфлікт.
         var result = await handler.Handle(
-            new UpdateModelCommand { ModelId = modelB.Id.Value, Title = takenTitle },
+            new UpdateModelCommand
+            {
+                ModelId = modelB.Id.Value,
+                Title = takenTitle,
+                BrandId = brand.Id.Value,
+                ToolTypeId = toolType.Id.Value
+            },
             CancellationToken.None);
 
         Assert.True(result.IsLeft, "renaming to a taken title must fail");
@@ -93,10 +107,11 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
     {
         var (user, tool, assignment) = await SeedAssignmentGraphAsync();
 
-        _context.ToolLiabilities.Add(ToolLiability.New(tool.Id, assignment.Id, user.Id, 100m, DateTime.UtcNow));
+        _ = tool;
+        _context.ToolLiabilities.Add(ToolLiability.New(assignment.Id, user.Id, 100m));
         await _context.SaveChangesAsync();
 
-        _context.ToolLiabilities.Add(ToolLiability.New(tool.Id, assignment.Id, user.Id, 100m, DateTime.UtcNow));
+        _context.ToolLiabilities.Add(ToolLiability.New(assignment.Id, user.Id, 100m));
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
 
         Assert.True(UniqueViolation.Is(ex), "second OPEN liability must hit ix_tool_liabilities_assignment_open");
@@ -124,11 +139,16 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
         var role = Role.New(Unique("itest-role"));
         var user = User.New("itest user", $"{Guid.NewGuid():N}@itest.local", role.Id, "password-123", isActive: true);
         var toolType = ToolType.New(Unique("itest-type"));
+        var brand = Brand.New(Unique("itest-brand"));
+        var model = Model.New(Unique("itest-model"), brand.Id, toolType.Id);
         var toolStatus = ToolStatus.New(Unique("itest-status"));
-        var tool = Tool.New(toolType.Id, null, null, toolStatus.Id, price: 100m);
+        var tool = Tool.New(model.Id, toolStatus.Id, price: 100m);
         var actionType = ActionType.New(Unique("itest-action"));
         var photoSession = PhotoSession.New(50.0, 30.0, actionType.Id);
-        var detectedTool = DetectedTool.New(toolType.Id, photoSession.Id, null, null, null, 1.0f, redFlagged: false);
+        var detectedTool = DetectedTool.New(
+            photoSession.Id, model.Id,
+            typeText: null, brandText: null, modelText: null,
+            serialNumber: null, confidence: 1.0f, redFlagged: false);
         var locationType = LocationType.New(Unique("itest-loctype"));
         var location = Location.New(Unique("itest-location"), locationType.Id, null, 50.0, 30.0, isActive: true);
         var assignment = ToolAssignment.New(detectedTool.Id, tool.Id, user.Id, location.Id, DateTime.UtcNow);
@@ -136,6 +156,8 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
         _context.Roles.Add(role);
         _context.Users.Add(user);
         _context.ToolTypes.Add(toolType);
+        _context.Brands.Add(brand);
+        _context.Models.Add(model);
         _context.ToolStatuses.Add(toolStatus);
         _context.Tools.Add(tool);
         _context.ActionTypes.Add(actionType);

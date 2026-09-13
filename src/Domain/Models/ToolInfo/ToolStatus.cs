@@ -2,10 +2,10 @@
 
 namespace Domain.Models.ToolInfo
 {
-    public class ToolStatus : ITenantOwned
+    public class ToolStatus
     {
         public ToolStatusId Id { get; }
-        public Guid CompanyId { get; set; }
+        // Глобальний довідник: статуси спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; private set; }
 
         // navigation properties

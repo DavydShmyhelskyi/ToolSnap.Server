@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+п»їusing Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Tools.Exceptions;
 using Domain.Models.Tools;
@@ -27,12 +27,12 @@ namespace Application.Entities.Tools.Commands
             var toolId = new ToolId(request.ToolId);
             var toolStatusId = new ToolStatusId(request.ToolStatusId);
 
-            // Перевірка існування Tool
+            // РџРµСЂРµРІС–СЂРєР° С–СЃРЅСѓРІР°РЅРЅСЏ Tool
             var tool = await toolsQueries.GetByIdAsync(toolId, cancellationToken);
             if (tool.IsNone)
                 return new ToolNotFoundException(toolId);
 
-            // Перевірка існування ToolStatus
+            // РџРµСЂРµРІС–СЂРєР° С–СЃРЅСѓРІР°РЅРЅСЏ ToolStatus
             var toolStatus = await toolStatusQueries.GetByIdAsync(toolStatusId, cancellationToken);
             if (toolStatus.IsNone)
                 return new ToolStatusNotFoundForToolException(toolStatusId);

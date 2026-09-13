@@ -56,13 +56,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("BrandId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("brand_id");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
+                    b.Property<string>("BrandText")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("brand_text");
 
                     b.Property<float>("Confidence")
                         .HasColumnType("real")
@@ -71,6 +67,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ModelId")
                         .HasColumnType("uuid")
                         .HasColumnName("model_id");
+
+                    b.Property<string>("ModelText")
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("model_text");
 
                     b.Property<Guid>("PhotoSessionId")
                         .HasColumnType("uuid")
@@ -84,18 +84,12 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("serial_number");
 
-                    b.Property<Guid>("ToolTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tool_type_id");
+                    b.Property<string>("TypeText")
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("type_text");
 
                     b.HasKey("Id")
                         .HasName("pk_detected_tools");
-
-                    b.HasIndex("BrandId")
-                        .HasDatabaseName("ix_detected_tools_brand_id");
-
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_detected_tools_company_id");
 
                     b.HasIndex("ModelId")
                         .HasDatabaseName("ix_detected_tools_model_id");
@@ -103,10 +97,48 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("PhotoSessionId")
                         .HasDatabaseName("ix_detected_tools_photo_session_id");
 
-                    b.HasIndex("ToolTypeId")
-                        .HasDatabaseName("ix_detected_tools_tool_type_id");
-
                     b.ToTable("detected_tools", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Files.StoredFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("original_name");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("storage_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_files");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_files_storage_key");
+
+                    b.ToTable("files", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
@@ -172,10 +204,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -184,12 +212,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_location_types");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_location_types_company_id");
-
-                    b.HasIndex("CompanyId", "Title")
+                    b.HasIndex("Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_location_types_company_id_title");
+                        .HasDatabaseName("ix_location_types_title");
 
                     b.ToTable("location_types", (string)null);
                 });
@@ -221,14 +246,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
+                    b.Property<Guid>("FileId")
                         .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<string>("OriginalName")
-                        .IsRequired()
-                        .HasColumnType("varchar(500)")
-                        .HasColumnName("original_name");
+                        .HasColumnName("file_id");
 
                     b.Property<Guid>("PhotoSessionId")
                         .HasColumnType("uuid")
@@ -243,8 +263,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_photos_for_detection");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_photos_for_detection_company_id");
+                    b.HasIndex("FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photos_for_detection_file_id");
 
                     b.HasIndex("PhotoSessionId")
                         .HasDatabaseName("ix_photos_for_detection_photo_session_id");
@@ -319,10 +340,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
@@ -368,9 +385,6 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_assignments");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_assignments_company_id");
-
                     b.HasIndex("ReturnedDetectedToolId")
                         .HasDatabaseName("ix_tool_assignments_returned_detected_tool_id");
 
@@ -390,14 +404,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id")
                         .HasDatabaseName("ix_tool_assignments_tool_id");
 
-                    b.HasIndex(new[] { "CompanyId", "ToolId" }, "ix_tool_assignments_tool_id_active")
+                    b.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id_active")
                         .HasDatabaseName("ix_tool_assignments_tool_id_active")
                         .HasFilter("returned_at IS NULL");
 
                     b.HasIndex(new[] { "UserId" }, "ix_tool_assignments_user_id")
                         .HasDatabaseName("ix_tool_assignments_user_id");
 
-                    b.HasIndex(new[] { "CompanyId", "UserId" }, "ix_tool_assignments_user_id_active")
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_assignments_user_id_active")
                         .HasDatabaseName("ix_tool_assignments_user_id_active")
                         .HasFilter("returned_at IS NULL");
 
@@ -410,10 +424,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -422,12 +432,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_brands");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_brands_company_id");
-
-                    b.HasIndex("CompanyId", "Title")
+                    b.HasIndex("Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_brands_company_id_title");
+                        .HasDatabaseName("ix_brands_title");
 
                     b.ToTable("brands", (string)null);
                 });
@@ -438,31 +445,39 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("BrandId")
+                    b.Property<Guid>("BrandId")
                         .HasColumnType("uuid")
                         .HasColumnName("brand_id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
+                    b.Property<bool>("IsGeneric")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_generic");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
                         .HasColumnName("title");
 
+                    b.Property<Guid>("ToolTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_type_id");
+
                     b.HasKey("Id")
                         .HasName("pk_models");
 
-                    b.HasIndex("BrandId")
-                        .HasDatabaseName("ix_models_brand_id");
+                    b.HasIndex(new[] { "ToolTypeId", "BrandId" }, "ix_models_type_brand")
+                        .HasDatabaseName("ix_models_tool_type_id_brand_id");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_models_company_id");
-
-                    b.HasIndex("CompanyId", "Title")
+                    b.HasIndex(new[] { "BrandId", "ToolTypeId", "Title" }, "ux_models_brand_type_title")
                         .IsUnique()
-                        .HasDatabaseName("ix_models_company_id_title");
+                        .HasDatabaseName("ix_models_brand_id_tool_type_id_title");
+
+                    b.HasIndex(new[] { "BrandId", "ToolTypeId" }, "ux_models_generic_per_type")
+                        .IsUnique()
+                        .HasDatabaseName("ix_models_brand_id_tool_type_id")
+                        .HasFilter("is_generic = true");
 
                     b.ToTable("models", (string)null);
                 });
@@ -473,10 +488,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -485,12 +496,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_statuses");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_statuses_company_id");
-
-                    b.HasIndex("CompanyId", "Title")
+                    b.HasIndex("Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_tool_statuses_company_id_title");
+                        .HasDatabaseName("ix_tool_statuses_title");
 
                     b.ToTable("tool_statuses", (string)null);
                 });
@@ -501,10 +509,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -513,12 +517,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_types");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_types_company_id");
-
-                    b.HasIndex("CompanyId", "Title")
+                    b.HasIndex("Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_tool_types_company_id_title");
+                        .HasDatabaseName("ix_tool_types_title");
 
                     b.ToTable("tool_types", (string)null);
                 });
@@ -529,31 +530,35 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<DateTime>("AssignedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("assigned_at")
-                        .HasDefaultValueSql("timezone('utc', now())");
-
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
 
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
+                    b.Property<decimal?>("CompensationAmount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("compensation_amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("note");
 
                     b.Property<decimal>("PriceAtAssignment")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("price_at_assignment");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
                     b.Property<Guid>("ToolAssignmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("tool_assignment_id");
-
-                    b.Property<Guid>("ToolId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tool_id");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -562,16 +567,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_liabilities");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_liabilities_company_id");
-
-                    b.HasIndex("ToolId")
-                        .HasDatabaseName("ix_tool_liabilities_tool_id");
-
                     b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_assignment_open")
                         .IsUnique()
                         .HasDatabaseName("ix_tool_liabilities_assignment_open")
                         .HasFilter("closed_at IS NULL");
+
+                    b.HasIndex(new[] { "Status" }, "ix_tool_liabilities_debt_open")
+                        .HasDatabaseName("ix_tool_liabilities_debt_open")
+                        .HasFilter("closed_at IS NULL AND status IN (3, 4)");
 
                     b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_tool_assignment_id")
                         .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
@@ -579,7 +582,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "UserId" }, "ix_tool_liabilities_user_id")
                         .HasDatabaseName("ix_tool_liabilities_user_id");
 
-                    b.HasIndex(new[] { "CompanyId", "UserId" }, "ix_tool_liabilities_user_id_open")
+                    b.HasIndex(new[] { "UserId" }, "ix_tool_liabilities_user_id_open")
                         .HasDatabaseName("ix_tool_liabilities_user_id_open")
                         .HasFilter("closed_at IS NULL");
 
@@ -613,14 +616,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompanyId")
+                    b.Property<Guid>("FileId")
                         .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<string>("OriginalName")
-                        .IsRequired()
-                        .HasColumnType("varchar(500)")
-                        .HasColumnName("original_name");
+                        .HasColumnName("file_id");
 
                     b.Property<Guid>("PhotoTypeId")
                         .HasColumnType("uuid")
@@ -639,8 +637,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_photos");
 
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_photos_company_id");
+                    b.HasIndex("FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_photos_file_id");
 
                     b.HasIndex("PhotoTypeId")
                         .HasDatabaseName("ix_tool_photos_photo_type_id");
@@ -656,10 +655,6 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
 
                     b.Property<Guid>("FromUserId")
                         .HasColumnType("uuid")
@@ -687,27 +682,17 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tool_assignment_id");
 
-                    b.Property<Guid>("ToolId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tool_id");
-
                     b.HasKey("Id")
                         .HasName("pk_tool_transfers");
-
-                    b.HasIndex("CompanyId")
-                        .HasDatabaseName("ix_tool_transfers_company_id");
 
                     b.HasIndex("FromUserId")
                         .HasDatabaseName("ix_tool_transfers_from_user_id");
 
-                    b.HasIndex("ToUserId")
-                        .HasDatabaseName("ix_tool_transfers_to_user_id");
+                    b.HasIndex(new[] { "ToUserId", "Status" }, "ix_tool_transfers_inbox")
+                        .HasDatabaseName("ix_tool_transfers_inbox");
 
-                    b.HasIndex("ToolAssignmentId")
+                    b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_transfers_tool_assignment_id")
                         .HasDatabaseName("ix_tool_transfers_tool_assignment_id");
-
-                    b.HasIndex("ToolId")
-                        .HasDatabaseName("ix_tool_transfers_tool_id");
 
                     b.ToTable("tool_transfers", (string)null);
                 });
@@ -717,10 +702,6 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
-
-                    b.Property<Guid?>("BrandId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("brand_id");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
@@ -732,7 +713,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("timezone('utc', now())");
 
-                    b.Property<Guid?>("ModelId")
+                    b.Property<Guid>("ModelId")
                         .HasColumnType("uuid")
                         .HasColumnName("model_id");
 
@@ -750,15 +731,8 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tool_status_id");
 
-                    b.Property<Guid>("ToolTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tool_type_id");
-
                     b.HasKey("Id")
                         .HasName("pk_tools");
-
-                    b.HasIndex("BrandId")
-                        .HasDatabaseName("ix_tools_brand_id");
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_tools_company_id");
@@ -768,9 +742,6 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ToolStatusId")
                         .HasDatabaseName("ix_tools_tool_status_id");
-
-                    b.HasIndex("ToolTypeId")
-                        .HasDatabaseName("ix_tools_tool_type_id");
 
                     b.ToTable("tools", (string)null);
                 });
@@ -854,21 +825,594 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Vehicles.FuelLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<int>("FuelKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("fuel_kind");
+
+                    b.Property<DateTime>("FueledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fueled_at");
+
+                    b.Property<decimal>("Liters")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("liters");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("ReceiptFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_file_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<int?>("UsageAtEvent")
+                        .HasColumnType("integer")
+                        .HasColumnName("usage_at_event");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fuel_logs");
+
+                    b.HasIndex("ReceiptFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fuel_logs_receipt_file_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_fuel_logs_user_id");
+
+                    b.HasIndex(new[] { "Status" }, "ix_fuel_logs_pending")
+                        .HasDatabaseName("ix_fuel_logs_status")
+                        .HasFilter("status = 0");
+
+                    b.HasIndex(new[] { "VehicleId" }, "ix_fuel_logs_vehicle_id")
+                        .HasDatabaseName("ix_fuel_logs_vehicle_id");
+
+                    b.ToTable("fuel_logs", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.Vehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("PlateNumber")
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("plate_number");
+
+                    b.Property<decimal>("Price")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("VehicleModelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_model_id");
+
+                    b.Property<Guid>("VehicleStatusId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_status_id");
+
+                    b.Property<string>("Vin")
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("vin");
+
+                    b.Property<int?>("YearMade")
+                        .HasColumnType("integer")
+                        .HasColumnName("year_made");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicles");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicles_company_id");
+
+                    b.HasIndex(new[] { "VehicleModelId" }, "ix_vehicles_model_id")
+                        .HasDatabaseName("ix_vehicles_vehicle_model_id");
+
+                    b.HasIndex(new[] { "PlateNumber" }, "ix_vehicles_plate_number")
+                        .HasDatabaseName("ix_vehicles_plate_number");
+
+                    b.HasIndex(new[] { "VehicleStatusId" }, "ix_vehicles_status_id")
+                        .HasDatabaseName("ix_vehicles_vehicle_status_id");
+
+                    b.HasIndex(new[] { "CompanyId", "PlateNumber" }, "ux_vehicles_company_plate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicles_company_id_plate_number")
+                        .HasFilter("plate_number IS NOT NULL");
+
+                    b.HasIndex(new[] { "CompanyId", "Vin" }, "ux_vehicles_company_vin")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicles_company_id_vin")
+                        .HasFilter("vin IS NOT NULL");
+
+                    b.ToTable("vehicles", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<Guid?>("ReturnedLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("returned_location_id");
+
+                    b.Property<DateTime>("TakenAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<Guid>("TakenLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("taken_location_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_assignments");
+
+                    b.HasIndex("ReturnedLocationId")
+                        .HasDatabaseName("ix_vehicle_assignments_returned_location_id");
+
+                    b.HasIndex("TakenLocationId")
+                        .HasDatabaseName("ix_vehicle_assignments_taken_location_id");
+
+                    b.HasIndex(new[] { "DueAt" }, "ix_vehicle_assignments_due")
+                        .HasDatabaseName("ix_vehicle_assignments_due_at")
+                        .HasFilter("returned_at IS NULL");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_vehicle_assignments_user_id")
+                        .HasDatabaseName("ix_vehicle_assignments_user_id");
+
+                    b.HasIndex(new[] { "VehicleId" }, "ux_vehicle_assignments_active")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_assignments_vehicle_id")
+                        .HasFilter("returned_at IS NULL");
+
+                    b.ToTable("vehicle_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleBrand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_brands");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_brands_title");
+
+                    b.ToTable("vehicle_brands", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.Property<int>("UsageUnit")
+                        .HasColumnType("integer")
+                        .HasColumnName("usage_unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_categories");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_categories_title");
+
+                    b.ToTable("vehicle_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleCoupling", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CoupledAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("coupled_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<Guid>("TractorVehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tractor_vehicle_id");
+
+                    b.Property<Guid>("TrailerVehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trailer_vehicle_id");
+
+                    b.Property<DateTime?>("UncoupledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uncoupled_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_couplings");
+
+                    b.HasIndex(new[] { "TractorVehicleId" }, "ux_vehicle_couplings_tractor_active")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_couplings_tractor_vehicle_id")
+                        .HasFilter("uncoupled_at IS NULL");
+
+                    b.HasIndex(new[] { "TrailerVehicleId" }, "ux_vehicle_couplings_trailer_active")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_couplings_trailer_vehicle_id")
+                        .HasFilter("uncoupled_at IS NULL");
+
+                    b.ToTable("vehicle_couplings", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Number")
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("number");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTime?>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.Property<Guid>("VehicleDocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_document_type_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_documents");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_vehicle_documents_file_id");
+
+                    b.HasIndex("VehicleDocumentTypeId")
+                        .HasDatabaseName("ix_vehicle_documents_vehicle_document_type_id");
+
+                    b.HasIndex(new[] { "ValidTo" }, "ix_vehicle_documents_valid_to")
+                        .HasDatabaseName("ix_vehicle_documents_valid_to");
+
+                    b.HasIndex(new[] { "VehicleId" }, "ix_vehicle_documents_vehicle_id")
+                        .HasDatabaseName("ix_vehicle_documents_vehicle_id");
+
+                    b.ToTable("vehicle_documents", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleDocumentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_document_types");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_document_types_title");
+
+                    b.ToTable("vehicle_document_types", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleMaintenance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("cost");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime?>("NextDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_due_at");
+
+                    b.Property<int?>("NextDueUsage")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_due_usage");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("PerformedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("performed_at");
+
+                    b.Property<int?>("UsageAtEvent")
+                        .HasColumnType("integer")
+                        .HasColumnName("usage_at_event");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_maintenance");
+
+                    b.HasIndex(new[] { "NextDueAt" }, "ix_vehicle_maintenance_next_due")
+                        .HasDatabaseName("ix_vehicle_maintenance_next_due_at");
+
+                    b.HasIndex(new[] { "VehicleId" }, "ix_vehicle_maintenance_vehicle_id")
+                        .HasDatabaseName("ix_vehicle_maintenance_vehicle_id");
+
+                    b.ToTable("vehicle_maintenance", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsGeneric")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_generic");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid>("VehicleBrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_brand_id");
+
+                    b.Property<Guid>("VehicleCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_category_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_models");
+
+                    b.HasIndex("VehicleCategoryId")
+                        .HasDatabaseName("ix_vehicle_models_vehicle_category_id");
+
+                    b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title" }, "ux_vehicle_models_brand_category_title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_models_vehicle_brand_id_vehicle_category_id_title");
+
+                    b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId" }, "ux_vehicle_models_generic")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_models_vehicle_brand_id_vehicle_category_id")
+                        .HasFilter("is_generic = true");
+
+                    b.ToTable("vehicle_models", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehiclePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("PhotoTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_type_id");
+
+                    b.Property<DateTime>("UploadDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("upload_date")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_photos");
+
+                    b.HasIndex("FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_photos_file_id");
+
+                    b.HasIndex("PhotoTypeId")
+                        .HasDatabaseName("ix_vehicle_photos_photo_type_id");
+
+                    b.HasIndex(new[] { "VehicleId" }, "ix_vehicle_photos_vehicle_id")
+                        .HasDatabaseName("ix_vehicle_photos_vehicle_id");
+
+                    b.ToTable("vehicle_photos", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleStatus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_statuses");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_statuses_title");
+
+                    b.ToTable("vehicle_statuses", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<DateTime>("InitiatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("initiated_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.Property<Guid>("VehicleAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_assignment_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_transfers");
+
+                    b.HasIndex("FromUserId")
+                        .HasDatabaseName("ix_vehicle_transfers_from_user_id");
+
+                    b.HasIndex(new[] { "ToUserId", "Status" }, "ix_vehicle_transfers_inbox")
+                        .HasDatabaseName("ix_vehicle_transfers_to_user_id_status");
+
+                    b.HasIndex(new[] { "VehicleAssignmentId" }, "ux_vehicle_transfers_pending")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_transfers_vehicle_assignment_id")
+                        .HasFilter("status = 0");
+
+                    b.ToTable("vehicle_transfers", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.DetectedTools.DetectedTool", b =>
                 {
-                    b.HasOne("Domain.Models.ToolInfo.Brand", "Brand")
-                        .WithMany("DetectedTools")
-                        .HasForeignKey("BrandId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_detected_tools_brands_brand_id");
-
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_detected_tools_companies_company_id");
-
                     b.HasOne("Domain.Models.ToolInfo.Model", "Model")
                         .WithMany("DetectedTools")
                         .HasForeignKey("ModelId")
@@ -882,20 +1426,9 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_detected_tools_photo_sessions_photo_session_id");
 
-                    b.HasOne("Domain.Models.ToolInfo.ToolType", "ToolType")
-                        .WithMany("DetectedTools")
-                        .HasForeignKey("ToolTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_detected_tools_tool_types_tool_type_id");
-
-                    b.Navigation("Brand");
-
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
-
-                    b.Navigation("ToolType");
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
@@ -917,24 +1450,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("LocationType");
                 });
 
-            modelBuilder.Entity("Domain.Models.Locations.LocationType", b =>
-                {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_location_types_companies_company_id");
-                });
-
             modelBuilder.Entity("Domain.Models.PhotoSessions.PhotoForDetection", b =>
                 {
-                    b.HasOne("Domain.Models.Companies.Company", null)
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
                         .WithMany()
-                        .HasForeignKey("CompanyId")
+                        .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_photos_for_detection_companies_company_id");
+                        .HasConstraintName("fk_photos_for_detection_files_file_id");
 
                     b.HasOne("Domain.Models.PhotoSessions.PhotoSession", "PhotoSession")
                         .WithMany("PhotosForDetection")
@@ -942,6 +1465,8 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_photos_for_detection_photo_sessions_photo_session_id");
+
+                    b.Navigation("File");
 
                     b.Navigation("PhotoSession");
                 });
@@ -967,13 +1492,6 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolAssignments.ToolAssignment", b =>
                 {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_assignments_companies_company_id");
-
                     b.HasOne("Domain.Models.DetectedTools.DetectedTool", "ReturnedDetectedTool")
                         .WithMany()
                         .HasForeignKey("ReturnedDetectedToolId")
@@ -1027,76 +1545,35 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Domain.Models.ToolInfo.Brand", b =>
-                {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_brands_companies_company_id");
-                });
-
             modelBuilder.Entity("Domain.Models.ToolInfo.Model", b =>
                 {
                     b.HasOne("Domain.Models.ToolInfo.Brand", "Brand")
                         .WithMany("Models")
                         .HasForeignKey("BrandId")
-                        .OnDelete(DeleteBehavior.SetNull)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
                         .HasConstraintName("fk_models_brands_brand_id");
 
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
+                    b.HasOne("Domain.Models.ToolInfo.ToolType", "ToolType")
+                        .WithMany("Models")
+                        .HasForeignKey("ToolTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_models_companies_company_id");
+                        .HasConstraintName("fk_models_tool_types_tool_type_id");
 
                     b.Navigation("Brand");
-                });
 
-            modelBuilder.Entity("Domain.Models.ToolInfo.ToolStatus", b =>
-                {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_statuses_companies_company_id");
-                });
-
-            modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>
-                {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_types_companies_company_id");
+                    b.Navigation("ToolType");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
                 {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_liabilities_companies_company_id");
-
                     b.HasOne("Domain.Models.ToolAssignments.ToolAssignment", "ToolAssignment")
                         .WithMany()
                         .HasForeignKey("ToolAssignmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tool_liabilities_tool_assignments_tool_assignment_id");
-
-                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
-                        .WithMany()
-                        .HasForeignKey("ToolId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_liabilities_tools_tool_id");
 
                     b.HasOne("Domain.Models.Users.User", "User")
                         .WithMany()
@@ -1105,8 +1582,6 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tool_liabilities_users_user_id");
 
-                    b.Navigation("Tool");
-
                     b.Navigation("ToolAssignment");
 
                     b.Navigation("User");
@@ -1114,12 +1589,12 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolPhotos.ToolPhoto", b =>
                 {
-                    b.HasOne("Domain.Models.Companies.Company", null)
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
                         .WithMany()
-                        .HasForeignKey("CompanyId")
+                        .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_tool_photos_companies_company_id");
+                        .HasConstraintName("fk_tool_photos_files_file_id");
 
                     b.HasOne("Domain.Models.ToolPhotos.PhotoType", "PhotoType")
                         .WithMany("ToolPhotos")
@@ -1135,6 +1610,8 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tool_photos_tools_tool_id");
 
+                    b.Navigation("File");
+
                     b.Navigation("PhotoType");
 
                     b.Navigation("Tool");
@@ -1142,13 +1619,6 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolTransfers.ToolTransfer", b =>
                 {
-                    b.HasOne("Domain.Models.Companies.Company", null)
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_transfers_companies_company_id");
-
                     b.HasOne("Domain.Models.Users.User", "FromUser")
                         .WithMany()
                         .HasForeignKey("FromUserId")
@@ -1170,30 +1640,15 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tool_transfers_tool_assignments_tool_assignment_id");
 
-                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
-                        .WithMany()
-                        .HasForeignKey("ToolId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tool_transfers_tools_tool_id");
-
                     b.Navigation("FromUser");
 
                     b.Navigation("ToUser");
-
-                    b.Navigation("Tool");
 
                     b.Navigation("ToolAssignment");
                 });
 
             modelBuilder.Entity("Domain.Models.Tools.Tool", b =>
                 {
-                    b.HasOne("Domain.Models.ToolInfo.Brand", "Brand")
-                        .WithMany("Tools")
-                        .HasForeignKey("BrandId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_tools_brands_brand_id");
-
                     b.HasOne("Domain.Models.Companies.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -1204,7 +1659,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasOne("Domain.Models.ToolInfo.Model", "Model")
                         .WithMany("Tools")
                         .HasForeignKey("ModelId")
-                        .OnDelete(DeleteBehavior.SetNull)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
                         .HasConstraintName("fk_tools_models_model_id");
 
                     b.HasOne("Domain.Models.ToolInfo.ToolStatus", "ToolStatus")
@@ -1214,20 +1670,9 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tools_tool_statuses_tool_status_id");
 
-                    b.HasOne("Domain.Models.ToolInfo.ToolType", "ToolType")
-                        .WithMany("Tools")
-                        .HasForeignKey("ToolTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_tools_tool_types_tool_type_id");
-
-                    b.Navigation("Brand");
-
                     b.Navigation("Model");
 
                     b.Navigation("ToolStatus");
-
-                    b.Navigation("ToolType");
                 });
 
             modelBuilder.Entity("Domain.Models.Users.User", b =>
@@ -1247,6 +1692,245 @@ namespace Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_users_roles_role_id");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.FuelLog", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "Receipt")
+                        .WithMany()
+                        .HasForeignKey("ReceiptFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fuel_logs_files_receipt_file_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fuel_logs_users_user_id");
+
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fuel_logs_vehicles_vehicle_id");
+
+                    b.Navigation("Receipt");
+
+                    b.Navigation("User");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.Vehicle", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicles_companies_company_id");
+
+                    b.HasOne("Domain.Models.Vehicles.VehicleModel", "Model")
+                        .WithMany("Vehicles")
+                        .HasForeignKey("VehicleModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicles_vehicle_models_vehicle_model_id");
+
+                    b.HasOne("Domain.Models.Vehicles.VehicleStatus", "Status")
+                        .WithMany("Vehicles")
+                        .HasForeignKey("VehicleStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicles_vehicle_statuses_vehicle_status_id");
+
+                    b.Navigation("Model");
+
+                    b.Navigation("Status");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleAssignment", b =>
+                {
+                    b.HasOne("Domain.Models.Locations.Location", "ReturnedLocation")
+                        .WithMany()
+                        .HasForeignKey("ReturnedLocationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicle_assignments_locations_returned_location_id");
+
+                    b.HasOne("Domain.Models.Locations.Location", "TakenLocation")
+                        .WithMany()
+                        .HasForeignKey("TakenLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignments_locations_taken_location_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignments_users_user_id");
+
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
+                        .WithMany("Assignments")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignments_vehicles_vehicle_id");
+
+                    b.Navigation("ReturnedLocation");
+
+                    b.Navigation("TakenLocation");
+
+                    b.Navigation("User");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleCoupling", b =>
+                {
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Tractor")
+                        .WithMany()
+                        .HasForeignKey("TractorVehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_couplings_vehicles_tractor_vehicle_id");
+
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Trailer")
+                        .WithMany()
+                        .HasForeignKey("TrailerVehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_couplings_vehicles_trailer_vehicle_id");
+
+                    b.Navigation("Tractor");
+
+                    b.Navigation("Trailer");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleDocument", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicle_documents_files_file_id");
+
+                    b.HasOne("Domain.Models.Vehicles.VehicleDocumentType", "DocumentType")
+                        .WithMany("Documents")
+                        .HasForeignKey("VehicleDocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_documents_vehicle_document_types_vehicle_document_t");
+
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_documents_vehicles_vehicle_id");
+
+                    b.Navigation("DocumentType");
+
+                    b.Navigation("File");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleMaintenance", b =>
+                {
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_maintenance_vehicles_vehicle_id");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleModel", b =>
+                {
+                    b.HasOne("Domain.Models.Vehicles.VehicleBrand", "Brand")
+                        .WithMany("Models")
+                        .HasForeignKey("VehicleBrandId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_models_vehicle_brands_vehicle_brand_id");
+
+                    b.HasOne("Domain.Models.Vehicles.VehicleCategory", "Category")
+                        .WithMany("Models")
+                        .HasForeignKey("VehicleCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_models_vehicle_categories_vehicle_category_id");
+
+                    b.Navigation("Brand");
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehiclePhoto", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_photos_files_file_id");
+
+                    b.HasOne("Domain.Models.ToolPhotos.PhotoType", "PhotoType")
+                        .WithMany()
+                        .HasForeignKey("PhotoTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_photos_photo_types_photo_type_id");
+
+                    b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
+                        .WithMany("Photos")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_photos_vehicles_vehicle_id");
+
+                    b.Navigation("File");
+
+                    b.Navigation("PhotoType");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleTransfer", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "FromUser")
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_transfers_users_from_user_id");
+
+                    b.HasOne("Domain.Models.Users.User", "ToUser")
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_transfers_users_to_user_id");
+
+                    b.HasOne("Domain.Models.Vehicles.VehicleAssignment", "Assignment")
+                        .WithMany()
+                        .HasForeignKey("VehicleAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_transfers_vehicle_assignments_vehicle_assignment_id");
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("FromUser");
+
+                    b.Navigation("ToUser");
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
@@ -1278,11 +1962,7 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolInfo.Brand", b =>
                 {
-                    b.Navigation("DetectedTools");
-
                     b.Navigation("Models");
-
-                    b.Navigation("Tools");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolInfo.Model", b =>
@@ -1299,9 +1979,7 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>
                 {
-                    b.Navigation("DetectedTools");
-
-                    b.Navigation("Tools");
+                    b.Navigation("Models");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolPhotos.PhotoType", b =>
@@ -1319,6 +1997,38 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.Users.User", b =>
                 {
                     b.Navigation("ToolAssignments");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.Vehicle", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleBrand", b =>
+                {
+                    b.Navigation("Models");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleCategory", b =>
+                {
+                    b.Navigation("Models");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleDocumentType", b =>
+                {
+                    b.Navigation("Documents");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleModel", b =>
+                {
+                    b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleStatus", b =>
+                {
+                    b.Navigation("Vehicles");
                 });
 #pragma warning restore 612, 618
         }

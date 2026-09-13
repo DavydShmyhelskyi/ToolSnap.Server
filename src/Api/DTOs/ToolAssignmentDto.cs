@@ -1,4 +1,4 @@
-using Domain.Models.ToolAssignments;
+﻿using Domain.Models.ToolAssignments;
 
 namespace Api.DTOs
 {
@@ -39,7 +39,12 @@ namespace Api.DTOs
 
     public record ReturnToolAssignmentDto(
         Guid ReturnedLocationId,
-        Guid ReturnedDetectedToolId);
+        Guid ReturnedDetectedToolId,
+        // Повернення з пошкодженням: призначення закривається, а матеріальна
+        // відповідальність лишається відкритим боргом.
+        bool Damaged = false,
+        decimal? CompensationAmount = null,
+        string? DamageNote = null);
 
     public record CreateToolAssignmentsBatchItemDto(
         Guid TakenDetectedToolId,

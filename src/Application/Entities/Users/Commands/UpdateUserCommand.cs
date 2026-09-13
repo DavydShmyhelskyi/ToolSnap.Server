@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+п»їusing Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
 using Domain.Models.Roles;
@@ -29,7 +29,7 @@ namespace Application.Entities.Users.Commands
             var id = new UserId(request.UserId);
             var roleId = new RoleId(request.RoleId);
 
-            // Перевірка існування Role
+            // РџРµСЂРµРІС–СЂРєР° С–СЃРЅСѓРІР°РЅРЅСЏ Role
             var role = await rolesQueries.GetByIdAsync(roleId, cancellationToken);
             if (role.IsNone)
                 return new RoleNotFoundForUserException(roleId);

@@ -81,6 +81,10 @@ namespace Api.Modules
             services.AddScoped<IToolTypeControllerService, ToolTypeControllerService>();
             services.AddScoped<IUserControllerService, UserControllerService>();
             services.AddScoped<IToolWithAssignmentService, ToolWithAssignmentService>();
+            services.AddScoped<Application.Common.Interfaces.Services.IModelResolver,
+                Application.Common.Interfaces.Services.ModelResolver>();
+            services.AddScoped<Application.Common.Interfaces.Services.IVehicleModelResolver,
+                Application.Common.Interfaces.Services.VehicleModelResolver>();
             services.AddScoped<IToolTransferControllerService, ToolTransferControllerService>();
             services.AddScoped<Services.GemeniAiService.Models.DetectionPromptBuilder>();
         }

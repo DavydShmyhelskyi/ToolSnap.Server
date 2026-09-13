@@ -364,3 +364,5 @@ FodyWeavers.xsd
 
 # uploaded photos
 /src/Api/uploads/
+# Робочі копії репозиторію, які створює Claude Code
+.claude/worktrees/

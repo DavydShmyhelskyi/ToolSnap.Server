@@ -1,4 +1,4 @@
-using Api.DTOs;
+﻿using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -60,7 +60,8 @@ namespace Api.Controllers
             var command = new CreateModelCommand
             {
                 Title = request.Title,
-                BrandId = request.BrandId
+                BrandId = request.BrandId,
+                ToolTypeId = request.ToolTypeId
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -87,7 +88,8 @@ namespace Api.Controllers
             {
                 ModelId = id,
                 Title = request.Title,
-                BrandId = request.BrandId
+                BrandId = request.BrandId,
+                ToolTypeId = request.ToolTypeId
             };
 
             var result = await sender.Send(command, cancellationToken);

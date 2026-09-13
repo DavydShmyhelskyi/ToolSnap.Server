@@ -3,30 +3,54 @@ using Domain.Models.Tools;
 
 namespace Domain.Models.ToolInfo
 {
-    public class Model : ITenantOwned
+    public class Model
     {
         public ModelId Id { get; set; }
-        public Guid CompanyId { get; set; }
-        public string Title { get; set; }
-        public BrandId? BrandId { get; private set; }
+        // Глобальний довідник: моделі спільні для всіх компаній, тому company_id тут немає.
+        public string Title { get; private set; }
+
+        // Бренд і тип обов'язкові: модель — єдина точка, через яку інструмент і
+        // детекція дізнаються свій тип та бренд (tools/detected_tools власних
+        // brand_id/tool_type_id не мають — це були транзитивні залежності).
+        public BrandId BrandId { get; private set; }
+        public ToolTypeId ToolTypeId { get; private set; }
+
+        // Узагальнена модель типу ("<тип> (generic)") — заглушка для інструментів
+        // і детекцій, де конкретну модель не розпізнано; створюється на вимогу.
+        public bool IsGeneric { get; private set; }
 
         // navigation properties
         public Brand? Brand { get; private set; }
+        public ToolType? ToolType { get; private set; }
         public IEnumerable<Tool> Tools { get; private set; } = new List<Tool>();
         public IEnumerable<DetectedTool> DetectedTools { get; private set; } = new List<DetectedTool>();
 
-        public Model(ModelId id, string title)
+        private Model(
+            ModelId id,
+            string title,
+            BrandId brandId,
+            ToolTypeId toolTypeId,
+            bool isGeneric)
         {
             Id = id;
             Title = title;
+            BrandId = brandId;
+            ToolTypeId = toolTypeId;
+            IsGeneric = isGeneric;
         }
-        public static Model New(string title, BrandId? brandId = null)
-    => new(ModelId.New(), title.Trim().ToLower()) { BrandId = brandId };
 
-        public void Update(string title, BrandId? brandId = null)
+        public static Model New(
+            string title,
+            BrandId brandId,
+            ToolTypeId toolTypeId,
+            bool isGeneric = false)
+            => new(ModelId.New(), title.Trim().ToLower(), brandId, toolTypeId, isGeneric);
+
+        public void Update(string title, BrandId brandId, ToolTypeId toolTypeId)
         {
             Title = title.Trim().ToLower();
             BrandId = brandId;
+            ToolTypeId = toolTypeId;
         }
     }
 }

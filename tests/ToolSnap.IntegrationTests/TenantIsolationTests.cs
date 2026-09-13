@@ -1,8 +1,9 @@
 using Application.Common.Persistence;
-using Application.Entities.Brands.Commands;
-using Application.Entities.Brands.Exceptions;
 using Domain.Models.Companies;
 using Domain.Models.ToolInfo;
+using Domain.Models.ToolPhotos;
+using Domain.Models.Tools;
+using Domain.Models.Files;
 using Infrastructure.Persistence;
 using Infrastructure.Persistence.Queries;
 using Infrastructure.Persistence.Repositories;
@@ -15,6 +16,12 @@ namespace ToolSnap.IntegrationTests;
 // THE key multi-tenancy proof: two companies, one context, tenant switched via
 // the stub accessor exactly as the JWT claim would switch it per request.
 // Everything runs in a rolled-back transaction against the live dev DB.
+//
+// Після нормалізації company_id лишився лише на коренях володіння
+// (users, tools, locations, photo_sessions). Дочірні таблиці своєї колонки не
+// мають, тому ізоляція для них перевіряється через власника (tool_photos ->
+// tools.company_id), а довідники (brands/models/tool_types/...) стали
+// глобальними - для них ізоляції немає за задумом.
 public sealed class TenantIsolationTests : IAsyncLifetime
 {
     private const string ConnectionString =
@@ -53,64 +60,92 @@ public sealed class TenantIsolationTests : IAsyncLifetime
 
     private void ActAs(Guid companyId) => _tenant.CompanyId = companyId;
 
-    [Fact]
-    public async Task CompanyB_CannotRead_CompanyAs_Rows()
+    private static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
+
+    // Каталог глобальний, тому створюється один раз і видимий обом компаніям.
+    private async Task<(Model Model, ToolStatus Status)> SeedCatalogAsync()
     {
+        var brand = Brand.New(Unique("itest-brand"));
+        var toolType = ToolType.New(Unique("itest-type"));
+        var model = Model.New(Unique("itest-model"), brand.Id, toolType.Id);
+        var status = ToolStatus.New(Unique("itest-status"));
+
+        _context.Brands.Add(brand);
+        _context.ToolTypes.Add(toolType);
+        _context.Models.Add(model);
+        _context.ToolStatuses.Add(status);
+        await _context.SaveChangesAsync();
+
+        return (model, status);
+    }
+
+    [Fact]
+    public async Task CompanyB_CannotRead_CompanyAs_Tools()
+    {
+        var (model, status) = await SeedCatalogAsync();
+
         ActAs(_companyA);
-        var repo = new BrandRepository(_context);
-        var brandA = await repo.AddAsync(Brand.New($"itest-iso-{Guid.NewGuid():N}"), CancellationToken.None);
-        Assert.Equal(_companyA, brandA.CompanyId); // auto-stamped by SaveChanges
+        var repo = new ToolsRepository(_context);
+        var toolA = await repo.AddAsync(Tool.New(model.Id, status.Id, price: 100m), CancellationToken.None);
+        Assert.Equal(_companyA, toolA.CompanyId); // auto-stamped by SaveChanges
 
         ActAs(_companyB);
-        var queries = new BrandQueries(_context);
+        var queries = new ToolsQueries(_context);
 
         var visibleToB = await queries.GetAllAsync(CancellationToken.None);
-        Assert.DoesNotContain(visibleToB, x => x.Id == brandA.Id);
+        Assert.DoesNotContain(visibleToB, x => x.Id == toolA.Id);
 
-        var byId = await queries.GetByIdAsync(brandA.Id, CancellationToken.None);
+        var byId = await queries.GetByIdAsync(toolA.Id, CancellationToken.None);
         Assert.True(byId.IsNone, "B must not resolve A's row even by primary key");
     }
 
+    // Головна перевірка нового механізму: у tool_photos немає власного
+    // company_id, компанія береться через tools.
     [Fact]
-    public async Task CompanyB_CannotMutate_CompanyAs_Rows()
+    public async Task CompanyB_CannotRead_CompanyAs_ToolPhotos_ThroughOwner()
     {
+        var (model, status) = await SeedCatalogAsync();
+
         ActAs(_companyA);
-        var repo = new BrandRepository(_context);
-        var brandA = await repo.AddAsync(Brand.New($"itest-iso-{Guid.NewGuid():N}"), CancellationToken.None);
+        var tool = await new ToolsRepository(_context)
+            .AddAsync(Tool.New(model.Id, status.Id, price: 100m), CancellationToken.None);
+
+        var photoType = PhotoType.New(Unique("itest-phototype"));
+        _context.PhotoTypes.Add(photoType);
+
+        var file = StoredFile.New(ToolPhoto.StoragePrefix(tool.Id), "itest.jpg", "image/jpeg", 10);
+        _context.Files.Add(file);
+        await _context.SaveChangesAsync();
+
+        var photo = ToolPhoto.New(tool.Id, photoType.Id, file.Id);
+        _context.ToolPhotos.Add(photo);
+        await _context.SaveChangesAsync();
 
         ActAs(_companyB);
-        var handler = new UpdateBrandCommandHandler(new BrandQueries(_context), repo);
+        var visibleToB = await new ToolPhotosQueries(_context).GetAllAsync(CancellationToken.None);
+        Assert.DoesNotContain(visibleToB, x => x.Id == photo.Id);
 
-        var result = await handler.Handle(
-            new UpdateBrandCommand { BrandId = brandA.Id.Value, Title = $"hijacked-{Guid.NewGuid():N}" },
-            CancellationToken.None);
-
-        Assert.True(result.IsLeft, "cross-tenant update must fail");
-        result.IfLeft(error => Assert.IsType<BrandNotFoundException>(error));
-
-        // And A's row is untouched.
         ActAs(_companyA);
-        var reloaded = await new BrandQueries(_context).GetByIdAsync(brandA.Id, CancellationToken.None);
-        reloaded.IfSome(b => Assert.Equal(brandA.Title, b.Title));
-        Assert.True(reloaded.IsSome);
+        var visibleToA = await new ToolPhotosQueries(_context).GetAllAsync(CancellationToken.None);
+        Assert.Contains(visibleToA, x => x.Id == photo.Id);
     }
 
+    // Довідники більше не належать компанії: спільні для всіх, а назва
+    // унікальна глобально.
     [Fact]
-    public async Task SameTitle_AllowedAcrossCompanies_RejectedWithinOne()
+    public async Task Dictionaries_AreGlobal_AndTitleIsUniqueAcrossCompanies()
     {
-        var sharedTitle = $"itest-shared-{Guid.NewGuid():N}";
+        var sharedTitle = Unique("itest-shared");
         var repo = new BrandRepository(_context);
 
         ActAs(_companyA);
         var inA = await repo.AddAsync(Brand.New(sharedTitle), CancellationToken.None);
 
-        // Same title in ANOTHER company: allowed by (company_id, title).
         ActAs(_companyB);
-        var inB = await repo.AddAsync(Brand.New(sharedTitle), CancellationToken.None);
-        Assert.Equal(_companyB, inB.CompanyId);
-        Assert.Equal(_companyA, inA.CompanyId);
+        var visibleToB = await new BrandQueries(_context).GetByIdAsync(inA.Id, CancellationToken.None);
+        Assert.True(visibleToB.IsSome, "довідник спільний: B бачить бренд, створений A");
 
-        // Same title AGAIN within company B: rejected by the composite unique index.
+        // Та сама назва вдруге - відхиляється глобальним унікальним індексом.
         var ex = await Assert.ThrowsAsync<DbUpdateException>(
             () => repo.AddAsync(Brand.New(sharedTitle), CancellationToken.None));
         Assert.True(UniqueViolation.Is(ex));

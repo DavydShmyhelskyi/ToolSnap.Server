@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+п»їusing Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.DetectedTools.Exceptions;
 using Domain.Models.DetectedTools;
@@ -31,4 +31,4 @@ namespace Application.Entities.DetectedTools.Commands
     }
 }
 
-// треба додати перевірку, що якщо це останній детектед тул в фотосесії, то треба видалити і фотосесію
+// С‚СЂРµР±Р° РґРѕРґР°С‚Рё РїРµСЂРµРІС–СЂРєСѓ, С‰Рѕ СЏРєС‰Рѕ С†Рµ РѕСЃС‚Р°РЅРЅС–Р№ РґРµС‚РµРєС‚РµРґ С‚СѓР» РІ С„РѕС‚РѕСЃРµСЃС–С—, С‚Рѕ С‚СЂРµР±Р° РІРёРґР°Р»РёС‚Рё С– С„РѕС‚РѕСЃРµСЃС–СЋ

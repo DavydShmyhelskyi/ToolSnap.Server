@@ -85,13 +85,13 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
         // recreated with company_id as the leading column.
         builder.HasIndex(x => x.ToolId, "ix_tool_assignments_tool_id")
             .HasDatabaseName("ix_tool_assignments_tool_id");
-        builder.HasIndex(new[] { "CompanyId", "ToolId" }, "ix_tool_assignments_tool_id_active")
+        builder.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id_active")
             .HasDatabaseName("ix_tool_assignments_tool_id_active")
             .HasFilter("returned_at IS NULL");
 
         builder.HasIndex(x => x.UserId, "ix_tool_assignments_user_id")
             .HasDatabaseName("ix_tool_assignments_user_id");
-        builder.HasIndex(new[] { "CompanyId", "UserId" }, "ix_tool_assignments_user_id_active")
+        builder.HasIndex(new[] { "UserId" }, "ix_tool_assignments_user_id_active")
             .HasDatabaseName("ix_tool_assignments_user_id_active")
             .HasFilter("returned_at IS NULL");
 

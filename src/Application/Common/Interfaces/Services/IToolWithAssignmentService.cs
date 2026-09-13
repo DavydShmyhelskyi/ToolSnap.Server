@@ -19,6 +19,7 @@ namespace Application.Common.Interfaces.Services
             Guid? modelId,
             string? serialNumber,
             string originalName,
+            string? contentType,
             Stream fileStream,
             CancellationToken cancellationToken);
     }

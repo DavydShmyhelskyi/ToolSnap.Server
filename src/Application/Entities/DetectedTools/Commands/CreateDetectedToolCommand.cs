@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.DetectedTools.Exceptions;
 using Domain.Models.PhotoSessions;
 using Domain.Models.DetectedTools;
@@ -15,6 +16,13 @@ namespace Application.Entities.DetectedTools.Commands
         public required Guid ToolTypeId { get; init; }
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
+
+        // –°–∏—Ä—ñ —Ä—è–¥–∫–∏ –≤—ñ–¥ Gemini –¥–æ —Ä–µ–∑–æ–ª–≤—É ‚Äî –∑–±–µ—Ä—ñ–≥–∞—é—Ç—å—Å—è —è–∫ —Ç–µ–∫—Å—Ç (—É –ë–î –Ω–µ–º–∞—î
+        // FK –Ω–∞ tool_types/brands –∑ –¥–µ—Ç–µ–∫—Ü—ñ—ó: —Ü–µ –¥—É–±–ª—é–≤–∞–ª–æ –± —à–ª—è—Ö —á–µ—Ä–µ–∑ models).
+        public string? TypeText { get; init; }
+        public string? BrandText { get; init; }
+        public string? ModelText { get; init; }
+
         public string? SerialNumber { get; init; }
         public required float Confidence { get; init; }
         public required bool RedFlagged { get; init; }
@@ -23,9 +31,7 @@ namespace Application.Entities.DetectedTools.Commands
     public class CreateDetectedToolCommandHandler(
         IDetectedToolRepository repository,
         IPhotoSessionsQueries photoSessionQueries,
-        IToolTypeQueries toolTypeQueries,
-        IBrandQueries brandQueries,
-        IModelQueries modelQueries)
+        IModelResolver modelResolver)
         : IRequestHandler<CreateDetectedToolCommand, Either<DetectedToolException, DetectedTool>>
     {
         public async Task<Either<DetectedToolException, DetectedTool>> Handle(
@@ -33,66 +39,64 @@ namespace Application.Entities.DetectedTools.Commands
             CancellationToken cancellationToken)
         {
             var photoSessionId = new PhotoSessionId(request.PhotoSessionId);
-            var toolTypeId = new ToolTypeId(request.ToolTypeId);
 
-            // œÂÂ‚≥Í‡ ≥ÒÌÛ‚‡ÌÌˇ PhotoSession
             var photoSession = await photoSessionQueries.GetByIdAsync(photoSessionId, cancellationToken);
             if (photoSession.IsNone)
                 return new PhotoSessionNotFoundForDetectedToolException(photoSessionId);
 
-            // œÂÂ‚≥Í‡ ≥ÒÌÛ‚‡ÌÌˇ ToolType
-            var toolType = await toolTypeQueries.GetByIdAsync(toolTypeId, cancellationToken);
-            if (toolType.IsNone)
-                return new ToolTypeNotFoundForDetectedToolException(toolTypeId);
+            // –¢–∏–ø/–±—Ä–µ–Ω–¥/–º–æ–¥–µ–ª—å –∑–≤–æ–¥—è—Ç—å—Å—è –¥–æ –æ–¥–Ω—ñ—î—ó –º–æ–¥–µ–ª—ñ: –Ω–µ—Ä–æ–∑–ø—ñ–∑–Ω–∞–Ω–∞ –º–æ–¥–µ–ª—å
+            // –ø–æ—Ç—Ä–∞–ø–ª—è—î –Ω–∞ —É–∑–∞–≥–∞–ª—å–Ω–µ–Ω—É –º–æ–¥–µ–ª—å —Ç–∏–ø—É (Model.IsGeneric).
+            var resolved = await modelResolver.ResolveAsync(
+                new ToolTypeId(request.ToolTypeId),
+                request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null,
+                request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null,
+                cancellationToken);
 
-            // œÂÂ‚≥Í‡ ≥ÒÌÛ‚‡ÌÌˇ Brand (ˇÍ˘Ó ‚Í‡Á‡ÌÓ)
-            if (request.BrandId.HasValue)
-            {
-                var brandId = new BrandId(request.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForDetectedToolException(brandId);
-            }
-
-            // œÂÂ‚≥Í‡ ≥ÒÌÛ‚‡ÌÌˇ Model (ˇÍ˘Ó ‚Í‡Á‡ÌÓ)
-            if (request.ModelId.HasValue)
-            {
-                var modelId = new ModelId(request.ModelId.Value);
-                var model = await modelQueries.GetByIdAsync(modelId, cancellationToken);
-                if (model.IsNone)
-                    return new ModelNotFoundForDetectedToolException(modelId);
-            }
-
-            return await CreateEntity(request, cancellationToken);
+            return await resolved.MatchAsync(
+                model => CreateEntity(model, request, photoSessionId, cancellationToken),
+                error => Task.FromResult<Either<DetectedToolException, DetectedTool>>(
+                    error.ToDetectedToolException()));
         }
 
         private async Task<Either<DetectedToolException, DetectedTool>> CreateEntity(
+            Model model,
             CreateDetectedToolCommand request,
+            PhotoSessionId photoSessionId,
             CancellationToken cancellationToken)
         {
             try
             {
-                var toolTypeId = new ToolTypeId(request.ToolTypeId);
-                var photoSessionId = new PhotoSessionId(request.PhotoSessionId);
-                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
-                var modelId = request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null;
-
                 var newDetectedTool = DetectedTool.New(
-                    toolTypeId,
                     photoSessionId,
-                    brandId,
-                    modelId,
+                    model.Id,
+                    request.TypeText,
+                    request.BrandText,
+                    request.ModelText,
                     request.SerialNumber,
                     request.Confidence,
                     request.RedFlagged);
 
-                var result = await repository.AddAsync(newDetectedTool, cancellationToken);
-                return result;
+                return await repository.AddAsync(newDetectedTool, cancellationToken);
             }
             catch (Exception ex)
             {
                 return new UnhandledDetectedToolException(DetectedToolId.Empty(), ex);
             }
         }
+    }
+
+    public static class DetectedToolModelResolutionExtensions
+    {
+        public static DetectedToolException ToDetectedToolException(this ModelResolutionError error)
+            => error.Kind switch
+            {
+                ModelResolutionErrorKind.ToolTypeNotFound
+                    => new ToolTypeNotFoundForDetectedToolException(new ToolTypeId(error.Id)),
+                ModelResolutionErrorKind.BrandNotFound
+                    => new BrandNotFoundForDetectedToolException(new BrandId(error.Id)),
+                ModelResolutionErrorKind.ModelNotFound
+                    => new ModelNotFoundForDetectedToolException(new ModelId(error.Id)),
+                _ => new ModelMismatchForDetectedToolException(new ModelId(error.Id))
+            };
     }
 }

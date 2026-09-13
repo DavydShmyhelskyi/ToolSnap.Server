@@ -1,46 +1,47 @@
-﻿using Domain.Models.ToolPhotos;
+﻿using Domain.Models.Files;
 
 namespace Domain.Models.PhotoSessions
 {
-    public class PhotoForDetection : ITenantOwned
+    public class PhotoForDetection
     {
         public PhotoForDetectionId Id { get; }
-        public Guid CompanyId { get; set; }
+        // company_id прибрано: компанія виводиться через PhotoSession.CompanyId (3НФ).
         public PhotoSessionId PhotoSessionId { get; }
-        public string OriginalName { get; }
+
+        // Назва файлу і шлях - у files (original_name звідси прибрано).
+        public StoredFileId FileId { get; }
         public DateTime UploadDate { get; }
 
         // navigation properties
         public PhotoSession? PhotoSession { get; }
+        public StoredFile? File { get; private set; }
 
         private PhotoForDetection(
             PhotoForDetectionId id,
             PhotoSessionId photoSessionId,
-            string originalName,
+            StoredFileId fileId,
             DateTime uploadDate)
         {
             Id = id;
             PhotoSessionId = photoSessionId;
-            OriginalName = originalName;
+            FileId = fileId;
             UploadDate = uploadDate;
         }
 
         public static PhotoForDetection New(
             PhotoSessionId photoSessionId,
-            string originalName)
+            StoredFileId fileId)
         {
             return new PhotoForDetection(
                 PhotoForDetectionId.New(),
                 photoSessionId,
-                originalName,
+                fileId,
                 DateTime.UtcNow
             );
         }
 
-        public string GetFilePath()
-    => Path.Combine(
-        "detections",
-        PhotoSessionId.Value.ToString(),
-        $"{Id.Value}{Path.GetExtension(OriginalName)}");
+        /// <summary>Префікс сховища для фото сесії детекції.</summary>
+        public static string StoragePrefix(PhotoSessionId photoSessionId)
+            => $"detections/{photoSessionId.Value}";
     }
 }

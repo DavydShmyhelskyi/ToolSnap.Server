@@ -5,10 +5,10 @@ using Domain.Models.Users;
 
 namespace Domain.Models.ToolAssignments
 {
-    public class ToolAssignment : ITenantOwned
+    public class ToolAssignment
     {
         public ToolAssignmentId Id { get; }
-        public Guid CompanyId { get; set; }
+        // company_id прибрано: компанія виводиться через Tool.CompanyId (3НФ).
         public DetectedToolId TakenDetectedToolId { get; set; }
         public DetectedToolId? ReturnedDetectedToolId { get; set; }
         public ToolId ToolId { get; private set; }

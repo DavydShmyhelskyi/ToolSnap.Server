@@ -10,16 +10,21 @@ namespace Infrastructure.Persistence.Queries
 {
     public class ToolLiabilityQueries(ApplicationDbContext context) : IToolLiabilityQueries
     {
+        // Інструмент і час видачі читаються через призначення, тому воно
+        // підвантажується завжди (ToolLiabilityDto бере звідти ToolId).
+        private IQueryable<ToolLiability> Liabilities =>
+            context.ToolLiabilities.Include(x => x.ToolAssignment);
+
         public async Task<IReadOnlyList<ToolLiability>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.ToolLiabilities
-                .OrderByDescending(x => x.AssignedAt)
+            return await Liabilities
+                .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync(cancellationToken);
         }
 
         public async Task<Option<ToolLiability>> GetByIdAsync(ToolLiabilityId id, CancellationToken cancellationToken)
         {
-            var liability = await context.ToolLiabilities
+            var liability = await Liabilities
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
             return liability != null ? Option<ToolLiability>.Some(liability) : Option<ToolLiability>.None;
         }
@@ -28,7 +33,7 @@ namespace Infrastructure.Persistence.Queries
             ToolAssignmentId assignmentId,
             CancellationToken cancellationToken)
         {
-            var liability = await context.ToolLiabilities
+            var liability = await Liabilities
                 .FirstOrDefaultAsync(
                     x => x.ToolAssignmentId == assignmentId && x.ClosedAt == null,
                     cancellationToken);
@@ -37,25 +42,48 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<ToolLiability>> GetAllByToolAsync(ToolId toolId, CancellationToken cancellationToken)
         {
-            return await context.ToolLiabilities
-                .Where(x => x.ToolId == toolId)
-                .OrderByDescending(x => x.AssignedAt)
+            return await Liabilities
+                .Where(x => x.ToolAssignment!.ToolId == toolId)
+                .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<ToolLiability>> GetAllByWorkerAsync(UserId userId, CancellationToken cancellationToken)
         {
-            return await context.ToolLiabilities
+            return await Liabilities
                 .Where(x => x.UserId == userId)
-                .OrderByDescending(x => x.AssignedAt)
+                .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<ToolLiability>> GetOpenByWorkerAsync(UserId userId, CancellationToken cancellationToken)
         {
-            return await context.ToolLiabilities
+            return await Liabilities
                 .Where(x => x.UserId == userId && x.ClosedAt == null)
-                .OrderByDescending(x => x.AssignedAt)
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
+
+        // Непогашені борги: інструмент пошкоджено або втрачено, відшкодування
+        // ще не було і списання теж.
+        public async Task<IReadOnlyList<ToolLiability>> GetOpenDebtsAsync(CancellationToken cancellationToken)
+        {
+            return await Liabilities
+                .Where(x => x.ClosedAt == null
+                    && (x.Status == ToolLiabilityStatus.Damaged || x.Status == ToolLiabilityStatus.Lost))
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<ToolLiability>> GetOpenDebtsByWorkerAsync(
+            UserId userId,
+            CancellationToken cancellationToken)
+        {
+            return await Liabilities
+                .Where(x => x.UserId == userId
+                    && x.ClosedAt == null
+                    && (x.Status == ToolLiabilityStatus.Damaged || x.Status == ToolLiabilityStatus.Lost))
+                .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync(cancellationToken);
         }
 
@@ -77,8 +105,12 @@ namespace Infrastructure.Persistence.Queries
             UserId userId,
             CancellationToken cancellationToken)
         {
+            // "На руках" = відкриті зобовʼязання зі статусом Open; борги за
+            // пошкоджене/втрачене рахуються окремо (GetWorkerDebtStatsAsync).
             var stats = await context.ToolLiabilities
-                .Where(x => x.UserId == userId && x.ClosedAt == null)
+                .Where(x => x.UserId == userId
+                    && x.ClosedAt == null
+                    && x.Status == ToolLiabilityStatus.Open)
                 .GroupBy(_ => 1)
                 .Select(g => new
                 {
@@ -88,6 +120,25 @@ namespace Infrastructure.Persistence.Queries
                 .FirstOrDefaultAsync(cancellationToken);
 
             return stats is null ? (0m, 0) : (stats.TotalValue, stats.ToolCount);
+        }
+
+        public async Task<(decimal TotalDebt, int Count)> GetWorkerDebtStatsAsync(
+            UserId userId,
+            CancellationToken cancellationToken)
+        {
+            var stats = await context.ToolLiabilities
+                .Where(x => x.UserId == userId
+                    && x.ClosedAt == null
+                    && (x.Status == ToolLiabilityStatus.Damaged || x.Status == ToolLiabilityStatus.Lost))
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    TotalDebt = g.Sum(x => x.CompensationAmount ?? x.PriceAtAssignment),
+                    Count = g.Count()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return stats is null ? (0m, 0) : (stats.TotalDebt, stats.Count);
         }
     }
 }

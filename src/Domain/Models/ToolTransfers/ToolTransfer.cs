@@ -1,14 +1,14 @@
 ﻿using Domain.Models.ToolAssignments;
-using Domain.Models.Tools;
 using Domain.Models.Users;
 
 namespace Domain.Models.ToolTransfers
 {
-    public class ToolTransfer : ITenantOwned
+    public class ToolTransfer
     {
         public ToolTransferId Id { get; }
-        public Guid CompanyId { get; set; }
-        public ToolId ToolId { get; }
+        // company_id прибрано: компанія виводиться через ToolAssignment.Tool.CompanyId (3НФ).
+        // Інструмент не дублюється: він відомий через призначення
+        // (ToolAssignment.ToolId) - раніше це був другий шлях до tools.
         public ToolAssignmentId ToolAssignmentId { get; }
         public UserId FromUserId { get; }
         public UserId ToUserId { get; }
@@ -17,14 +17,12 @@ namespace Domain.Models.ToolTransfers
         public DateTime? RespondedAt { get; private set; }
 
         // navigation properties
-        public Tool? Tool { get; private set; }
         public ToolAssignment? ToolAssignment { get; private set; }
         public User? FromUser { get; private set; }
         public User? ToUser { get; private set; }
 
         private ToolTransfer(
             ToolTransferId id,
-            ToolId toolId,
             ToolAssignmentId toolAssignmentId,
             UserId fromUserId,
             UserId toUserId,
@@ -33,7 +31,6 @@ namespace Domain.Models.ToolTransfers
             DateTime? respondedAt)
         {
             Id = id;
-            ToolId = toolId;
             ToolAssignmentId = toolAssignmentId;
             FromUserId = fromUserId;
             ToUserId = toUserId;
@@ -43,14 +40,12 @@ namespace Domain.Models.ToolTransfers
         }
 
         public static ToolTransfer New(
-            ToolId toolId,
             ToolAssignmentId toolAssignmentId,
             UserId fromUserId,
             UserId toUserId)
         {
             return new ToolTransfer(
                 ToolTransferId.New(),
-                toolId,
                 toolAssignmentId,
                 fromUserId,
                 toUserId,

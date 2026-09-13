@@ -1,8 +1,9 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTransfers.Exceptions;
 using Domain.Models.ToolAssignments;
+using Domain.Models.ToolLiabilities;
 using Domain.Models.ToolTransfers;
 using Domain.Models.Users;
 using LanguageExt;
@@ -21,6 +22,9 @@ namespace Application.Entities.ToolTransfers.Commands
         IToolTransferRepository transferRepository,
         IToolAssignmentQueries assignmentQueries,
         IToolAssignmentsRepository assignmentRepository,
+        IToolLiabilityQueries liabilityQueries,
+        IToolLiabilityRepository liabilityRepository,
+        IToolsQueries toolsQueries,
         IApplicationDbContext dbContext)
         : IRequestHandler<AcceptToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
@@ -64,6 +68,26 @@ namespace Application.Entities.ToolTransfers.Commands
                     {
                         a.Transfer(transfer.ToUserId);
                         await assignmentRepository.UpdateAsync(a, cancellationToken);
+
+                        // Матеріальна відповідальність не "переїжджає" разом із
+                        // призначенням: старе зобовʼязання закривається як
+                        // Transferred, нове відкривається на нового носія з
+                        // актуальною ціною інструмента.
+                        var openLiability = await liabilityQueries
+                            .GetOpenByToolAssignmentIdAsync(a.Id, cancellationToken);
+
+                        await openLiability.IfSomeAsync(async liability =>
+                        {
+                            liability.CloseAsTransferred();
+                            await liabilityRepository.UpdateAsync(liability, cancellationToken);
+                        });
+
+                        var tool = await toolsQueries.GetByIdAsync(a.ToolId, cancellationToken);
+                        var price = tool.Match(t => t.Price, () => 0m);
+
+                        await liabilityRepository.AddAsync(
+                            ToolLiability.New(a.Id, transfer.ToUserId, price),
+                            cancellationToken);
 
                         transfer.Accept();
                         return await transferRepository.UpdateAsync(transfer, cancellationToken);

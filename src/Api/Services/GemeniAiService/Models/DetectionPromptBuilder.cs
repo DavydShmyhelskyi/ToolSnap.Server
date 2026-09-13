@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces.Queries;
 using Domain.Models.ToolInfo;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -56,12 +56,14 @@ namespace Api.Services.GemeniAiService.Models
 
             // Detection is only used to match against inventory (take/return flows),
             // so models of brands that no stocked tool carries add prompt size without
-            // adding matchable candidates. Unbranded models are kept - their relevance
-            // cannot be inferred. When no tool has a brand yet (fresh install),
-            // fall back to the full model list.
-            var relevantModels = stockedBrandIds.Count == 0
-                ? models
-                : models.Where(m => m.BrandId is null || stockedBrandIds.Contains(m.BrandId)).ToList();
+            // adding matchable candidates. When no tool is stocked yet (fresh install),
+            // fall back to the full model list. Generic models are placeholders for
+            // "model not recognised" - Gemini must never return them as an answer.
+            var relevantModels = (stockedBrandIds.Count == 0
+                    ? models
+                    : models.Where(m => stockedBrandIds.Contains(m.BrandId)))
+                .Where(m => !m.IsGeneric)
+                .ToList();
 
             var brandList = string.Join(", ", brands.Select(b => b.Title));
             var toolTypeList = string.Join(", ", toolTypes.Select(t => t.Title));
@@ -100,7 +102,7 @@ For each detected tool:
             var brandTitlesById = brands.ToDictionary(b => b.Id, b => b.Title);
 
             var lines = models
-                .GroupBy(m => m.BrandId is not null && brandTitlesById.TryGetValue(m.BrandId, out var title)
+                .GroupBy(m => brandTitlesById.TryGetValue(m.BrandId, out var title)
                     ? title
                     : "unbranded")
                 .OrderBy(g => g.Key)

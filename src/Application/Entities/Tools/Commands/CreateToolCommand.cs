@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.Tools.Exceptions;
 using Domain.Models.Tools;
 using Domain.Models.ToolInfo;
@@ -10,6 +11,9 @@ namespace Application.Entities.Tools.Commands
 {
     public record CreateToolCommand : IRequest<Either<ToolException, Tool>>
     {
+        // Контракт API не змінився: клієнт і далі присилає тип/бренд/модель.
+        // Тип і бренд більше не зберігаються на інструменті — вони резолвляться
+        // в ModelId (IModelResolver), бо в БД їх несе тільки модель.
         public required Guid ToolTypeId { get; init; }
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
@@ -20,9 +24,7 @@ namespace Application.Entities.Tools.Commands
 
     public class CreateToolCommandHandler(
         IToolsRepository repository,
-        IToolTypeQueries toolTypeQueries,
-        IBrandQueries brandQueries,
-        IModelQueries modelQueries,
+        IModelResolver modelResolver,
         IToolStatusQueries toolStatusQueries)
         : IRequestHandler<CreateToolCommand, Either<ToolException, Tool>>
     {
@@ -30,62 +32,60 @@ namespace Application.Entities.Tools.Commands
             CreateToolCommand request,
             CancellationToken cancellationToken)
         {
-            var toolTypeId = new ToolTypeId(request.ToolTypeId);
             var toolStatusId = new ToolStatusId(request.ToolStatusId);
-
-            var toolType = await toolTypeQueries.GetByIdAsync(toolTypeId, cancellationToken);
-            if (toolType.IsNone)
-                return new ToolTypeNotFoundForToolException(toolTypeId);
 
             var toolStatus = await toolStatusQueries.GetByIdAsync(toolStatusId, cancellationToken);
             if (toolStatus.IsNone)
                 return new ToolStatusNotFoundForToolException(toolStatusId);
 
-            if (request.BrandId.HasValue)
-            {
-                var brandId = new BrandId(request.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForToolException(brandId);
-            }
+            var resolved = await modelResolver.ResolveAsync(
+                new ToolTypeId(request.ToolTypeId),
+                request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null,
+                request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null,
+                cancellationToken);
 
-            if (request.ModelId.HasValue)
-            {
-                var modelId = new ModelId(request.ModelId.Value);
-                var model = await modelQueries.GetByIdAsync(modelId, cancellationToken);
-                if (model.IsNone)
-                    return new ModelNotFoundForToolException(modelId);
-            }
-
-            return await CreateEntity(request, cancellationToken);
+            return await resolved.MatchAsync(
+                model => CreateEntity(model, request, toolStatusId, cancellationToken),
+                error => Task.FromResult<Either<ToolException, Tool>>(error.ToToolException()));
         }
 
         private async Task<Either<ToolException, Tool>> CreateEntity(
+            Model model,
             CreateToolCommand request,
+            ToolStatusId toolStatusId,
             CancellationToken cancellationToken)
         {
             try
             {
-                var toolTypeId = new ToolTypeId(request.ToolTypeId);
-                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
-                var modelId = request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null;
-                var toolStatusId = new ToolStatusId(request.ToolStatusId);
-
                 var newTool = Tool.New(
-                    toolTypeId,
-                    brandId,
-                    modelId,
+                    model.Id,
                     toolStatusId,
                     request.SerialNumber,
                     request.Price);
 
-                var result = await repository.AddAsync(newTool, cancellationToken);
-                return result;
+                return await repository.AddAsync(newTool, cancellationToken);
             }
             catch (Exception ex)
             {
                 return new UnhandledToolException(ToolId.Empty(), ex);
             }
         }
+    }
+
+    public static class ModelResolutionErrorExtensions
+    {
+        public static ToolException ToToolException(this ModelResolutionError error)
+            => error.Kind switch
+            {
+                ModelResolutionErrorKind.ToolTypeNotFound
+                    => new ToolTypeNotFoundForToolException(new ToolTypeId(error.Id)),
+                ModelResolutionErrorKind.BrandNotFound
+                    => new BrandNotFoundForToolException(new BrandId(error.Id)),
+                ModelResolutionErrorKind.ModelNotFound
+                    => new ModelNotFoundForToolException(new ModelId(error.Id)),
+                ModelResolutionErrorKind.ModelTypeMismatch
+                    => new ModelTypeMismatchForToolException(new ModelId(error.Id)),
+                _ => new ModelBrandMismatchForToolException(new ModelId(error.Id))
+            };
     }
 }

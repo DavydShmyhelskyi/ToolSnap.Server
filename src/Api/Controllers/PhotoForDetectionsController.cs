@@ -1,4 +1,4 @@
-using Api.DTOs;
+﻿using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Api.Services.GemeniAiService;
@@ -100,6 +100,7 @@ namespace Api.Controllers
             {
                 PhotoSessionId = request.PhotoSessionId,
                 OriginalName = request.File.FileName,
+                ContentType = request.File.ContentType,
                 FileStream = stream
             };
 

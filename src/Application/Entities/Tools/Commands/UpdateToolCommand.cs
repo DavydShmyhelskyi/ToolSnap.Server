@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.Tools.Exceptions;
 using Domain.Models.Tools;
 using Domain.Models.ToolInfo;
@@ -11,6 +12,8 @@ namespace Application.Entities.Tools.Commands
     public record UpdateToolCommand : IRequest<Either<ToolException, Tool>>
     {
         public required Guid ToolId { get; init; }
+        // Необовʼязковий: якщо не переданий — лишається тип поточної моделі.
+        public Guid? ToolTypeId { get; init; }
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
         public string? SerialNumber { get; init; }
@@ -19,8 +22,7 @@ namespace Application.Entities.Tools.Commands
 
     public class UpdateToolCommandHandler(
         IToolsQueries toolsQueries,
-        IBrandQueries brandQueries,
-        IModelQueries modelQueries,
+        IModelResolver modelResolver,
         IToolsRepository repository)
         : IRequestHandler<UpdateToolCommand, Either<ToolException, Tool>>
     {
@@ -34,38 +36,36 @@ namespace Application.Entities.Tools.Commands
             if (tool.IsNone)
                 return new ToolNotFoundException(toolId);
 
-            if (request.BrandId.HasValue)
-            {
-                var brandId = new BrandId(request.BrandId.Value);
-                var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
-                if (brand.IsNone)
-                    return new BrandNotFoundForToolException(brandId);
-            }
+            var entity = tool.Match(t => t, () => throw new InvalidOperationException());
 
-            if (request.ModelId.HasValue)
-            {
-                var modelId = new ModelId(request.ModelId.Value);
-                var model = await modelQueries.GetByIdAsync(modelId, cancellationToken);
-                if (model.IsNone)
-                    return new ModelNotFoundForToolException(modelId);
-            }
+            // Тип інструмента живе на моделі: беремо присланий або той, що вже є.
+            var toolTypeId = request.ToolTypeId.HasValue
+                ? new ToolTypeId(request.ToolTypeId.Value)
+                : entity.Model?.ToolTypeId;
 
-            return await tool.MatchAsync(
-                t => UpdateEntity(t, request, cancellationToken),
-                () => new ToolNotFoundException(toolId));
+            if (toolTypeId is null)
+                return new ToolTypeNotFoundForToolException(new ToolTypeId(Guid.Empty));
+
+            var resolved = await modelResolver.ResolveAsync(
+                toolTypeId,
+                request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null,
+                request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null,
+                cancellationToken);
+
+            return await resolved.MatchAsync(
+                model => UpdateEntity(entity, model, request, cancellationToken),
+                error => Task.FromResult<Either<ToolException, Tool>>(error.ToToolException()));
         }
 
         private async Task<Either<ToolException, Tool>> UpdateEntity(
             Tool entity,
+            Model model,
             UpdateToolCommand request,
             CancellationToken cancellationToken)
         {
             try
             {
-                var brandId = request.BrandId.HasValue ? new BrandId(request.BrandId.Value) : null;
-                var modelId = request.ModelId.HasValue ? new ModelId(request.ModelId.Value) : null;
-
-                entity.Update(brandId, modelId, request.SerialNumber, request.Price);
+                entity.Update(model.Id, request.SerialNumber, request.Price);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)

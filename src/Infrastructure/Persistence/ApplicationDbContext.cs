@@ -1,7 +1,8 @@
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
 using Domain.Models;
 using Domain.Models.Companies;
 using Domain.Models.DetectedTools;
+using Domain.Models.Files;
 using Domain.Models.Locations;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Roles;
@@ -10,6 +11,7 @@ using Domain.Models.ToolLiabilities;
 using Domain.Models.Tools;
 using Domain.Models.ToolTransfers;
 using Domain.Models.Users;
+using Domain.Models.Vehicles;
 using Domain.Models.ToolPhotos;
 using Domain.Models.ToolInfo;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,7 @@ public class ApplicationDbContext(
     public bool TenantIsolationDisabled => currentTenant.IsolationDisabled;
 
     public DbSet<Company> Companies { get; set; }
+    public DbSet<StoredFile> Files { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Location> Locations { get; set; }
     public DbSet<LocationType> LocationTypes { get; set; }
@@ -50,6 +53,21 @@ public class ApplicationDbContext(
     public DbSet<DetectedTool> DetectedTools { get; set; }
     public DbSet<ToolTransfer> ToolTransfers { get; set; }
     public DbSet<ToolLiability> ToolLiabilities { get; set; }
+
+    // --- Модуль техніки (автотранспорт і спецтехніка) ---
+    public DbSet<VehicleBrand> VehicleBrands { get; set; }
+    public DbSet<VehicleCategory> VehicleCategories { get; set; }
+    public DbSet<VehicleStatus> VehicleStatuses { get; set; }
+    public DbSet<VehicleModel> VehicleModels { get; set; }
+    public DbSet<Vehicle> Vehicles { get; set; }
+    public DbSet<VehiclePhoto> VehiclePhotos { get; set; }
+    public DbSet<VehicleAssignment> VehicleAssignments { get; set; }
+    public DbSet<VehicleTransfer> VehicleTransfers { get; set; }
+    public DbSet<VehicleCoupling> VehicleCouplings { get; set; }
+    public DbSet<VehicleMaintenance> VehicleMaintenance { get; set; }
+    public DbSet<VehicleDocumentType> VehicleDocumentTypes { get; set; }
+    public DbSet<VehicleDocument> VehicleDocuments { get; set; }
+    public DbSet<FuelLog> FuelLogs { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -81,6 +99,66 @@ public class ApplicationDbContext(
 
             entity.HasQueryFilter(filter);
         }
+
+        // Дочірні таблиці власного company_id НЕ мають (це був другий шлях до
+        // companies - транзитивна залежність і цикл у графі FK). Компанія
+        // виводиться через обовʼязковий FK на власника, тому й ізоляція
+        // будується так само - через навігацію, а не через власну колонку.
+        modelBuilder.Entity<ToolPhoto>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Tool!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<ToolAssignment>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Tool!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<ToolTransfer>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.ToolAssignment!.Tool!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<ToolLiability>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.ToolAssignment!.Tool!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<DetectedTool>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.PhotoSession!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<PhotoForDetection>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.PhotoSession!.CompanyId == CurrentCompanyId);
+
+        // Техніка: company_id лише на vehicles, решта виводить компанію через неї.
+        modelBuilder.Entity<VehiclePhoto>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Vehicle!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<VehicleAssignment>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Vehicle!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<VehicleTransfer>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Assignment!.Vehicle!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<VehicleCoupling>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Tractor!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<VehicleMaintenance>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Vehicle!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<VehicleDocument>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Vehicle!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<FuelLog>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Vehicle!.CompanyId == CurrentCompanyId);
+
+        // Довідники (brands, models, tool_types, tool_statuses, location_types,
+        // а також довідники техніки) фільтра не мають узагалі: вони глобальні.
 
         base.OnModelCreating(modelBuilder);
     }

@@ -29,4 +29,12 @@ namespace Application.Entities.Tools.Exceptions
 
     public class ModelNotFoundForToolException(ModelId modelId)
         : ToolException(ToolId.Empty(), $"Model with id '{modelId}' was not found.");
+
+    // Tип і бренд інструмента визначає його модель, тому суперечність між
+    // присланим типом/брендом і моделлю - помилка запиту, а не мовчазний вибір.
+    public class ModelTypeMismatchForToolException(ModelId modelId)
+        : ToolException(ToolId.Empty(), $"Model '{modelId}' belongs to a different tool type.");
+
+    public class ModelBrandMismatchForToolException(ModelId modelId)
+        : ToolException(ToolId.Empty(), $"Model '{modelId}' belongs to a different brand.");
 }

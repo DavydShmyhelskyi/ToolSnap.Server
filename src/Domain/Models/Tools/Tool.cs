@@ -8,9 +8,10 @@ namespace Domain.Models.Tools
     {
         public ToolId Id { get; }
         public Guid CompanyId { get; set; }
-        public ToolTypeId ToolTypeId { get; init; }
-        public BrandId? BrandId { get; private set; }
-        public ModelId? ModelId { get; private set; }
+
+        // Єдиний зв'язок із каталогом: тип і бренд читаються через Model
+        // (ToolTypeId/BrandId прибрано — вони транзитивно залежали від ModelId).
+        public ModelId ModelId { get; private set; }
         public string? SerialNumber { get; private set; }
         public ToolStatusId ToolStatusId { get; private set; }
         public decimal Price { get; private set; }
@@ -19,24 +20,23 @@ namespace Domain.Models.Tools
         // navigation properties
         public ToolStatus? ToolStatus { get; private set; }
         public IEnumerable<ToolPhoto> ToolPhotos { get; private set; } = new List<ToolPhoto>();
-        public ToolType? ToolType { get; private set; }
-        public Brand? Brand { get; private set; }
         public Model? Model { get; private set; }
         public IEnumerable<ToolAssignment> ToolAssignments { get; private set; } = new List<ToolAssignment>();
 
+        // Зручні проєкції для хендлерів і DTO: працюють лише коли Model підвантажено
+        // (усі запити в ToolsQueries роблять Include(t => t.Model)).
+        public ToolTypeId? ToolTypeId => Model?.ToolTypeId;
+        public BrandId? BrandId => Model?.BrandId;
+
         private Tool(
             ToolId id,
-            ToolTypeId toolTypeId,
-            BrandId? brandId,
-            ModelId? modelId,
+            ModelId modelId,
             string? serialNumber,
             ToolStatusId toolStatusId,
             decimal price,
             DateTime createdAt)
         {
             Id = id;
-            ToolTypeId = toolTypeId;
-            BrandId = brandId;
             ModelId = modelId;
             SerialNumber = serialNumber;
             ToolStatusId = toolStatusId;
@@ -45,17 +45,13 @@ namespace Domain.Models.Tools
         }
 
         public static Tool New(
-            ToolTypeId toolTypeId,
-            BrandId? brandId,
-            ModelId? modelId,
+            ModelId modelId,
             ToolStatusId toolStatusId,
             string? serialNumber = null,
             decimal price = 0)
         {
             return new Tool(
                 ToolId.New(),
-                toolTypeId,
-                brandId,
                 modelId,
                 serialNumber,
                 toolStatusId,
@@ -64,12 +60,10 @@ namespace Domain.Models.Tools
         }
 
         public void Update(
-            BrandId? brandId,
-            ModelId? modelId,
+            ModelId modelId,
             string? serialNumber,
             decimal price)
         {
-            BrandId = brandId;
             ModelId = modelId;
             SerialNumber = serialNumber;
             Price = price;
