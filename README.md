@@ -63,6 +63,27 @@ Swagger UI:
 
 ---
 
+## 🔐 Секрети для розробки
+
+У `appsettings*.json` значення секретів порожні — лишились тільки назви ключів.
+Справжні значення зберігаються в [User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets)
+поза репозиторієм і підхоплюються лише в середовищі `Development`.
+
+Задати їх (з кореня репозиторію, значення підставте свої):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=REDACTED;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
+dotnet user-secrets set "Jwt:Secret" "<випадковий рядок від 32 символів>" --project src/Api
+dotnet user-secrets set "GeminiSettings:ApiKey" "<ключ з Google AI Studio>" --project src/Api
+dotnet user-secrets set "Seed:AdminPassword" "<пароль першого адміністратора>" --project src/Api
+dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-користувачів>" --project src/Api
+```
+
+Перевірити, які ключі задано: `dotnet user-secrets list --project src/Api`.
+
+У продакшні ті самі ключі задаються змінними середовища з подвійним підкресленням,
+наприклад `ConnectionStrings__DefaultConnection`, `Jwt__Secret`, `GeminiSettings__ApiKey`.
+
 ## 📁 Project Structure
 - `Api/` — Controllers, DTOs, application configuration  
 - `Application/` — CQRS logic, business processes, validation  

@@ -366,3 +366,17 @@ FodyWeavers.xsd
 /src/Api/uploads/
 # Робочі копії репозиторію, які створює Claude Code
 .claude/worktrees/
+
+# Секрети та локальні налаштування — ніколи не комітимо
+appsettings.*.local.json
+secrets.json
+.env
+.env.*
+*.pfx
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+serviceAccount*.json
