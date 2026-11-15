@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.ToolLiabilities.Commands;
@@ -24,6 +25,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("worker/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(WorkerOnHandsStatsDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<WorkerOnHandsStatsDto>> GetWorkerOnHandsStats(
@@ -55,6 +57,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("liabilities/worker/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize(Roles = "admin")]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetByWorker(
@@ -66,6 +69,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("liabilities/worker/{userId:guid}/open")]
+        [RequireSelf(Route = "userId")]
         [Authorize(Roles = "admin")]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetOpenByWorker(
@@ -77,6 +81,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("worker/{userId:guid}/debt")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(WorkerDebtStatsDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<WorkerDebtStatsDto>> GetWorkerDebtStats(
@@ -98,6 +103,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("liabilities/worker/{userId:guid}/debts")]
+        [RequireSelf(Route = "userId")]
         [Authorize(Roles = "admin")]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetDebtsByWorker(

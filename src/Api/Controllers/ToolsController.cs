@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -17,6 +18,7 @@ namespace Api.Controllers
     [Route("tools")]
     public class ToolsController(
         IToolsQueries queries,
+        IToolAssignmentQueries assignmentQueries,
         IToolControllerService service,
         ISender sender) : ControllerBase
     {
@@ -63,6 +65,7 @@ namespace Api.Controllers
             return Ok(result);
         }
         [HttpGet("not-returned/user/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolDto>>> GetNotReturnedByUser(
@@ -94,6 +97,17 @@ namespace Api.Controllers
                 () => NotFound());
         }
 
+        /// <summary>Поточне розташування інструментів — для карти.</summary>
+        [HttpGet("placements")]
+        [Authorize]
+        [ProducesResponseType(typeof(IReadOnlyList<ToolPlacementDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<ToolPlacementDto>>> GetPlacements(
+            CancellationToken cancellationToken)
+        {
+            var latest = await assignmentQueries.GetLatestPerToolAsync(cancellationToken);
+            return Ok(latest.Select(ToolPlacementDto.FromDomain).ToList());
+        }
+
         // GET /tools/search?toolTypeId=...&brandId=...&modelId=...
         [HttpGet("search-available")]
         [Authorize]
@@ -122,6 +136,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("not-returned/user/{userId:guid}/search")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolDto>>> GetNotReturnedByUserAndTypeBrandModel(

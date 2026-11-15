@@ -1,4 +1,5 @@
-﻿using Domain.Models.DetectedTools;
+﻿using Domain.Models.Files;
+using Domain.Models.DetectedTools;
 using Domain.Models.Locations;
 using Domain.Models.Tools;
 using Domain.Models.Users;
@@ -20,6 +21,12 @@ namespace Domain.Models.ToolAssignments
         public DateTime? DueAt { get; private set; }
         public DateTime? ReminderSentAt { get; private set; }
 
+        // Повернення з пошкодженням: сама ознака, опис і (необов'язково) фото.
+        // Грошовий бік справи лишається в ToolLiability.
+        public bool IsDamaged { get; private set; }
+        public string? DamageNote { get; private set; }
+        public StoredFileId? DamagePhotoFileId { get; private set; }
+
         // computed — not persisted
         public bool IsOverdue => DueAt.HasValue && ReturnedAt == null && DueAt.Value < DateTime.UtcNow;
 
@@ -30,6 +37,7 @@ namespace Domain.Models.ToolAssignments
         public DetectedTool? ReturnedDetectedTool { get; private set; }
         public Location? TakenLocation { get; private set; }
         public Location? ReturnedLocation { get; private set; }
+        public StoredFile? DamagePhoto { get; private set; }
 
         private ToolAssignment(
             ToolAssignmentId id,
@@ -80,6 +88,18 @@ namespace Domain.Models.ToolAssignments
             ReturnedDetectedToolId = returnedDetectedToolId;
             ReturnedAt = DateTime.UtcNow;
         }
+
+        /// <summary>Позначає повернення як пошкоджене (після <see cref="Return"/>).</summary>
+        public void MarkDamaged(string? note)
+        {
+            IsDamaged = true;
+            DamageNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        }
+
+        public void AttachDamagePhoto(StoredFileId fileId) => DamagePhotoFileId = fileId;
+
+        /// <summary>Тека у сховищі для фото пошкодження цього призначення.</summary>
+        public static string DamageStoragePrefix(ToolAssignmentId id) => $"damages/{id.Value}";
 
         public void Transfer(UserId newUserId)
         {

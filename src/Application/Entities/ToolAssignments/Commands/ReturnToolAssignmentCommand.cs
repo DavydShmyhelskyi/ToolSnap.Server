@@ -70,6 +70,8 @@ namespace Application.Entities.ToolAssignments.Commands
             try
             {
                 entity.Return(returnedLocationId, returnedDetectedToolId);
+                if (request.Damaged)
+                    entity.MarkDamaged(request.DamageNote);
                 var result = await repository.UpdateAsync(entity, cancellationToken);
 
                 var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(toolAssignmentId, cancellationToken);

@@ -1,3 +1,4 @@
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
@@ -24,8 +25,10 @@ namespace Api.Controllers
         {
             var users = await queries.GetAllAsync(cancellationToken);
 
+            // Пошта — це логін: працівник бачить лише власну, адміністратор — усі.
             var result = users
                 .Select(UserDto.FromDomain)
+                .Select(dto => User.CanActFor(dto.Id) ? dto : dto with { Email = string.Empty })
                 .ToList();
 
             return Ok(result);
@@ -42,7 +45,7 @@ namespace Api.Controllers
             var entity = await service.Get(id, cancellationToken);
 
             return entity.Match<ActionResult<UserDto>>(
-                userDto => Ok(userDto),
+                userDto => Ok(User.CanActFor(userDto.Id) ? userDto : userDto with { Email = string.Empty }),
                 () => NotFound());
         }
 
@@ -74,6 +77,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
+        [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -179,6 +183,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/change-password")]
+        [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -203,6 +208,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/fcm-token")]
+        [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

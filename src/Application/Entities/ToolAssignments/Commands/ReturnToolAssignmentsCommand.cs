@@ -16,6 +16,9 @@ namespace Application.Entities.ToolAssignments.Commands
         public required Guid ToolAssignmentId { get; init; }
         public required Guid LocationId { get; init; }
         public required Guid ReturnedDetectedToolId { get; init; }
+        // Пошкодження можна оформити й у пакеті, а не лише поштучно.
+        public bool Damaged { get; init; }
+        public string? DamageNote { get; init; }
     }
 
     public record ReturnToolAssignmentsCommand
@@ -62,6 +65,8 @@ namespace Application.Entities.ToolAssignments.Commands
                     return new DetectedToolNotFoundForToolAssignmentException(detectedToolId);
 
                 toolAssignment.Return(locationId, detectedToolId);
+                if (item.Damaged)
+                    toolAssignment.MarkDamaged(item.DamageNote);
                 toUpdate.Add(toolAssignment);
                 assignmentIds.Add(toolAssignmentId);
             }
@@ -76,9 +81,13 @@ namespace Application.Entities.ToolAssignments.Commands
                     var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(assignmentId, cancellationToken);
                     await liabilityOpt.IfSomeAsync(async liability =>
                     {
-                        // Пакетне повернення - завжди "справним": пошкодження
-                        // оформлюється поштучно (ReturnToolAssignmentCommand).
-                        liability.CloseAsReturned();
+                        // Пошкоджений інструмент лишає відповідальність відкритим боргом;
+                        // суму компенсації пізніше визначає адміністратор.
+                        var item = request.Items.First(i => i.ToolAssignmentId == assignmentId.Value);
+                        if (item.Damaged)
+                            liability.MarkDamaged(null, item.DamageNote);
+                        else
+                            liability.CloseAsReturned();
                         await liabilityRepository.UpdateAsync(liability, cancellationToken);
                     });
                 }

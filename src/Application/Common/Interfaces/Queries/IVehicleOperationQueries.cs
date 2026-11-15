@@ -18,6 +18,8 @@ namespace Application.Common.Interfaces.Queries
 
         // передачі
         Task<IReadOnlyList<VehicleTransfer>> GetTransfersAsync(CancellationToken cancellationToken);
+        /// <summary>Передачі, де користувач — відправник або отримувач.</summary>
+        Task<IReadOnlyList<VehicleTransfer>> GetTransfersForUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<Option<VehicleTransfer>> GetTransferByIdAsync(VehicleTransferId id, CancellationToken cancellationToken);
         Task<Option<VehicleTransfer>> GetPendingTransferAsync(VehicleAssignmentId assignmentId, CancellationToken cancellationToken);
 
@@ -40,6 +42,8 @@ namespace Application.Common.Interfaces.Queries
 
         // заправки
         Task<IReadOnlyList<FuelLog>> GetFuelLogsAsync(CancellationToken cancellationToken);
+        /// <summary>Заправки, які вніс користувач.</summary>
+        Task<IReadOnlyList<FuelLog>> GetFuelLogsByUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<Option<FuelLog>> GetFuelLogByIdAsync(FuelLogId id, CancellationToken cancellationToken);
         Task<IReadOnlyList<FuelLog>> GetPendingFuelLogsAsync(CancellationToken cancellationToken);
     }

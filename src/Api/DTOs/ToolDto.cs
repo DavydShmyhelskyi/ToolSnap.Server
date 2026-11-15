@@ -2,6 +2,18 @@
 
 namespace Api.DTOs
 {
+    /// <summary>
+    /// Де зараз інструмент: на локації (повернутий) або на руках у працівника.
+    /// Інструмента, який ще ніхто не брав, у списку немає.
+    /// </summary>
+    public record ToolPlacementDto(Guid ToolId, Guid? LocationId, Guid? UserId)
+    {
+        public static ToolPlacementDto FromDomain(Domain.Models.ToolAssignments.ToolAssignment last)
+            => last.ReturnedAt is null
+                ? new(last.ToolId.Value, null, last.UserId.Value)
+                : new(last.ToolId.Value, last.ReturnedLocationId?.Value, null);
+    }
+
     public record ToolDto(
         Guid Id,
         Guid? ToolTypeId,

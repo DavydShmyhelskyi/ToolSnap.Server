@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleAssignments.Commands;
@@ -21,7 +22,11 @@ namespace Api.Controllers
         [ProducesResponseType(typeof(IReadOnlyList<VehicleAssignmentDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetAll(CancellationToken cancellationToken)
         {
-            var items = await queries.GetAssignmentsAsync(cancellationToken);
+            // Працівник бачить лише власні призначення.
+            var items = User.IsPrivileged()
+                ? await queries.GetAssignmentsAsync(cancellationToken)
+                : await queries.GetAssignmentsByUserAsync(
+                    new UserId(User.GetUserId() ?? Guid.Empty), cancellationToken);
             return Ok(items.Select(VehicleAssignmentDto.FromDomain).ToList());
         }
 
@@ -34,11 +39,12 @@ namespace Api.Controllers
             var item = await queries.GetAssignmentByIdAsync(new VehicleAssignmentId(id), cancellationToken);
 
             return item.Match<ActionResult<VehicleAssignmentDto>>(
-                entity => Ok(VehicleAssignmentDto.FromDomain(entity)),
+                entity => User.CanActFor(entity.UserId.Value) ? Ok(VehicleAssignmentDto.FromDomain(entity)) : NotFound(),
                 () => NotFound());
         }
 
         [HttpGet("user/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<VehicleAssignmentDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetByUser(
@@ -65,6 +71,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
+        [RequireSelf(Body = "UserId")]
         [Authorize]
         [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehicleAssignmentDto>> Create(
@@ -92,6 +99,11 @@ namespace Api.Controllers
             [FromBody] ReturnVehicleAssignmentDto request,
             CancellationToken cancellationToken)
         {
+            // Повернути можна лише техніку, закріплену за собою.
+            var current = await queries.GetAssignmentByIdAsync(new VehicleAssignmentId(id), cancellationToken);
+            if (current.Match(a => !User.CanActFor(a.UserId.Value), () => false))
+                return RequireSelfAttribute.Forbidden();
+
             var result = await sender.Send(new ReturnVehicleAssignmentCommand
             {
                 Id = id,

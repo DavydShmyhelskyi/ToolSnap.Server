@@ -14,6 +14,7 @@ public static class UserErrorFactory
                 UserNotFoundException => StatusCodes.Status404NotFound,
                 RoleNotFoundForUserException => StatusCodes.Status404NotFound,
                 InvalidPasswordException => StatusCodes.Status400BadRequest,
+                InvalidUserPasswordException => StatusCodes.Status400BadRequest,
                 InactiveUserException => StatusCodes.Status400BadRequest,
                 UnhandledUserException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("User error handler not implemented")

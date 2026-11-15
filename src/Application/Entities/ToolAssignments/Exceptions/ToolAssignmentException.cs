@@ -36,6 +36,9 @@ namespace Application.Entities.ToolAssignments.Exceptions
     public class UserNotFoundForToolAssignmentException(UserId userId)
         : ToolAssignmentException(ToolAssignmentId.Empty(), $"User with id '{userId}' was not found.");
 
+    public class ToolAssignmentNotDamagedException(ToolAssignmentId id)
+        : ToolAssignmentException(id, $"Tool assignment '{id}' is not marked as damaged, so a damage photo cannot be attached.");
+
     public class ToolAssignmentDueDateInPastException(ToolAssignmentId id)
         : ToolAssignmentException(id, $"The due date for tool assignment '{id}' must be in the future.");
 }

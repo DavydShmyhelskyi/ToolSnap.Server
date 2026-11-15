@@ -55,6 +55,9 @@ if (app.Environment.IsDevelopment())
 // DB init
 await app.InitialiseDatabaseAsync();
 
+// Числа й дати не залежать від локалі сервера (має стояти першим у конвеєрі)
+app.UseInvariantCulture();
+
 // CORS
 app.UseCors(builder => builder
     .AllowAnyOrigin()

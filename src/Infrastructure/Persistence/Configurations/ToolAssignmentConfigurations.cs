@@ -1,4 +1,5 @@
-﻿using Domain.Models.DetectedTools;
+﻿using Domain.Models.Files;
+using Domain.Models.DetectedTools;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
 using Domain.Models.Tools;
@@ -30,6 +31,18 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
         builder.HasOne(x => x.ReturnedDetectedTool)
             .WithMany()
             .HasForeignKey(x => x.ReturnedDetectedToolId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(x => x.IsDamaged)
+            .HasDefaultValue(false)
+            .IsRequired();
+        builder.Property(x => x.DamageNote)
+            .HasMaxLength(1000);
+        builder.Property(x => x.DamagePhotoFileId)
+            .HasConversion(x => x!.Value, x => new StoredFileId(x));
+        builder.HasOne(x => x.DamagePhoto)
+            .WithMany()
+            .HasForeignKey(x => x.DamagePhotoFileId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.Property(x => x.ToolId)

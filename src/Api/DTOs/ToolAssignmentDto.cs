@@ -13,7 +13,11 @@ namespace Api.DTOs
         DateTime TakenAt,
         DateTime? ReturnedAt,
         DateTime? DueAt,
-        bool IsOverdue)
+        bool IsOverdue,
+        // Повернення з пошкодженням: позначка для історії, опис і фото.
+        bool IsDamaged = false,
+        string? DamageNote = null,
+        Guid? DamagePhotoFileId = null)
     {
         public static ToolAssignmentDto FromDomain(ToolAssignment toolAssignment) =>
             new(
@@ -27,7 +31,10 @@ namespace Api.DTOs
                 toolAssignment.TakenAt,
                 toolAssignment.ReturnedAt,
                 toolAssignment.DueAt,
-                toolAssignment.IsOverdue);
+                toolAssignment.IsOverdue,
+                toolAssignment.IsDamaged,
+                toolAssignment.DamageNote,
+                toolAssignment.DamagePhotoFileId?.Value);
     }
 
     public record CreateToolAssignmentDto(
@@ -59,7 +66,15 @@ namespace Api.DTOs
     public record ReturnToolAssignmentsBatchItemDto(
         Guid ToolAssignmentId,
         Guid LocationId,
-        Guid ReturnedDetectedToolId);
+        Guid ReturnedDetectedToolId,
+        bool Damaged = false,
+        string? DamageNote = null);
+
+    /// <summary>Фото пошкодження надсилається multipart-ом.</summary>
+    public class UploadDamagePhotoDto
+    {
+        public IFormFile File { get; set; } = default!;
+    }
 
     public record ReturnToolAssignmentsBatchDto(
         IReadOnlyList<ReturnToolAssignmentsBatchItemDto> Items);

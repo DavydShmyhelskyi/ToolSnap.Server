@@ -1,4 +1,6 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.Users;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -22,7 +24,11 @@ namespace Api.Controllers
         [ProducesResponseType(typeof(IReadOnlyList<FuelLogDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<FuelLogDto>>> GetAll(CancellationToken cancellationToken)
         {
-            var items = await queries.GetFuelLogsAsync(cancellationToken);
+            // Працівник бачить лише власні заправки.
+            var items = User.IsPrivileged()
+                ? await queries.GetFuelLogsAsync(cancellationToken)
+                : await queries.GetFuelLogsByUserAsync(
+                    new UserId(User.GetUserId() ?? Guid.Empty), cancellationToken);
             return Ok(items.Select(FuelLogDto.FromDomain).ToList());
         }
 
@@ -44,8 +50,11 @@ namespace Api.Controllers
         {
             var item = await queries.GetFuelLogByIdAsync(new FuelLogId(id), cancellationToken);
 
+            // Чужий запис для працівника «не існує» — так не видно навіть факту його наявності.
             return item.Match<ActionResult<FuelLogDto>>(
-                entity => Ok(FuelLogDto.FromDomain(entity)),
+                entity => User.CanActFor(entity.UserId.Value)
+                    ? Ok(FuelLogDto.FromDomain(entity))
+                    : NotFound(),
                 () => NotFound());
         }
 
@@ -63,7 +72,7 @@ namespace Api.Controllers
 
             var entity = log.Match(l => l, () => throw new InvalidOperationException());
 
-            if (entity.Receipt is null)
+            if (entity.Receipt is null || !User.CanActFor(entity.UserId.Value))
                 return NotFound();
 
             var content = await fileStorage.ReadAsync(entity.Receipt.StorageKey, cancellationToken);
@@ -72,6 +81,7 @@ namespace Api.Controllers
 
         /// <summary>Водій вносить заправку разом із фото чека (multipart).</summary>
         [HttpPost]
+        [RequireSelf(Body = "UserId")]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(FuelLogDto), StatusCodes.Status201Created)]

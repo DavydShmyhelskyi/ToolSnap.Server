@@ -340,9 +340,24 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("DamageNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("damage_note");
+
+                    b.Property<Guid?>("DamagePhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("damage_photo_file_id");
+
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
+
+                    b.Property<bool>("IsDamaged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_damaged");
 
                     b.Property<DateTime?>("ReminderSentAt")
                         .HasColumnType("timestamp with time zone")
@@ -384,6 +399,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_tool_assignments");
+
+                    b.HasIndex("DamagePhotoFileId")
+                        .HasDatabaseName("ix_tool_assignments_damage_photo_file_id");
 
                     b.HasIndex("ReturnedDetectedToolId")
                         .HasDatabaseName("ix_tool_assignments_returned_detected_tool_id");
@@ -1527,6 +1545,12 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolAssignments.ToolAssignment", b =>
                 {
+                    b.HasOne("Domain.Models.Files.StoredFile", "DamagePhoto")
+                        .WithMany()
+                        .HasForeignKey("DamagePhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tool_assignments_files_damage_photo_file_id");
+
                     b.HasOne("Domain.Models.DetectedTools.DetectedTool", "ReturnedDetectedTool")
                         .WithMany()
                         .HasForeignKey("ReturnedDetectedToolId")
@@ -1566,6 +1590,8 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tool_assignments_users_user_id");
+
+                    b.Navigation("DamagePhoto");
 
                     b.Navigation("ReturnedDetectedTool");
 

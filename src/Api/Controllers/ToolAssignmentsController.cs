@@ -1,4 +1,7 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.ToolAssignments;
+using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -16,6 +19,7 @@ namespace Api.Controllers
     public class ToolAssignmentsController(
         IToolAssignmentQueries queries,
         IToolAssignmentControllerService service,
+        IFileStorage fileStorage,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -56,12 +60,14 @@ namespace Api.Controllers
         {
             var entity = await service.Get(id, cancellationToken);
 
+            // Чуже призначення для працівника не існує.
             return entity.Match<ActionResult<ToolAssignmentDto>>(
-                toolAssignmentDto => Ok(toolAssignmentDto),
+                toolAssignmentDto => User.CanActFor(toolAssignmentDto.UserId) ? Ok(toolAssignmentDto) : NotFound(),
                 () => NotFound());
         }
 
         [HttpPost]
+        [RequireSelf(Body = "UserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -88,6 +94,7 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
         [HttpGet("user/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolAssignmentDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolAssignmentDto>>> GetByUser(
@@ -99,6 +106,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("user/{userId:guid}/tool/{toolId:guid}/search-active")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -121,6 +129,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("user/{userId:guid}/tool/{toolId:guid}/search")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -169,6 +178,9 @@ namespace Api.Controllers
             [FromBody] ReturnToolAssignmentDto request,
             CancellationToken cancellationToken)
         {
+            if (!await OwnsAsync(id, cancellationToken))
+                return RequireSelfAttribute.Forbidden();
+
             var command = new ReturnToolAssignmentCommand
             {
                 ToolAssignmentId = id,
@@ -189,6 +201,7 @@ namespace Api.Controllers
 
         // --- 🔥 батч create ---
         [HttpPost("batch")]
+        [RequireSelf(Body = "UserId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolAssignmentDto>), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -238,6 +251,9 @@ namespace Api.Controllers
             [FromBody] SetToolAssignmentDueDto request,
             CancellationToken cancellationToken)
         {
+            if (!await OwnsAsync(id, cancellationToken))
+                return RequireSelfAttribute.Forbidden();
+
             var command = new SetToolAssignmentDueCommand
             {
                 ToolAssignmentId = id,
@@ -252,6 +268,76 @@ namespace Api.Controllers
         }
 
         // --- 🔁 батч return ---
+        /// <summary>
+        /// Чи може поточний користувач змінювати це призначення. Неіснуюче
+        /// призначення пропускається далі — 404 поверне сам обробник.
+        /// </summary>
+        private async Task<bool> OwnsAsync(Guid assignmentId, CancellationToken cancellationToken)
+        {
+            if (User.IsPrivileged())
+                return true;
+
+            var assignment = await queries.GetByIdAsync(new ToolAssignmentId(assignmentId), cancellationToken);
+            return assignment.Match(a => User.CanActFor(a.UserId.Value), () => true);
+        }
+
+        /// <summary>Додає фото пошкодження до повернення, оформленого як пошкоджене.</summary>
+        [HttpPost("{id:guid}/damage-photo")]
+        [Authorize]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ToolAssignmentDto>> UploadDamagePhoto(
+            Guid id,
+            [FromForm] UploadDamagePhotoDto request,
+            CancellationToken cancellationToken)
+        {
+            if (request.File is null || request.File.Length == 0)
+                return BadRequest("File is required.");
+
+            if (request.File.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+                return BadRequest("Only image files are accepted.");
+
+            // Фото додає той, хто повертав інструмент, або адміністратор.
+            var assignment = await queries.GetByIdAsync(new ToolAssignmentId(id), cancellationToken);
+            if (assignment.Match(a => !User.CanActFor(a.UserId.Value), () => true))
+                return NotFound();
+
+            await using var stream = request.File.OpenReadStream();
+
+            var result = await sender.Send(new AttachToolAssignmentDamagePhotoCommand
+            {
+                ToolAssignmentId = id,
+                OriginalName = request.File.FileName,
+                ContentType = request.File.ContentType,
+                FileStream = stream
+            }, cancellationToken);
+
+            return result.Match<ActionResult<ToolAssignmentDto>>(
+                toolAssignment => Ok(ToolAssignmentDto.FromDomain(toolAssignment)),
+                error => error.ToObjectResult());
+        }
+
+        /// <summary>Фото пошкодження: бачить працівник, який повертав, і адміністратор.</summary>
+        [HttpGet("{id:guid}/damage-photo")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetDamagePhoto(Guid id, CancellationToken cancellationToken)
+        {
+            var assignment = await queries.GetByIdAsync(new ToolAssignmentId(id), cancellationToken);
+            var photo = assignment.Match(
+                a => User.CanActFor(a.UserId.Value) ? a.DamagePhoto : null,
+                () => null);
+
+            if (photo is null)
+                return NotFound();
+
+            var content = await fileStorage.ReadAsync(photo.StorageKey, cancellationToken);
+            return File(content, photo.ContentType, photo.OriginalName);
+        }
+
         [HttpPost("batch/return")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolAssignmentDto>), StatusCodes.Status200OK)]
@@ -264,6 +350,12 @@ namespace Api.Controllers
             if (request.Items is null || request.Items.Count == 0)
                 return BadRequest("Items collection must not be empty.");
 
+            foreach (var item in request.Items)
+            {
+                if (!await OwnsAsync(item.ToolAssignmentId, cancellationToken))
+                    return RequireSelfAttribute.Forbidden();
+            }
+
             var command = new ReturnToolAssignmentsCommand
             {
                 Items = request.Items
@@ -271,7 +363,9 @@ namespace Api.Controllers
                     {
                         ToolAssignmentId = item.ToolAssignmentId,
                         LocationId = item.LocationId,
-                        ReturnedDetectedToolId = item.ReturnedDetectedToolId
+                        ReturnedDetectedToolId = item.ReturnedDetectedToolId,
+                        Damaged = item.Damaged,
+                        DamageNote = item.DamageNote
                     })
                     .ToList()
             };

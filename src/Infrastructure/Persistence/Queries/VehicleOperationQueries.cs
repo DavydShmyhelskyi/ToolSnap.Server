@@ -45,6 +45,12 @@ namespace Infrastructure.Persistence.Queries
         public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersAsync(CancellationToken cancellationToken)
             => await Transfers.OrderByDescending(t => t.InitiatedAt).ToListAsync(cancellationToken);
 
+        public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersForUserAsync(UserId userId, CancellationToken cancellationToken)
+            => await Transfers
+                .Where(t => t.FromUserId == userId || t.ToUserId == userId)
+                .OrderByDescending(t => t.InitiatedAt)
+                .ToListAsync(cancellationToken);
+
         public async Task<Option<VehicleTransfer>> GetTransferByIdAsync(VehicleTransferId id, CancellationToken cancellationToken)
             => ToOption(await Transfers.FirstOrDefaultAsync(t => t.Id == id, cancellationToken));
 
@@ -107,6 +113,12 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<FuelLog>> GetFuelLogsAsync(CancellationToken cancellationToken)
             => await FuelLogs.OrderByDescending(f => f.FueledAt).ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<FuelLog>> GetFuelLogsByUserAsync(UserId userId, CancellationToken cancellationToken)
+            => await FuelLogs
+                .Where(f => f.UserId == userId)
+                .OrderByDescending(f => f.FueledAt)
+                .ToListAsync(cancellationToken);
 
         public async Task<Option<FuelLog>> GetFuelLogByIdAsync(FuelLogId id, CancellationToken cancellationToken)
             => ToOption(await FuelLogs.FirstOrDefaultAsync(f => f.Id == id, cancellationToken));

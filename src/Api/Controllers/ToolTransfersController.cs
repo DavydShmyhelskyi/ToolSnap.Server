@@ -1,3 +1,4 @@
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
@@ -38,8 +39,9 @@ namespace Api.Controllers
         {
             var result = await service.Get(id, cancellationToken);
 
+            // Передачу бачать лише її учасники та адміністратор.
             return result.Match<ActionResult<ToolTransferDto>>(
-                dto => Ok(dto),
+                dto => User.CanActFor(dto.FromUserId) || User.CanActFor(dto.ToUserId) ? Ok(dto) : NotFound(),
                 () => NotFound());
         }
 
@@ -51,10 +53,14 @@ namespace Api.Controllers
             CancellationToken cancellationToken)
         {
             var transfers = await queries.GetAllByToolIdAsync(new ToolId(toolId), cancellationToken);
-            return Ok(transfers.Select(ToolTransferDto.FromDomain).ToList());
+            return Ok(transfers
+                .Where(t => User.CanActFor(t.FromUserId.Value) || User.CanActFor(t.ToUserId.Value))
+                .Select(ToolTransferDto.FromDomain)
+                .ToList());
         }
 
         [HttpGet("initiated-by/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolTransferDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolTransferDto>>> GetInitiatedByUser(
@@ -66,6 +72,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("pending/to/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolTransferDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolTransferDto>>> GetPendingForUser(
@@ -77,6 +84,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("received-by/{userId:guid}")]
+        [RequireSelf(Route = "userId")]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolTransferDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolTransferDto>>> GetReceivedByUser(
@@ -88,6 +96,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
+        [RequireSelf(Body = "FromUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -115,6 +124,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/accept")]
+        [RequireSelf(Body = "ResponderUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -140,6 +150,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/reject")]
+        [RequireSelf(Body = "ResponderUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -164,6 +175,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/cancel")]
+        [RequireSelf(Body = "InitiatorUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]

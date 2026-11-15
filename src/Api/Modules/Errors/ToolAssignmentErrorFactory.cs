@@ -14,6 +14,7 @@ public static class ToolAssignmentErrorFactory
                 ToolAssignmentNotFoundException => StatusCodes.Status404NotFound,
                 ToolAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
                 ToolAssignmentDueDateInPastException => StatusCodes.Status400BadRequest,
+                ToolAssignmentNotDamagedException => StatusCodes.Status400BadRequest,
                 DetectedToolNotFoundForToolAssignmentException => StatusCodes.Status404NotFound,
                 ToolNotFoundForToolAssignmentException => StatusCodes.Status404NotFound,
                 UserNotFoundForToolAssignmentException => StatusCodes.Status404NotFound,

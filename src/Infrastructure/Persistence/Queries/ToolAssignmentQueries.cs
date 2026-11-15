@@ -32,9 +32,21 @@ namespace Infrastructure.Persistence.Queries
             return await context.ToolAssignments.CountAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<ToolAssignment>> GetLatestPerToolAsync(CancellationToken cancellationToken)
+        {
+            // Один запит на всі інструменти: беремо призначення, після якого не було новіших.
+            return await context.ToolAssignments
+                .AsNoTracking()
+                .Where(a => !context.ToolAssignments.Any(b => b.ToolId == a.ToolId && b.TakenAt > a.TakenAt))
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<Option<ToolAssignment>> GetByIdAsync(ToolAssignmentId toolId, CancellationToken cancellationToken)
         {
-            var toolAssignment = await context.ToolAssignments.FirstOrDefaultAsync(ta => ta.Id == toolId, cancellationToken);
+            // Фото пошкодження потрібне ендпоінту, що віддає файл.
+            var toolAssignment = await context.ToolAssignments
+                .Include(ta => ta.DamagePhoto)
+                .FirstOrDefaultAsync(ta => ta.Id == toolId, cancellationToken);
             return toolAssignment != null ? Option<ToolAssignment>.Some(toolAssignment) : Option<ToolAssignment>.None;
         }
 
