@@ -26,9 +26,6 @@ namespace ToolSnap.IntegrationTests;
 // database is left untouched even when a test fails.
 public sealed class SchemaConsistencyTests : IAsyncLifetime
 {
-    private const string ConnectionString =
-        "Server=localhost;Port=5432;Database=toolsnap-db;User Id=postgres;Password=4321;TimeZone=UTC";
-
     private ApplicationDbContext _context = null!;
     private IDbContextTransaction _transaction = null!;
     private readonly StubTenant _tenant = new();
@@ -42,7 +39,7 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(ConnectionString)
+            .UseNpgsql(TestDatabase.ConnectionString)
             .UseSnakeCaseNamingConvention()
             .Options;
 

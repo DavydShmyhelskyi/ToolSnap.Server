@@ -596,25 +596,15 @@ Follow this sequence exactly — all existing entities follow it:
 ### Database (Docker)
 
 ```bash
-docker run --name toolsnap-db -e POSTGRES_PASSWORD=4321 -e POSTGRES_DB=toolsnap-db -p 5432:5432 -d postgres:17
+docker run --name toolsnap-db -e POSTGRES_PASSWORD=REDACTED -e POSTGRES_DB=toolsnap-db -p 5432:5432 -d postgres:17
 ```
 
 ### Configure
 
-Edit `src/Api/appsettings.Development.json`:
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Port=5432;Database=toolsnap-db;User Id=postgres;Password=4321;TimeZone=UTC"
-  }
-}
-```
-
-Set Gemini API key (exact config key TBD — check `GeminiService.cs`):
-```bash
-# Via environment variable (PowerShell)
-$env:Gemini__ApiKey = "your-key-here"
-```
+Secrets (connection string, JWT secret, Gemini key, seed passwords) are **not** stored in the
+repository. `appsettings*.json` keep only the key names; real values live in User Secrets.
+See [README → «Секрети для розробки»](README.md#-секрети-для-розробки) for the commands.
+The integration tests read the same connection string — nothing to configure separately.
 
 ### Build
 

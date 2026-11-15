@@ -81,6 +81,31 @@ dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-корист
 
 Перевірити, які ключі задано: `dotnet user-secrets list --project src/Api`.
 
+### Тести
+
+Інтеграційні тести (`tests/ToolSnap.IntegrationTests`) працюють з тією самою базою і беруть
+рядок підключення з User Secrets проєкту `src/Api` (`ConnectionStrings:DefaultConnection`) —
+окремо нічого задавати не треба. Кожен тест іде у транзакції, яка відкочується.
+
+```bash
+dotnet test tests/ToolSnap.IntegrationTests
+```
+
+Для CI або іншої бази рядок можна передати змінною середовища `TOOLSNAP_TEST_CONNECTION`
+(вона має пріоритет). Якщо рядка немає ніде, тести зупиняються з підказкою, що саме задати.
+
+### Зміна пароля бази (Docker)
+
+Змінна `POSTGRES_PASSWORD` діє лише під час першого створення контейнера, тому пароль
+наявної бази міняється всередині PostgreSQL:
+
+```bash
+docker exec -it toolsnap-db psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'REDACTED пароль>';"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=REDACTED пароль>;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
+```
+
+Після цього перезапустіть API. Дані в базі лишаються на місці.
+
 У продакшні ті самі ключі задаються змінними середовища з подвійним підкресленням,
 наприклад `ConnectionStrings__DefaultConnection`, `Jwt__Secret`, `GeminiSettings__ApiKey`.
 

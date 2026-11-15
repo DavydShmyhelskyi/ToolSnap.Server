@@ -26,9 +26,6 @@ namespace ToolSnap.IntegrationTests;
 /// </summary>
 public sealed class LoginRefreshTokenTests : IAsyncLifetime
 {
-    private const string ConnectionString =
-        "Server=localhost;Port=5432;Database=toolsnap-db;User Id=postgres;Password=4321;TimeZone=UTC";
-
     // Пароль існує лише всередині транзакції цього тесту.
     private const string TestPassword = "IntegrationTest12345";
 
@@ -49,7 +46,7 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(ConnectionString)
+            .UseNpgsql(TestDatabase.ConnectionString)
             .UseSnakeCaseNamingConvention()
             .Options;
 
