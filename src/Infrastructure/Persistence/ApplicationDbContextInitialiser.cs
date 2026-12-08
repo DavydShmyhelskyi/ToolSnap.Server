@@ -117,6 +117,7 @@ public class ApplicationDbContextInitialiser(
         // Із чужими ключами вхід мовчки перестав би працювати — краще не стартувати.
         var sample = await dbContext.Users.IgnoreQueryFilters()
             .AsNoTracking()
+            .OrderBy(u => u.Id)
             .Select(u => new { u.Email, Lookup = EF.Property<string>(u, ApplicationDbContext.EmailLookup) })
             .FirstOrDefaultAsync();
 
