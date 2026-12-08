@@ -17,7 +17,7 @@ namespace Application.Entities.VehicleStatuses.Exceptions
         : VehicleStatusException(id, $"Vehicle status with id '{id}' already exists.");
 
     public class VehicleStatusInUseException(VehicleStatusId id)
-        : VehicleStatusException(id, $"Vehicle status '{id}' is used by existing records.");
+        : VehicleStatusException(id, "Статус використовується, тому видалити його не можна.");
 
     public class UnhandledVehicleStatusException(VehicleStatusId id, Exception? innerException = null)
         : VehicleStatusException(id, "Unexpected error occured", innerException);

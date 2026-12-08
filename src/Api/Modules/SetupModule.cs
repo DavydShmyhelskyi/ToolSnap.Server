@@ -16,6 +16,7 @@ namespace Api.Modules
             {
                options.Filters.Add<ValidationFilter>();
                options.Filters.Add<ValidationExceptionFilter>();
+               options.Filters.Add<InUseExceptionFilter>();
             });
             services.AddCors();
             services.AddMemoryCache();

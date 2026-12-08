@@ -207,6 +207,7 @@ namespace Api.Controllers
             var command = new UpdateToolCommand
             {
                 ToolId = id,
+                ToolTypeId = request.ToolTypeId,
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
                 SerialNumber = request.SerialNumber,

@@ -17,7 +17,7 @@ namespace Application.Entities.VehicleBrands.Exceptions
         : VehicleBrandException(id, $"Vehicle brand with id '{id}' already exists.");
 
     public class VehicleBrandInUseException(VehicleBrandId id)
-        : VehicleBrandException(id, $"Vehicle brand '{id}' is used by existing records.");
+        : VehicleBrandException(id, "Бренд техніки використовується, тому видалити його не можна.");
 
     public class UnhandledVehicleBrandException(VehicleBrandId id, Exception? innerException = null)
         : VehicleBrandException(id, "Unexpected error occured", innerException);

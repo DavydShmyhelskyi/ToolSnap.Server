@@ -17,7 +17,7 @@ namespace Application.Entities.VehicleDocumentTypes.Exceptions
         : VehicleDocumentTypeException(id, $"Vehicle document type with id '{id}' already exists.");
 
     public class VehicleDocumentTypeInUseException(VehicleDocumentTypeId id)
-        : VehicleDocumentTypeException(id, $"Vehicle document type '{id}' is used by existing records.");
+        : VehicleDocumentTypeException(id, "Тип документа використовується, тому видалити його не можна.");
 
     public class UnhandledVehicleDocumentTypeException(VehicleDocumentTypeId id, Exception? innerException = null)
         : VehicleDocumentTypeException(id, "Unexpected error occured", innerException);

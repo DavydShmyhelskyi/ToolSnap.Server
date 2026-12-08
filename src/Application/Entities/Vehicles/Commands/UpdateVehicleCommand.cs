@@ -18,7 +18,8 @@ namespace Application.Entities.Vehicles.Commands
         public string? PlateNumber { get; init; }
         public string? Vin { get; init; }
         public int? YearMade { get; init; }
-        public decimal Price { get; init; }
+        /// <summary><c>null</c> — залишити поточну ціну.</summary>
+        public decimal? Price { get; init; }
     }
 
     public class UpdateVehicleCommandHandler(
@@ -65,7 +66,7 @@ namespace Application.Entities.Vehicles.Commands
         {
             try
             {
-                entity.Update(model.Id, request.PlateNumber, request.Vin, request.YearMade, request.Price);
+                entity.Update(model.Id, request.PlateNumber, request.Vin, request.YearMade, request.Price ?? entity.Price);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

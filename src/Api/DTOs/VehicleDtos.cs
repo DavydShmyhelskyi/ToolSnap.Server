@@ -100,7 +100,7 @@ namespace Api.DTOs
         string? PlateNumber,
         string? Vin,
         int? YearMade,
-        decimal Price = 0);
+        decimal? Price = null);
 
     public record ChangeVehicleStatusDto(Guid VehicleStatusId);
 

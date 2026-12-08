@@ -17,7 +17,7 @@ namespace Application.Entities.VehicleModels.Exceptions
         : VehicleModelException(id, $"Vehicle model with id '{id}' already exists.");
 
     public class VehicleModelInUseException(VehicleModelId id)
-        : VehicleModelException(id, $"Vehicle model '{id}' is used by existing vehicles.");
+        : VehicleModelException(id, "Модель використовується технікою, тому видалити її не можна.");
 
     public class VehicleBrandNotFoundForModelException(VehicleBrandId brandId)
         : VehicleModelException(VehicleModelId.Empty(), $"Vehicle brand '{brandId}' was not found.");

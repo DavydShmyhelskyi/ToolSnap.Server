@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Persistence;
 using Application.Entities.Roles.Exceptions;
 using Domain.Models.Roles;
 using LanguageExt;
@@ -39,6 +40,10 @@ namespace Application.Entities.Roles.Commands
             try
             {
                 return await repository.DeleteAsync(entity, cancellationToken);
+            }
+            catch (Exception ex) when (ForeignKeyViolation.Is(ex))
+            {
+                return new RoleInUseException(entity.Id);
             }
             catch (Exception ex)
             {

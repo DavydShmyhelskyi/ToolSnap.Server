@@ -17,7 +17,7 @@ namespace Application.Entities.VehicleCategories.Exceptions
         : VehicleCategoryException(id, $"Vehicle category with id '{id}' already exists.");
 
     public class VehicleCategoryInUseException(VehicleCategoryId id)
-        : VehicleCategoryException(id, $"Vehicle category '{id}' is used by existing records.");
+        : VehicleCategoryException(id, "Категорія техніки використовується, тому видалити її не можна.");
 
     public class UnhandledVehicleCategoryException(VehicleCategoryId id, Exception? innerException = null)
         : VehicleCategoryException(id, "Unexpected error occured", innerException);

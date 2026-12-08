@@ -17,7 +17,7 @@ namespace Application.Entities.Vehicles.Exceptions
         : VehicleException(id, $"Vehicle with the same plate number or VIN already exists.");
 
     public class VehicleInUseException(VehicleId id)
-        : VehicleException(id, $"Vehicle '{id}' has related records and cannot be deleted.");
+        : VehicleException(id, "Техніка має повʼязані записи, тому видалити її не можна.");
 
     public class VehicleStatusNotFoundException(VehicleStatusId statusId)
         : VehicleException(VehicleId.Empty(), $"Vehicle status '{statusId}' was not found.");

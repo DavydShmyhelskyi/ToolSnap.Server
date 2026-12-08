@@ -18,6 +18,9 @@ namespace Application.Entities.Roles.Exceptions
     public class SystemRoleProtectedException(RoleId id)
         : RoleException(id, "Системну роль не можна змінити чи видалити.");
 
+    public class RoleInUseException(RoleId id)
+        : RoleException(id, "Роль призначено користувачам, тому видалити її не можна.");
+
     public class UnhandledRoleException(RoleId id, Exception? innerException = null)
         : RoleException(id, "Unexpected error occured", innerException);
 }
