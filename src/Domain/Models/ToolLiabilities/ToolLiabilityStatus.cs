@@ -27,6 +27,12 @@ namespace Domain.Models.ToolLiabilities
         Compensated = 5,
 
         /// <summary>Компанія списала збиток — закрито.</summary>
-        WrittenOff = 6
+        WrittenOff = 6,
+
+        /// <summary>
+        /// Працівник повернув пошкодженим, адміністратор ще не підтвердив.
+        /// Запис відкритий, але боргом не є: суми немає.
+        /// </summary>
+        DamageReported = 7
     }
 }

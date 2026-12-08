@@ -5,6 +5,7 @@ using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
+using Domain.Models.ToolLiabilities;
 using LanguageExt;
 using MediatR;
 
@@ -17,7 +18,7 @@ namespace Application.Entities.ToolAssignments.Commands
         public required Guid ReturnedDetectedToolId { get; init; }
 
         // Повернення з пошкодженням: призначення закривається, а матеріальна
-        // відповідальність лишається відкритим боргом (Damaged).
+        // відповідальність чекає на рішення адміністратора (DamageReported).
         public bool Damaged { get; init; }
         public decimal? CompensationAmount { get; init; }
         public string? DamageNote { get; init; }
@@ -77,8 +78,13 @@ namespace Application.Entities.ToolAssignments.Commands
                 var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(toolAssignmentId, cancellationToken);
                 await liabilityOpt.IfSomeAsync(async liability =>
                 {
+                    // Уже оформлений адміністратором борг повернення не змінює.
+                    if (liability.Status != ToolLiabilityStatus.Open)
+                        return;
+
+                    // Суму визначає адміністратор, тому надіслану клієнтом не беремо.
                     if (request.Damaged)
-                        liability.MarkDamaged(request.CompensationAmount, request.DamageNote);
+                        liability.ReportDamage(request.DamageNote);
                     else
                         liability.CloseAsReturned();
 

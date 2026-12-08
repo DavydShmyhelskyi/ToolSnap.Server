@@ -15,7 +15,12 @@ namespace Api.DTOs
         bool IsDebt,
         decimal? CompensationAmount,
         string? Note,
-        DateTime CreatedAt)
+        DateTime CreatedAt,
+        // Що повідомив працівник при поверненні - підстава для рішення.
+        string? DamageNote,
+        bool HasDamagePhoto,
+        bool HasPendingClaim,
+        ToolLiabilityClaimDto? Claim)
     {
         public static ToolLiabilityDto FromDomain(ToolLiability liability) =>
             new(
@@ -33,7 +38,45 @@ namespace Api.DTOs
                 liability.IsDebt,
                 liability.CompensationAmount,
                 liability.Note,
-                liability.CreatedAt);
+                liability.CreatedAt,
+                liability.ToolAssignment?.DamageNote,
+                liability.ToolAssignment?.DamagePhotoFileId is not null,
+                liability.PendingClaim is not null,
+                liability.LatestClaim is { } claim ? ToolLiabilityClaimDto.FromDomain(claim) : null);
+    }
+
+    public record ToolLiabilityClaimDto(
+        Guid Id,
+        string Description,
+        string Status,
+        DateTime SubmittedAt,
+        DateTime? ResolvedAt,
+        string? ResolutionNote,
+        string? FileName,
+        string? ContentType)
+    {
+        public static ToolLiabilityClaimDto FromDomain(ToolLiabilityClaim claim) =>
+            new(
+                claim.Id.Value,
+                claim.Description,
+                claim.Status.ToString(),
+                claim.SubmittedAt,
+                claim.ResolvedAt,
+                claim.ResolutionNote,
+                claim.Receipt?.OriginalName,
+                claim.Receipt?.ContentType);
+    }
+
+    public record CreateToolLiabilityDto(Guid ToolAssignmentId, bool Lost, decimal? CompensationAmount, string? Note);
+
+    public record UpdateToolLiabilityDto(decimal CompensationAmount, string? Note);
+
+    public record RejectToolLiabilityDto(string? Note);
+
+    public class SubmitToolLiabilityClaimDto
+    {
+        public string Description { get; set; } = string.Empty;
+        public IFormFile File { get; set; } = default!;
     }
 
     public record InventoryStatsDto(decimal TotalValue, int ToolCount);

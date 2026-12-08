@@ -12,8 +12,12 @@ namespace Infrastructure.Persistence.Queries
     {
         // Інструмент і час видачі читаються через призначення, тому воно
         // підвантажується завжди (ToolLiabilityDto бере звідти ToolId).
+        // Заявки про відшкодування з квитанціями теж потрібні кожному DTO.
         private IQueryable<ToolLiability> Liabilities =>
-            context.ToolLiabilities.Include(x => x.ToolAssignment);
+            context.ToolLiabilities
+                .Include(x => x.ToolAssignment)
+                .Include(x => x.Claims)
+                    .ThenInclude(c => c.Receipt);
 
         public async Task<IReadOnlyList<ToolLiability>> GetAllAsync(CancellationToken cancellationToken)
         {
@@ -83,6 +87,21 @@ namespace Infrastructure.Persistence.Queries
                 .Where(x => x.UserId == userId
                     && x.ClosedAt == null
                     && (x.Status == ToolLiabilityStatus.Damaged || x.Status == ToolLiabilityStatus.Lost))
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
+
+        // Те, що бачить сам працівник: лише підтверджені адміністратором записи.
+        public async Task<IReadOnlyList<ToolLiability>> GetConfirmedByWorkerAsync(
+            UserId userId,
+            CancellationToken cancellationToken)
+        {
+            return await Liabilities
+                .Where(x => x.UserId == userId
+                    && (x.Status == ToolLiabilityStatus.Damaged
+                        || x.Status == ToolLiabilityStatus.Lost
+                        || x.Status == ToolLiabilityStatus.Compensated
+                        || x.Status == ToolLiabilityStatus.WrittenOff))
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync(cancellationToken);
         }

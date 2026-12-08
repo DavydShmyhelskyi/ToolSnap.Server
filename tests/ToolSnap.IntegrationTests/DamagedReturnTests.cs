@@ -66,7 +66,7 @@ public sealed class DamagedReturnTests : DbTestBase
         storage);
 
     [Fact]
-    public async Task BatchReturn_MarksDamagedItem_AndKeepsItsLiabilityAsDebt()
+    public async Task BatchReturn_MarksDamagedItem_AndLeavesItForAdminReview()
     {
         var user = await SeedUserAsync();
         var broken = await SeedTakenToolAsync(user);
@@ -109,7 +109,8 @@ public sealed class DamagedReturnTests : DbTestBase
 
         var brokenLiability = await Context.ToolLiabilities.SingleAsync(l => l.ToolAssignmentId == broken.Assignment.Id);
         var intactLiability = await Context.ToolLiabilities.SingleAsync(l => l.ToolAssignmentId == intact.Assignment.Id);
-        Assert.Equal(ToolLiabilityStatus.Damaged, brokenLiability.Status);
+        Assert.Equal(ToolLiabilityStatus.DamageReported, brokenLiability.Status);
+        Assert.Null(brokenLiability.CompensationAmount);
         Assert.Equal(ToolLiabilityStatus.Returned, intactLiability.Status);
     }
 

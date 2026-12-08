@@ -37,5 +37,7 @@ namespace Api.DTOs
         Guid LocationTypeId,
         string? Address,
         double Latitude,
-        double Longitude);
+        double Longitude,
+        // null — активність не змінюється (клієнти, що не надсилають поле).
+        bool? IsActive = null);
 }

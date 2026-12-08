@@ -635,6 +635,59 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("tool_liabilities", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiabilityClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("ReceiptFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_file_id");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("ToolLiabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_liability_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tool_liability_claims");
+
+                    b.HasIndex("ReceiptFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_liability_claims_receipt_file_id");
+
+                    b.HasIndex(new[] { "ToolLiabilityId" }, "ix_tool_liability_claims_pending")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tool_liability_claims_pending")
+                        .HasFilter("status = 0");
+
+                    b.HasIndex(new[] { "ToolLiabilityId" }, "ix_tool_liability_claims_tool_liability_id")
+                        .HasDatabaseName("ix_tool_liability_claims_tool_liability_id");
+
+                    b.ToTable("tool_liability_claims", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.ToolPhotos.PhotoType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1656,6 +1709,25 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiabilityClaim", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "Receipt")
+                        .WithMany()
+                        .HasForeignKey("ReceiptFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_liability_claims_files_receipt_file_id");
+
+                    b.HasOne("Domain.Models.ToolLiabilities.ToolLiability", null)
+                        .WithMany("Claims")
+                        .HasForeignKey("ToolLiabilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tool_liability_claims_tool_liabilities_tool_liability_id");
+
+                    b.Navigation("Receipt");
+                });
+
             modelBuilder.Entity("Domain.Models.ToolPhotos.ToolPhoto", b =>
                 {
                     b.HasOne("Domain.Models.Files.StoredFile", "File")
@@ -2062,6 +2134,11 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>
                 {
                     b.Navigation("Models");
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
+                {
+                    b.Navigation("Claims");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolPhotos.PhotoType", b =>

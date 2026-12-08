@@ -29,6 +29,28 @@ namespace Infrastructure.Persistence.Repositories
             return entity;
         }
 
+        public async Task<ToolLiability> DeleteAsync(ToolLiability entity, CancellationToken cancellationToken)
+        {
+            context.ToolLiabilities.Remove(entity);
+            await context.SaveChangesAsync(cancellationToken);
+            return entity;
+        }
+
+        public async Task<ToolLiabilityClaim> AddClaimAsync(ToolLiabilityClaim claim, CancellationToken cancellationToken)
+        {
+            await context.ToolLiabilityClaims.AddAsync(claim, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+            return claim;
+        }
+
+        public async Task DeleteClaimsAsync(
+            IReadOnlyCollection<ToolLiabilityClaim> claims,
+            CancellationToken cancellationToken)
+        {
+            context.ToolLiabilityClaims.RemoveRange(claims);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<ToolLiability>> UpdateRangeAsync(
             IEnumerable<ToolLiability> entities,
             CancellationToken cancellationToken)

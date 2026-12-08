@@ -15,6 +15,9 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<ToolLiability>> GetAllByWorkerAsync(UserId userId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolLiability>> GetOpenByWorkerAsync(UserId userId, CancellationToken cancellationToken);
 
+        // Записи, які бачить сам працівник: підтверджені борги та рішення по них.
+        Task<IReadOnlyList<ToolLiability>> GetConfirmedByWorkerAsync(UserId userId, CancellationToken cancellationToken);
+
         /// <summary>Непогашені борги (Damaged/Lost) по всій компанії.</summary>
         Task<IReadOnlyList<ToolLiability>> GetOpenDebtsAsync(CancellationToken cancellationToken);
 

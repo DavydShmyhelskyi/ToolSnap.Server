@@ -5,6 +5,7 @@ using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
+using Domain.Models.ToolLiabilities;
 using LanguageExt;
 using MediatR;
 using static LanguageExt.Prelude;
@@ -81,11 +82,15 @@ namespace Application.Entities.ToolAssignments.Commands
                     var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(assignmentId, cancellationToken);
                     await liabilityOpt.IfSomeAsync(async liability =>
                     {
-                        // Пошкоджений інструмент лишає відповідальність відкритим боргом;
-                        // суму компенсації пізніше визначає адміністратор.
+                        // Уже оформлений адміністратором борг повернення не змінює.
+                        if (liability.Status != ToolLiabilityStatus.Open)
+                            return;
+
+                        // Пошкодження стає боргом лише після підтвердження
+                        // адміністратором - він же визначає суму.
                         var item = request.Items.First(i => i.ToolAssignmentId == assignmentId.Value);
                         if (item.Damaged)
-                            liability.MarkDamaged(null, item.DamageNote);
+                            liability.ReportDamage(item.DamageNote);
                         else
                             liability.CloseAsReturned();
                         await liabilityRepository.UpdateAsync(liability, cancellationToken);

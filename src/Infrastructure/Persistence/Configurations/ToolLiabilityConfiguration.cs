@@ -57,6 +57,8 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
 
         builder.Ignore(x => x.IsOpen);
         builder.Ignore(x => x.IsDebt);
+        builder.Ignore(x => x.LatestClaim);
+        builder.Ignore(x => x.PendingClaim);
 
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_tool_assignment_id")
             .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");

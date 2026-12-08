@@ -128,7 +128,8 @@ namespace Api.Controllers
                 LocationTypeId = request.LocationTypeId,
                 Address = request.Address,
                 Latitude = request.Latitude,
-                Longitude = request.Longitude
+                Longitude = request.Longitude,
+                IsActive = request.IsActive
             };
 
             var result = await sender.Send(command, cancellationToken);

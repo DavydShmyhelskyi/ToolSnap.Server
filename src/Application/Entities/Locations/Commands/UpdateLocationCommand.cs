@@ -20,6 +20,7 @@ namespace Application.Entities.Locations.Commands
         public string? Address { get; init; }
         public required double Latitude { get; init; }
         public required double Longitude { get; init; }
+        public bool? IsActive { get; init; }
     }
 
     public class UpdateLocationCommandHandler(
@@ -49,6 +50,12 @@ namespace Application.Entities.Locations.Commands
             {
                 var locationTypeId = new LocationTypeId(request.LocationTypeId);
                 entity.Update(request.Name, locationTypeId, request.Address, request.Latitude, request.Longitude);
+
+                if (request.IsActive == true)
+                    entity.Activate();
+                else if (request.IsActive == false)
+                    entity.Deactivate();
+
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

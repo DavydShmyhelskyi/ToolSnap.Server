@@ -54,6 +54,7 @@ public class ApplicationDbContext(
     public DbSet<DetectedTool> DetectedTools { get; set; }
     public DbSet<ToolTransfer> ToolTransfers { get; set; }
     public DbSet<ToolLiability> ToolLiabilities { get; set; }
+    public DbSet<ToolLiabilityClaim> ToolLiabilityClaims { get; set; }
 
     // --- Модуль техніки (автотранспорт і спецтехніка) ---
     public DbSet<VehicleBrand> VehicleBrands { get; set; }
@@ -120,6 +121,11 @@ public class ApplicationDbContext(
         modelBuilder.Entity<ToolLiability>()
             .HasQueryFilter(e => TenantIsolationDisabled
                 || e.ToolAssignment!.Tool!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<ToolLiabilityClaim>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || Set<ToolLiability>().Any(l => l.Id == e.ToolLiabilityId
+                    && l.ToolAssignment!.Tool!.CompanyId == CurrentCompanyId));
 
         modelBuilder.Entity<DetectedTool>()
             .HasQueryFilter(e => TenantIsolationDisabled

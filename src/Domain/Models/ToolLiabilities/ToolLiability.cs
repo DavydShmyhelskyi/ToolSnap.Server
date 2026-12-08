@@ -40,6 +40,11 @@ namespace Domain.Models.ToolLiabilities
         // navigation properties
         public ToolAssignment? ToolAssignment { get; private set; }
         public User? User { get; private set; }
+        public ICollection<ToolLiabilityClaim> Claims { get; private set; } = [];
+
+        // computed — not persisted
+        public ToolLiabilityClaim? LatestClaim => Claims.OrderByDescending(c => c.SubmittedAt).FirstOrDefault();
+        public ToolLiabilityClaim? PendingClaim => Claims.FirstOrDefault(c => c.IsPending);
 
         private ToolLiability(
             ToolLiabilityId id,
@@ -78,6 +83,56 @@ namespace Domain.Models.ToolLiabilities
                 note: null,
                 createdAt: DateTime.UtcNow,
                 closedAt: null);
+        }
+
+        /// <summary>Борг, доданий адміністратором вручну (пошкоджено або втрачено).</summary>
+        public static ToolLiability NewDebt(
+            ToolAssignmentId toolAssignmentId,
+            UserId userId,
+            decimal priceAtAssignment,
+            ToolLiabilityStatus status,
+            decimal? compensationAmount,
+            string? note)
+        {
+            var liability = New(toolAssignmentId, userId, priceAtAssignment);
+            if (status == ToolLiabilityStatus.Lost)
+                liability.MarkLost(compensationAmount, note);
+            else
+                liability.MarkDamaged(compensationAmount, note);
+            return liability;
+        }
+
+        /// <summary>Повідомлення про пошкодження: чекає на рішення адміністратора.</summary>
+        public void ReportDamage(string? note)
+        {
+            Status = ToolLiabilityStatus.DamageReported;
+            CompensationAmount = null;
+            Note = note?.Trim();
+            ClosedAt = null;
+        }
+
+        /// <summary>Адміністратор не підтвердив пошкодження: боргу немає.</summary>
+        public void RejectDamage(string? note)
+        {
+            Status = ToolLiabilityStatus.Returned;
+            Note = note ?? Note;
+            ClosedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Виправлення суми чи примітки вже оформленого запису.</summary>
+        public void Edit(decimal compensationAmount, string? note)
+        {
+            CompensationAmount = compensationAmount;
+            Note = note;
+        }
+
+        /// <summary>Запис про борг скасовано, а інструмент ще на руках.</summary>
+        public void RevertToOpen()
+        {
+            Status = ToolLiabilityStatus.Open;
+            CompensationAmount = null;
+            Note = null;
+            ClosedAt = null;
         }
 
         /// <summary>Інструмент повернуто справним.</summary>
@@ -119,6 +174,7 @@ namespace Domain.Models.ToolLiabilities
             CompensationAmount = amount ?? CompensationAmount ?? PriceAtAssignment;
             Note = note ?? Note;
             ClosedAt = DateTime.UtcNow;
+            PendingClaim?.Accept();
         }
 
         /// <summary>Компанія списала збиток.</summary>
@@ -127,6 +183,7 @@ namespace Domain.Models.ToolLiabilities
             Status = ToolLiabilityStatus.WrittenOff;
             Note = note ?? Note;
             ClosedAt = DateTime.UtcNow;
+            PendingClaim?.Accept();
         }
     }
 }
