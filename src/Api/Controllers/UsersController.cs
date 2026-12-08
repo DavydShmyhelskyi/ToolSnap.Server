@@ -50,7 +50,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<UserDto>> Create(
@@ -103,7 +103,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
@@ -123,7 +123,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/confirm-email")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<UserDto>> ConfirmEmail(
@@ -143,7 +143,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/activate")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<UserDto>> Activate(
@@ -163,7 +163,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/deactivate")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<UserDto>> Deactivate(

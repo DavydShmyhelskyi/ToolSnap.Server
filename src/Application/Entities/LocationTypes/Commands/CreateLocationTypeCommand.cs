@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.LocationTypes.Exceptions;
@@ -15,7 +17,9 @@ namespace Application.Entities.LocationTypes.Commands
 
     public class CreateLocationTypeCommandHandler(
         ILocationTypeQueries queries,
-        ILocationTypeRepository repository)
+        ILocationTypeRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateLocationTypeCommand, Either<LocationTypeException, LocationType>>
     {
         public async Task<Either<LocationTypeException, LocationType>> Handle(
@@ -36,6 +40,7 @@ namespace Application.Entities.LocationTypes.Commands
             try
             {
                 var newLocationType = LocationType.New(request.Title);
+                newLocationType.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 var result = await repository.AddAsync(newLocationType, cancellationToken);
                 return result;
             }

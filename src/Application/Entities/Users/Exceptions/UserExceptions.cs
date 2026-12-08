@@ -15,6 +15,9 @@ namespace Application.Entities.Users.Exceptions
     public class UserAlreadyExistsException(UserId id)
         : UserException(id, $"User with id '{id}' already exists.");
 
+    public class UserActionForbiddenException(string reason)
+        : UserException(UserId.Empty(), reason);
+
     public class RoleNotFoundForUserException(RoleId roleId)
         : UserException(UserId.Empty(), $"Role with id '{roleId}' was not found. Cannot create user.")
     {

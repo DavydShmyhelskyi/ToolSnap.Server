@@ -1,8 +1,11 @@
 ﻿namespace Domain.Models.Vehicles
 {
     /// <summary>Довідник: ОСЦПВ, КАСКО, техпаспорт, дозвіл, тахограф.</summary>
-    public class VehicleDocumentType
+    public class VehicleDocumentType : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public VehicleDocumentTypeId Id { get; }
         public string Title { get; private set; }
 

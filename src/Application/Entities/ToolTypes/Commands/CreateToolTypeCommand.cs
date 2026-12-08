@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTypes.Exceptions;
@@ -15,7 +17,9 @@ namespace Application.Entities.ToolTypes.Commands
 
     public class CreateToolTypeCommandHandler(
         IToolTypeQueries queries,
-        IToolTypeRepository repository)
+        IToolTypeRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateToolTypeCommand, Either<ToolTypeException, ToolType>>
     {
         public async Task<Either<ToolTypeException, ToolType>> Handle(
@@ -36,6 +40,7 @@ namespace Application.Entities.ToolTypes.Commands
             try
             {
                 var newToolType = ToolType.New(request.Title);
+                newToolType.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 var result = await repository.AddAsync(newToolType, cancellationToken);
                 return result;
             }

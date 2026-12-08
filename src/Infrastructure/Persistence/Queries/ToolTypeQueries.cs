@@ -20,7 +20,8 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<Option<ToolType>> GetByTitleAsync(string title, CancellationToken cancellationToken)
         {
-            var toolType = await context.ToolTypes.FirstOrDefaultAsync(tt => tt.Title == title, cancellationToken);
+            var normalized = title.Trim().ToLower();
+            var toolType = await context.ToolTypes.FirstOrDefaultAsync(tt => tt.Title == normalized, cancellationToken);
             return toolType != null ? Option<ToolType>.Some(toolType) : Option<ToolType>.None;
         }
     }

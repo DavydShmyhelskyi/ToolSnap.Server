@@ -20,7 +20,7 @@ namespace Api.Controllers
         ISender sender) : ControllerBase
     {
         [HttpGet]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolTransferDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolTransferDto>>> GetAll(
             CancellationToken cancellationToken)

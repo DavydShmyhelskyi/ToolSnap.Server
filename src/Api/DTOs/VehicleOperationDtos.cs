@@ -115,8 +115,7 @@ namespace Api.DTOs
         int? UsageAtEvent,
         string? Note,
         DateTime? NextDueAt,
-        int? NextDueUsage,
-        Guid? CreatedByUserId);
+        int? NextDueUsage);
 
     public record UpdateVehicleMaintenanceDto(
         VehicleMaintenanceKind Kind,
@@ -210,7 +209,7 @@ namespace Api.DTOs
         public IFormFile File { get; set; } = default!;
     }
 
-    public record ReviewFuelLogDto(Guid ApprovedByUserId, string? Note);
+    public record ReviewFuelLogDto(string? Note);
 
     /// <summary>Зведення для дашборда адмінки.</summary>
     public record VehicleFleetStatsDto(

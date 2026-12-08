@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
 using Domain.Models.Users;
@@ -14,7 +15,9 @@ namespace Application.Entities.Users.Commands
 
     public class DeleteUserCommandHandler(
         IUsersQueries queries,
-        IUsersRepository repository)
+        IUsersRepository repository,
+        IRolesQueries rolesQueries,
+        ICurrentUser currentUser)
         : IRequestHandler<DeleteUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -24,9 +27,27 @@ namespace Application.Entities.Users.Commands
             var id = new UserId(request.UserId);
             var entity = await queries.GetByIdAsync(id, cancellationToken);
 
-            return entity.Match<Either<UserException, User>>(
-                u => repository.DeleteAsync(u, cancellationToken).Result,
+            return await entity.MatchAsync(
+                u => DeleteUser(u, cancellationToken),
                 () => new UserNotFoundException());
+        }
+
+        private async Task<Either<UserException, User>> DeleteUser(
+            User entity,
+            CancellationToken cancellationToken)
+        {
+            if (currentUser.IsSelf(entity)
+                || !await currentUser.CanManageAsync(entity, rolesQueries, cancellationToken))
+                return new UserActionForbiddenException("Ви не можете видалити цього користувача.");
+
+            try
+            {
+                return await repository.DeleteAsync(entity, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return new UnhandledUserException(entity.Id, ex);
+            }
         }
     }
 }

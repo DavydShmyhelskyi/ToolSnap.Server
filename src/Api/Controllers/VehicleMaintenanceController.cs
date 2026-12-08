@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleMaintenances.Commands;
@@ -45,7 +46,7 @@ namespace Api.Controllers
             => Ok(await queries.GetCurrentUsageAsync(new VehicleId(vehicleId), cancellationToken));
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleMaintenanceDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehicleMaintenanceDto>> Create(
             [FromBody] CreateVehicleMaintenanceDto request,
@@ -61,7 +62,7 @@ namespace Api.Controllers
                 Note = request.Note,
                 NextDueAt = request.NextDueAt,
                 NextDueUsage = request.NextDueUsage,
-                CreatedByUserId = request.CreatedByUserId
+                CreatedByUserId = User.GetUserId()
             }, cancellationToken);
 
             return result.Match<ActionResult<VehicleMaintenanceDto>>(
@@ -70,7 +71,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleMaintenanceDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleMaintenanceDto>> Update(
             Guid id,
@@ -95,7 +96,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleMaintenanceDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleMaintenanceDto>> Delete(Guid id, CancellationToken cancellationToken)
         {

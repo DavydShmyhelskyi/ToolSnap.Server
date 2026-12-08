@@ -4,8 +4,11 @@
     /// Єдина точка звязку з довідниками: бренд і категорія живуть тут, а не на
     /// самій техніці (інакше vehicles мали б другий шлях до тих самих таблиць).
     /// </summary>
-    public class VehicleModel
+    public class VehicleModel : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public VehicleModelId Id { get; }
         public string Title { get; private set; }
         public VehicleBrandId VehicleBrandId { get; private set; }

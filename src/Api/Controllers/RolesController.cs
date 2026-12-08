@@ -1,8 +1,10 @@
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Roles.Commands;
+using Domain.Models.Roles;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +13,7 @@ namespace Api.Controllers
 {
     [ApiController]
     [Route("roles")]
-    [Authorize(Roles = "admin")]
+    [Authorize(Policy = Policies.DictionaryEditor)]
     public class RolesController(
         IRolesQueries queries,
         IRoleControllerService service,
@@ -24,7 +26,9 @@ namespace Api.Controllers
         {
             var roles = await queries.GetAllAsync(cancellationToken);
 
+            // Роль розробника компаніям не показується: призначити її не можна.
             var result = roles
+                .Where(r => r.Title != RoleNames.AppDeveloper || User.IsInRole(RoleNames.AppDeveloper))
                 .Select(r => new RoleDto(r.Id.Value, r.Title))
                 .ToList();
 
@@ -46,6 +50,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(RoleDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<RoleDto>> Create(
@@ -68,6 +73,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(RoleDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -90,6 +96,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(

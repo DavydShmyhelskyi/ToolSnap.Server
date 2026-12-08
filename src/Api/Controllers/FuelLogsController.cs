@@ -34,7 +34,7 @@ namespace Api.Controllers
 
         /// <summary>Черга на підтвердження адміністратором.</summary>
         [HttpGet("pending")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<FuelLogDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<FuelLogDto>>> GetPending(CancellationToken cancellationToken)
         {
@@ -115,7 +115,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/approve")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(FuelLogDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<FuelLogDto>> Approve(
             Guid id,
@@ -125,7 +125,7 @@ namespace Api.Controllers
             var result = await sender.Send(new ApproveFuelLogCommand
             {
                 Id = id,
-                ApprovedByUserId = request.ApprovedByUserId
+                ApprovedByUserId = User.GetUserId()!.Value
             }, cancellationToken);
 
             return result.Match<ActionResult<FuelLogDto>>(
@@ -134,7 +134,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/reject")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(FuelLogDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<FuelLogDto>> Reject(
             Guid id,
@@ -144,7 +144,7 @@ namespace Api.Controllers
             var result = await sender.Send(new RejectFuelLogCommand
             {
                 Id = id,
-                ApprovedByUserId = request.ApprovedByUserId,
+                ApprovedByUserId = User.GetUserId()!.Value,
                 Note = request.Note
             }, cancellationToken);
 

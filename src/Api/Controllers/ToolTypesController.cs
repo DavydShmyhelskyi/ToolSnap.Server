@@ -1,3 +1,6 @@
+using Domain.Models.ToolInfo;
+using Application.Common.Interfaces;
+using Api.Security;
 using Api.DTOs;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -14,6 +17,7 @@ namespace Api.Controllers
     public class ToolTypesController(
         IToolTypeQueries queries,
         IToolTypeControllerService service,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -25,7 +29,7 @@ namespace Api.Controllers
             var toolTypes = await queries.GetAllAsync(cancellationToken);
 
             var result = toolTypes
-                .Select(t => new ToolTypeDto(t.Id.Value, t.Title))
+                .Select(t => ToolTypeDto.FromDomain(t))
                 .ToList();
 
             return Ok(result);
@@ -42,12 +46,12 @@ namespace Api.Controllers
             var entity = await service.Get(id, cancellationToken);
 
             return entity.Match<ActionResult<ToolTypeDto>>(
-                toolType => Ok(new ToolTypeDto(toolType.Id, toolType.Title)),
+                toolType => Ok(toolType),
                 () => NotFound());
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(ToolTypeDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<ToolTypeDto>> Create(
@@ -65,12 +69,12 @@ namespace Api.Controllers
                 toolType => CreatedAtAction(
                     nameof(GetById),
                     new { id = toolType.Id.Value },
-                    new ToolTypeDto(toolType.Id.Value, toolType.Title)),
+                    ToolTypeDto.FromDomain(toolType)),
                 error => error.ToObjectResult());
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(ToolTypeDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -79,6 +83,12 @@ namespace Api.Controllers
             [FromBody] UpdateToolTypeDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new ToolTypeId(id);
+            var title = request.Title.Trim().ToLower();
+            if (await access.CheckEditAsync<ToolType>(
+                    e => e.Id == entryId, e => e.Id != entryId && e.Title == title, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new UpdateToolTypeCommand
             {
                 ToolTypeId = id,
@@ -88,18 +98,23 @@ namespace Api.Controllers
             var result = await sender.Send(command, cancellationToken);
 
             return result.Match<ActionResult<ToolTypeDto>>(
-                toolType => Ok(new ToolTypeDto(toolType.Id.Value, toolType.Title)),
+                toolType => Ok(ToolTypeDto.FromDomain(toolType)),
                 error => error.ToObjectResult());
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
             Guid id,
             CancellationToken cancellationToken)
         {
+            var entryId = new ToolTypeId(id);
+            if (await access.CheckEditAsync<ToolType>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new DeleteToolTypeCommand
             {
                 ToolTypeId = id

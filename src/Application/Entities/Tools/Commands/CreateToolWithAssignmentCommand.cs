@@ -24,6 +24,7 @@ namespace Application.Entities.Tools.Commands
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
         public string? SerialNumber { get; init; }
+        public decimal Price { get; init; }
 
         public required string OriginalName { get; init; }
         public string? ContentType { get; init; }
@@ -55,6 +56,7 @@ namespace Application.Entities.Tools.Commands
                 brandId: request.BrandId,
                 modelId: request.ModelId,
                 serialNumber: request.SerialNumber,
+                price: request.Price,
                 originalName: request.OriginalName,
                 contentType: request.ContentType,
                 fileStream: request.FileStream,

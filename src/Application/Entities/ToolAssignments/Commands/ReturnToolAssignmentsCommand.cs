@@ -55,7 +55,7 @@ namespace Application.Entities.ToolAssignments.Commands
                 if (toolAssignmentOpt.IsNone)
                     return new ToolAssignmentNotFoundException(toolAssignmentId);
 
-                var toolAssignment = toolAssignmentOpt.Match(a => a, () => null)!;
+                var toolAssignment = toolAssignmentOpt.Match(a => a, () => throw new InvalidOperationException());
 
                 var location = await locationsQueries.GetByIdAsync(locationId, cancellationToken);
                 if (location.IsNone)

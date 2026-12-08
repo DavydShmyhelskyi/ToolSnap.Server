@@ -38,9 +38,10 @@ public class VehicleModelConfiguration : IEntityTypeConfiguration<VehicleModel>
             .HasDefaultValue(false)
             .IsRequired();
 
-        builder.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title" },
+        builder.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title", "CompanyId" },
                 "ux_vehicle_models_brand_category_title")
-            .IsUnique();
+            .IsUnique()
+            .AreNullsDistinct(false);
 
         // Рівно одна заглушка на пару (бренд, категорія).
         builder.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId" },

@@ -3,9 +3,9 @@
 namespace Api.DTOs
 {
     // --- довідники ---------------------------------------------------------
-    public record VehicleBrandDto(Guid Id, string Title)
+    public record VehicleBrandDto(Guid Id, string Title, bool IsSystem)
     {
-        public static VehicleBrandDto FromDomain(VehicleBrand brand) => new(brand.Id.Value, brand.Title);
+        public static VehicleBrandDto FromDomain(VehicleBrand brand) => new(brand.Id.Value, brand.Title, brand.CompanyId == null);
     }
 
     public record VehicleStatusDto(Guid Id, string Title)
@@ -13,15 +13,15 @@ namespace Api.DTOs
         public static VehicleStatusDto FromDomain(VehicleStatus status) => new(status.Id.Value, status.Title);
     }
 
-    public record VehicleDocumentTypeDto(Guid Id, string Title)
+    public record VehicleDocumentTypeDto(Guid Id, string Title, bool IsSystem)
     {
-        public static VehicleDocumentTypeDto FromDomain(VehicleDocumentType type) => new(type.Id.Value, type.Title);
+        public static VehicleDocumentTypeDto FromDomain(VehicleDocumentType type) => new(type.Id.Value, type.Title, type.CompanyId == null);
     }
 
-    public record VehicleCategoryDto(Guid Id, string Title, string UsageUnit)
+    public record VehicleCategoryDto(Guid Id, string Title, string UsageUnit, bool IsSystem)
     {
         public static VehicleCategoryDto FromDomain(VehicleCategory category)
-            => new(category.Id.Value, category.Title, category.UsageUnit.ToString());
+            => new(category.Id.Value, category.Title, category.UsageUnit.ToString(), category.CompanyId == null);
     }
 
     public record CreateVehicleDictionaryDto(string Title);
@@ -36,10 +36,11 @@ namespace Api.DTOs
         string Title,
         Guid VehicleBrandId,
         Guid VehicleCategoryId,
-        bool IsGeneric)
+        bool IsGeneric,
+        bool IsSystem)
     {
         public static VehicleModelDto FromDomain(VehicleModel model)
-            => new(model.Id.Value, model.Title, model.VehicleBrandId.Value, model.VehicleCategoryId.Value, model.IsGeneric);
+            => new(model.Id.Value, model.Title, model.VehicleBrandId.Value, model.VehicleCategoryId.Value, model.IsGeneric, model.CompanyId == null);
     }
 
     public record CreateVehicleModelDto(string Title, Guid VehicleBrandId, Guid VehicleCategoryId);

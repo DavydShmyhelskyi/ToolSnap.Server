@@ -33,7 +33,7 @@ namespace Infrastructure.BackgroundJobs
             }
         }
 
-        private async Task RunAsync(CancellationToken cancellationToken)
+        public async Task RunAsync(CancellationToken cancellationToken)
         {
             using var scope = scopeFactory.CreateScope();
 
@@ -50,29 +50,37 @@ namespace Infrastructure.BackgroundJobs
             var threshold = DateTime.UtcNow.Add(ReminderLeadTime);
             var dueSoon = await assignmentQueries.GetDueSoonWithoutReminderAsync(threshold, cancellationToken);
 
+            var sent = 0;
             foreach (var assignment in dueSoon)
             {
-                var userOpt = await usersQueries.GetByIdAsync(assignment.UserId, cancellationToken);
-                await userOpt.IfSomeAsync(async user =>
+                // Невдача з одним нагадуванням не зупиняє решту; непозначене
+                // спробуємо ще раз на наступному проході.
+                try
                 {
-                    var minutesLeft = (int)(assignment.DueAt!.Value - DateTime.UtcNow).TotalMinutes;
-                    await notifications.SendPushAsync(
-                        user.FcmToken,
-                        "Tool return deadline approaching",
-                        $"Please return the tool assigned on {assignment.TakenAt:d}. Due in ~{minutesLeft} minutes.",
-                        cancellationToken);
-                });
+                    var userOpt = await usersQueries.GetByIdAsync(assignment.UserId, cancellationToken);
+                    var delivered = await userOpt.MatchAsync(
+                        user => notifications.SendPushAsync(
+                            user.FcmToken,
+                            "Tool return deadline approaching",
+                            $"Please return the tool assigned on {assignment.TakenAt:d}. " +
+                            $"Due in ~{(int)(assignment.DueAt!.Value - DateTime.UtcNow).TotalMinutes} minutes.",
+                            cancellationToken),
+                        () => Task.FromResult(false));
 
-                assignment.MarkReminderSent();
-                await repository.UpdateAsync(assignment, cancellationToken);
+                    if (!delivered) continue;
 
-                logger.LogInformation(
-                    "Deadline reminder dispatched for assignment {AssignmentId} due at {DueAt}.",
-                    assignment.Id, assignment.DueAt);
+                    assignment.MarkReminderSent();
+                    await repository.UpdateAsync(assignment, cancellationToken);
+                    sent++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Deadline reminder failed for assignment {AssignmentId}.", assignment.Id);
+                }
             }
 
-            if (dueSoon.Count > 0)
-                logger.LogInformation("Processed {Count} deadline reminder(s).", dueSoon.Count);
+            if (sent > 0)
+                logger.LogInformation("Sent {Count} deadline reminder(s).", sent);
         }
     }
 }

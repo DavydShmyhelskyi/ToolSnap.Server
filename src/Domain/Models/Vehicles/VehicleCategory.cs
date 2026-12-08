@@ -4,8 +4,11 @@
     /// Категорія техніки: бус, вантажівка, причіп, екскаватор тощо.
     /// Одиниця напрацювання належить саме категорії, а не окремій машині.
     /// </summary>
-    public class VehicleCategory
+    public class VehicleCategory : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public VehicleCategoryId Id { get; }
         public string Title { get; private set; }
         public VehicleUsageUnit UsageUnit { get; private set; }

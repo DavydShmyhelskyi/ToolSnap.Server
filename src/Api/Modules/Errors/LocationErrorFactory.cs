@@ -11,6 +11,7 @@ public static class LocationErrorFactory
             StatusCode = error switch
             {
                 LocationAlreadyExistsException => StatusCodes.Status409Conflict,
+                LocationTypeNotFoundForLocationException => StatusCodes.Status404NotFound,
                 LocationNotFoundException => StatusCodes.Status404NotFound,
                 UnhandledLocationException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Location error handler not implemented")

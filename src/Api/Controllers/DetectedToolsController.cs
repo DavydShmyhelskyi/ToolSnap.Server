@@ -1,3 +1,4 @@
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
@@ -17,7 +18,7 @@ namespace Api.Controllers
         ISender sender) : ControllerBase
     {
         [HttpGet]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<DetectedToolDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<DetectedToolDto>>> GetDetectedTools(
             [FromQuery(Name = "_start")] int? start,
@@ -45,7 +46,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(DetectedToolDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<DetectedToolDto>> GetById(
@@ -133,7 +134,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(

@@ -54,6 +54,11 @@ public class ToolTransferConfiguration : IEntityTypeConfiguration<ToolTransfer>
 
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_transfers_tool_assignment_id")
             .HasDatabaseName("ix_tool_transfers_tool_assignment_id");
+        // Одна видача — не більше однієї передачі, що очікує (status 0 = Pending).
+        builder.HasIndex(new[] { "ToolAssignmentId" }, "ux_tool_transfers_pending")
+            .HasDatabaseName("ux_tool_transfers_pending")
+            .IsUnique()
+            .HasFilter("status = 0");
         builder.HasIndex(new[] { "ToUserId", "Status" }, "ix_tool_transfers_inbox")
             .HasDatabaseName("ix_tool_transfers_inbox");
     }

@@ -18,6 +18,7 @@ namespace Application.Common.Interfaces.Services
             Guid? brandId,
             Guid? modelId,
             string? serialNumber,
+            decimal price,
             string originalName,
             string? contentType,
             Stream fileStream,

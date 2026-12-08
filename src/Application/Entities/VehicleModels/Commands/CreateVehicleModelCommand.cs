@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Persistence;
 using Application.Entities.VehicleModels.Exceptions;
@@ -19,7 +21,9 @@ namespace Application.Entities.VehicleModels.Commands
         IVehicleModelQueries queries,
         IVehicleBrandQueries brandQueries,
         IVehicleCategoryQueries categoryQueries,
-        IVehicleModelRepository repository)
+        IVehicleModelRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateVehicleModelCommand, Either<VehicleModelException, VehicleModel>>
     {
         public async Task<Either<VehicleModelException, VehicleModel>> Handle(
@@ -54,6 +58,7 @@ namespace Application.Entities.VehicleModels.Commands
             try
             {
                 var model = VehicleModel.New(request.Title, brandId, categoryId);
+                model.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 return await repository.AddAsync(model, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

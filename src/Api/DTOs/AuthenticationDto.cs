@@ -8,7 +8,6 @@ public record RegisterDto(
     string FullName,
     string Email,
     string Password,
-    Guid? RoleId = null,
     string? CompanyName = null);
 
 public record RefreshTokenDto(

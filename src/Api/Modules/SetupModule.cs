@@ -59,6 +59,7 @@ namespace Api.Modules
 
         private static void AddControllerServices(this IServiceCollection services)
         {
+            services.AddScoped<Application.Common.Interfaces.ICurrentUser, Services.CurrentUserAccessor>();
             services.AddScoped<Services.CurrentTenant>();
             services.AddScoped<Application.Common.Interfaces.ICurrentTenant>(
                 sp => sp.GetRequiredService<Services.CurrentTenant>());

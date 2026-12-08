@@ -17,7 +17,8 @@ namespace Application.Entities.Tools.Commands
         public Guid? BrandId { get; init; }
         public Guid? ModelId { get; init; }
         public string? SerialNumber { get; init; }
-        public decimal Price { get; init; } = 0;
+        /// <summary><c>null</c> — залишити поточну ціну.</summary>
+        public decimal? Price { get; init; }
     }
 
     public class UpdateToolCommandHandler(
@@ -65,7 +66,7 @@ namespace Application.Entities.Tools.Commands
         {
             try
             {
-                entity.Update(model.Id, request.SerialNumber, request.Price);
+                entity.Update(model.Id, request.SerialNumber, request.Price ?? entity.Price);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)

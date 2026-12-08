@@ -10,6 +10,7 @@ public static class PhotoForDetectionErrorFactory
         {
             StatusCode = error switch
             {
+                PhotoSessionNotFoundForPhotoException => StatusCodes.Status404NotFound,
                 PhotoForDetectionNotFoundException => StatusCodes.Status404NotFound,
                 UnhandledPhotoForDetectionException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("PhotoForDetection error handler not implemented")

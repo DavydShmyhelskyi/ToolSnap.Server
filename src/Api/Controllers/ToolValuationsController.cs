@@ -30,7 +30,7 @@ namespace Api.Controllers
         private const long MaxReceiptBytes = 10 * 1024 * 1024;
 
         [HttpGet("inventory")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(InventoryStatsDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<InventoryStatsDto>> GetInventoryStats(CancellationToken cancellationToken)
         {
@@ -51,7 +51,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("liabilities")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetAll(CancellationToken cancellationToken)
         {
@@ -60,7 +60,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("liabilities/tool/{toolId:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetByTool(
             Guid toolId,
@@ -72,7 +72,7 @@ namespace Api.Controllers
 
         [HttpGet("liabilities/worker/{userId:guid}")]
         [RequireSelf(Route = "userId")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetByWorker(
             Guid userId,
@@ -84,7 +84,7 @@ namespace Api.Controllers
 
         [HttpGet("liabilities/worker/{userId:guid}/open")]
         [RequireSelf(Route = "userId")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetOpenByWorker(
             Guid userId,
@@ -108,7 +108,7 @@ namespace Api.Controllers
 
         // Непогашені борги: інструмент пошкоджено або втрачено, компенсації ще не було.
         [HttpGet("liabilities/debts")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetDebts(CancellationToken cancellationToken)
         {
@@ -118,7 +118,7 @@ namespace Api.Controllers
 
         [HttpGet("liabilities/worker/{userId:guid}/debts")]
         [RequireSelf(Route = "userId")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolLiabilityDto>>> GetDebtsByWorker(
             Guid userId,
@@ -199,7 +199,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("liabilities/{id:guid}/claim/reject")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -214,7 +214,7 @@ namespace Api.Controllers
         // --- Записи, якими керує адміністратор -----------------------------
 
         [HttpPost("liabilities")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -230,7 +230,7 @@ namespace Api.Controllers
             }, cancellationToken));
 
         [HttpPut("liabilities/{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -246,7 +246,7 @@ namespace Api.Controllers
             }, cancellationToken));
 
         [HttpDelete("liabilities/{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -256,7 +256,7 @@ namespace Api.Controllers
                 cancellationToken));
 
         [HttpPatch("liabilities/{id:guid}/reject-damage")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -276,7 +276,7 @@ namespace Api.Controllers
         // --- Життєвий цикл матеріальної відповідальності -------------------
 
         [HttpPatch("liabilities/{id:guid}/damaged")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -298,7 +298,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("liabilities/{id:guid}/lost")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -320,7 +320,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("liabilities/{id:guid}/compensate")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -342,7 +342,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("liabilities/{id:guid}/write-off")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]

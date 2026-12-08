@@ -20,7 +20,8 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<Option<Brand>> GetByTitleAsync(string title, CancellationToken cancellationToken)
         {
-            var brand = await context.Brands.FirstOrDefaultAsync(b => b.Title == title, cancellationToken);
+            var normalized = title.Trim().ToLower();
+            var brand = await context.Brands.FirstOrDefaultAsync(b => b.Title == normalized, cancellationToken);
             return brand != null ? Option<Brand>.Some(brand) : Option<Brand>.None;
         }
     }

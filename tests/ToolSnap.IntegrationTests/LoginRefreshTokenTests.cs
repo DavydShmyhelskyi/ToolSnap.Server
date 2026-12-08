@@ -46,7 +46,7 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(TestDatabase.ConnectionString)
+            .UseNpgsql(await TestDatabase.ReadyAsync())
             .UseSnakeCaseNamingConvention()
             .Options;
 

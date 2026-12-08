@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Persistence;
 using Application.Entities.VehicleDocumentTypes.Exceptions;
@@ -15,7 +17,9 @@ namespace Application.Entities.VehicleDocumentTypes.Commands
 
     public class CreateVehicleDocumentTypeCommandHandler(
         IVehicleDocumentTypeQueries queries,
-        IVehicleDocumentTypeRepository repository)
+        IVehicleDocumentTypeRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateVehicleDocumentTypeCommand, Either<VehicleDocumentTypeException, VehicleDocumentType>>
     {
         public async Task<Either<VehicleDocumentTypeException, VehicleDocumentType>> Handle(
@@ -36,6 +40,7 @@ namespace Application.Entities.VehicleDocumentTypes.Commands
             try
             {
                 var entity = VehicleDocumentType.New(request.Title);
+                entity.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 return await repository.AddAsync(entity, cancellationToken);
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))

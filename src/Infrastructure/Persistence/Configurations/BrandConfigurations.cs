@@ -16,7 +16,7 @@ public class BrandConfiguration : IEntityTypeConfiguration<Brand>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // title is the business candidate key per company
-        builder.HasIndex(b => b.Title).IsUnique();
+        // назва унікальна серед системних записів і в межах кожної компанії
+        builder.HasIndex(x => new { x.Title, x.CompanyId }).IsUnique().AreNullsDistinct(false);
     }
 }

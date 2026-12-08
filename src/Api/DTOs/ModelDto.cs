@@ -8,7 +8,8 @@ namespace Api.DTOs
         Guid BrandId,
         Guid ToolTypeId,
         Guid? ToolSubtypeId,
-        bool IsGeneric)
+        bool IsGeneric,
+        bool IsSystem)
     {
         public static ModelDto FromDomain(Model model) =>
             new(
@@ -17,7 +18,8 @@ namespace Api.DTOs
                 model.BrandId.Value,
                 model.ToolTypeId.Value,
                 model.ToolSubtypeId?.Value,
-                model.IsGeneric);
+                model.IsGeneric,
+                model.CompanyId == null);
     }
 
     // Підтип необов'язковий: службові (generic) моделі його не мають.

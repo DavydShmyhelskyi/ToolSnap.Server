@@ -11,6 +11,7 @@ public static class RoleErrorFactory
             StatusCode = error switch
             {
                 RoleAlreadyExistsException => StatusCodes.Status409Conflict,
+                SystemRoleProtectedException => StatusCodes.Status409Conflict,
                 RoleNotFoundException => StatusCodes.Status404NotFound,
                 UnhandledRoleException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Role error handler not implemented")

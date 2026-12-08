@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleDocuments.Commands;
@@ -26,7 +27,7 @@ namespace Api.Controllers
 
         /// <summary>Документи, строк дії яких спливає у найближчі дні.</summary>
         [HttpGet("expiring")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<VehicleDocumentDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<VehicleDocumentDto>>> GetExpiring(
             CancellationToken cancellationToken,
@@ -51,7 +52,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDocumentDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehicleDocumentDto>> Create(
             [FromBody] CreateVehicleDocumentDto request,
@@ -72,7 +73,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDocumentDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleDocumentDto>> Update(
             Guid id,
@@ -94,7 +95,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDocumentDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleDocumentDto>> Delete(Guid id, CancellationToken cancellationToken)
         {

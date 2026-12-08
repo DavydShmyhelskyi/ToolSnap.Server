@@ -34,10 +34,6 @@ namespace Api.Modules.Validators
             RuleFor(x => x.Password)
                 .NotEmpty().WithMessage("Password is required.")
                 .MinimumLength(6).WithMessage("Password must be at least 6 characters long.");
-
-            RuleFor(x => x.RoleId)
-                .NotEqual(Guid.Empty).When(x => x.RoleId.HasValue)
-                .WithMessage("RoleId cannot be an empty GUID.");
         }
     }
 

@@ -1,4 +1,7 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.ToolInfo;
+using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
@@ -14,6 +17,7 @@ namespace Api.Controllers
     public class ModelsController(
         IModelQueries queries,
         IModelControllerService service,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -50,7 +54,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(ModelDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<ModelDto>> Create(
@@ -76,7 +80,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(ModelDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -85,6 +89,14 @@ namespace Api.Controllers
             [FromBody] UpdateModelDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new ModelId(id);
+            var title = request.Title.Trim().ToLower();
+            var brandId = new BrandId(request.BrandId);
+            var typeId = new ToolTypeId(request.ToolTypeId);
+            if (await access.CheckEditAsync<Model>(
+                    e => e.Id == entryId, e => e.Id != entryId && e.BrandId == brandId && e.ToolTypeId == typeId && e.Title == title, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new UpdateModelCommand
             {
                 ModelId = id,
@@ -102,13 +114,18 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
             Guid id,
             CancellationToken cancellationToken)
         {
+            var entryId = new ModelId(id);
+            if (await access.CheckEditAsync<Model>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new DeleteModelCommand
             {
                 ModelId = id

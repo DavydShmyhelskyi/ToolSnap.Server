@@ -1,19 +1,62 @@
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace ToolSnap.IntegrationTests;
 
 /// <summary>
-/// Рядок підключення до бази для тестів. У коді його немає: береться зі змінної
-/// середовища <c>TOOLSNAP_TEST_CONNECTION</c> або з User Secrets проєкту Api
-/// (<c>ConnectionStrings:DefaultConnection</c>) — тих самих, з якими працює API.
+/// Окрема база для тестів — <c>toolsnap_test</c>, у базу розробки тести не пишуть.
+/// Адреса сервера й обліковий запис беруться зі змінної середовища
+/// <c>TOOLSNAP_TEST_CONNECTION</c> або з User Secrets проєкту Api
+/// (<c>ConnectionStrings:DefaultConnection</c>), а назва бази завжди замінюється.
+/// Під час першого звернення база створюється, мігрується й отримує довідники.
 /// </summary>
 internal static class TestDatabase
 {
-    private static readonly Lazy<string> Lazy = new(Resolve);
+    public const string Name = "toolsnap_test";
 
-    public static string ConnectionString => Lazy.Value;
+    private static readonly Lazy<string> Connection = new(() =>
+        new NpgsqlConnectionStringBuilder(ResolveServer()) { Database = Name }.ConnectionString);
 
-    private static string Resolve()
+    private static readonly Lazy<Task> Preparation = new(PrepareAsync);
+
+    /// <summary>Рядок підключення без звернення до бази.</summary>
+    public static string ConnectionString => Connection.Value;
+
+    /// <summary>Рядок підключення до вже створеної та мігрованої бази.</summary>
+    public static async Task<string> ReadyAsync()
+    {
+        await Preparation.Value;
+        return ConnectionString;
+    }
+
+    private static async Task PrepareAsync()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(ConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        // Компанію з адміністратором тести створюють самі, але ініціалізатор
+        // додає її в порожню базу — пароль лише для тестової бази.
+        var seed = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Seed:AdminEmail"] = "seed-admin@itest.local",
+                ["Seed:AdminPassword"] = $"seed-{Guid.NewGuid():N}",
+                ["Seed:CompanyName"] = "itest seed company"
+            })
+            .Build();
+
+        await using var context = new ApplicationDbContext(options, new SchemaConsistencyTests.StubTenant());
+        await new ApplicationDbContextInitialiser(
+                NullLogger<ApplicationDbContextInitialiser>.Instance, context, seed)
+            .InitialiseAsync();
+    }
+
+    private static string ResolveServer()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable("TOOLSNAP_TEST_CONNECTION");
         if (!string.IsNullOrWhiteSpace(fromEnvironment))

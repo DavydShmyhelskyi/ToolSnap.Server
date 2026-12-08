@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
@@ -93,6 +94,11 @@ namespace Application.Entities.ToolAssignments.Commands
 
                 transaction.Commit();
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                transaction.Rollback();
+                return new ToolAlreadyTakenException();
             }
             catch (Exception ex)
             {

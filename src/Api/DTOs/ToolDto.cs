@@ -52,7 +52,7 @@ namespace Api.DTOs
         Guid? BrandId,
         Guid? ModelId,
         string? SerialNumber,
-        decimal Price = 0);
+        decimal? Price = null);
 
     public record ChangeToolStatusDto(
         Guid ToolStatusId);

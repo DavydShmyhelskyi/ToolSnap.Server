@@ -36,6 +36,9 @@ namespace Application.Entities.Roles.Commands
             UpdateRoleCommand request,
             CancellationToken cancellationToken)
         {
+            if (RoleNames.System.Contains(entity.Title))
+                return new SystemRoleProtectedException(entity.Id);
+
             try
             {
                 entity.Update(request.Name);

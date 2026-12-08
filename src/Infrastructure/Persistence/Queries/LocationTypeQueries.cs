@@ -20,7 +20,8 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<Option<LocationType>> GetByTitleAsync(string name, CancellationToken cancellationToken)
         {
-            var locationType = await context.LocationTypes.FirstOrDefaultAsync(lt => lt.Title == name, cancellationToken);
+            var normalized = name.Trim().ToLower();
+            var locationType = await context.LocationTypes.FirstOrDefaultAsync(lt => lt.Title == normalized, cancellationToken);
             return locationType != null ? Option<LocationType>.Some(locationType) : Option<LocationType>.None;
         }
     }

@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Models.Exceptions;
@@ -23,7 +25,9 @@ namespace Application.Entities.Models.Commands
         IModelQueries queries,
         IBrandQueries brandQueries,
         IToolTypeQueries toolTypeQueries,
-        IModelRepository repository)
+        IModelRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateModelCommand, Either<ModelException, Model>>
     {
         public async Task<Either<ModelException, Model>> Handle(
@@ -64,6 +68,7 @@ namespace Application.Entities.Models.Commands
                     toolSubtypeId: request.ToolSubtypeId.HasValue
                         ? new ToolSubtypeId(request.ToolSubtypeId.Value)
                         : null);
+                newModel.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 var result = await repository.AddAsync(newModel, cancellationToken);
                 return result;
             }

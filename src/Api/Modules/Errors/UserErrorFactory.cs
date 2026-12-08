@@ -11,6 +11,7 @@ public static class UserErrorFactory
             StatusCode = error switch
             {
                 UserAlreadyExistsException => StatusCodes.Status409Conflict,
+                UserActionForbiddenException => StatusCodes.Status403Forbidden,
                 UserNotFoundException => StatusCodes.Status404NotFound,
                 RoleNotFoundForUserException => StatusCodes.Status404NotFound,
                 InvalidPasswordException => StatusCodes.Status400BadRequest,

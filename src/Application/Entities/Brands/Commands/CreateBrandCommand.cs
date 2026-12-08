@@ -1,4 +1,6 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Brands.Exceptions;
@@ -15,7 +17,9 @@ namespace Application.Entities.Brands.Commands
 
     public class CreateBrandCommandHandler(
         IBrandQueries queries,
-        IBrandRepository repository)
+        IBrandRepository repository,
+        ICurrentUser currentUser,
+        ICurrentTenant currentTenant)
         : IRequestHandler<CreateBrandCommand, Either<BrandException, Brand>>
     {
         public async Task<Either<BrandException, Brand>> Handle(
@@ -36,6 +40,7 @@ namespace Application.Entities.Brands.Commands
             try
             {
                 var newBrand = Brand.New(request.Title);
+                newBrand.CompanyId = currentUser.DictionaryOwner(currentTenant);
                 var result = await repository.AddAsync(newBrand, cancellationToken);
                 return result;
             }

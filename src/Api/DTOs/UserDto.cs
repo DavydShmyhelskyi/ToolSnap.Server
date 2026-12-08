@@ -36,7 +36,7 @@ namespace Api.DTOs
     public record UpdateUserDto(
         string FullName,
         string Email,
-        Guid RoleId);
+        Guid? RoleId = null);
 
     public record ChangePasswordDto(
         string CurrentPassword,

@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
@@ -88,7 +89,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehicleDto>> Create(
             [FromBody] CreateVehicleDto request,
@@ -112,7 +113,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleDto>> Update(
             Guid id,
@@ -137,7 +138,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/change-status")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleDto>> ChangeStatus(
             Guid id,
@@ -156,7 +157,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleDto>> Delete(Guid id, CancellationToken cancellationToken)
         {

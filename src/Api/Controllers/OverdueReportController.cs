@@ -1,3 +1,4 @@
+using Api.Security;
 using Api.DTOs;
 using Application.Common.Interfaces.Queries;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,7 @@ namespace Api.Controllers
     public class OverdueReportController(IOverdueReportQueries queries) : ControllerBase
     {
         [HttpGet]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<WorkerOverdueReportDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<WorkerOverdueReportDto>>> Get(CancellationToken cancellationToken)
         {

@@ -1,4 +1,7 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.Vehicles;
+using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleStatuses.Commands;
@@ -12,6 +15,7 @@ namespace Api.Controllers
     [Route("vehicle-statuses")]
     public class VehicleStatusesController(
         IVehicleStatusQueries queries,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -37,7 +41,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(VehicleStatusDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<VehicleStatusDto>> Create(
@@ -55,7 +59,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(VehicleStatusDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<VehicleStatusDto>> Update(
@@ -63,6 +67,11 @@ namespace Api.Controllers
             [FromBody] UpdateVehicleDictionaryDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new VehicleStatusId(id);
+            if (await access.CheckEditAsync<VehicleStatus>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new UpdateVehicleStatusCommand
             {
                 Id = id,
@@ -75,11 +84,16 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(VehicleStatusDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<VehicleStatusDto>> Delete(Guid id, CancellationToken cancellationToken)
         {
+            var entryId = new VehicleStatusId(id);
+            if (await access.CheckEditAsync<VehicleStatus>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new DeleteVehicleStatusCommand { Id = id }, cancellationToken);
 
             return result.Match<ActionResult<VehicleStatusDto>>(

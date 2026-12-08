@@ -37,7 +37,7 @@ namespace Api.Modules.Validators
                 .EmailAddress().WithMessage("Invalid email format.");
 
             RuleFor(x => x.RoleId)
-                .NotEqual(Guid.Empty).WithMessage("RoleId cannot be empty GUID.");
+                .NotEqual(Guid.Empty).When(x => x.RoleId.HasValue).WithMessage("RoleId cannot be empty GUID.");
         }
     }
 

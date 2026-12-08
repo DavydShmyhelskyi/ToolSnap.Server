@@ -29,6 +29,7 @@ public static class ConfigurePersistenceServices
             .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
 
         services.AddScoped<ApplicationDbContextInitialiser>();
+        services.AddScoped<IDictionaryAccess, DictionaryAccess>();
         services.AddScoped<DemoDataSeeder>();
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddRepositories();

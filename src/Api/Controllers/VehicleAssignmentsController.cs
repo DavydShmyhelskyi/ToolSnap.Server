@@ -116,7 +116,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/due")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleAssignmentDto>> SetDue(
             Guid id,

@@ -45,11 +45,16 @@ namespace Application.Common.Interfaces.Services
             }
 
             // Моделі немає — беремо (або створюємо) узагальнену модель типу.
+            // Узагальнена модель належить компанії лише тоді, коли її власними є
+            // бренд або тип; інакше вона системна.
+            Guid? brandOwner = null;
             if (brandId is not null)
             {
                 var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
                 if (brand.IsNone)
                     return new ModelResolutionError(ModelResolutionErrorKind.BrandNotFound, brandId.Value);
+
+                brand.IfSome(b => brandOwner = b.CompanyId);
             }
             else
             {
@@ -67,6 +72,8 @@ namespace Application.Common.Interfaces.Services
                 brandId,
                 toolTypeId,
                 isGeneric: true);
+            toolType.IfSome(x => created.CompanyId = x.CompanyId);
+            created.CompanyId ??= brandOwner;
 
             return await modelRepository.AddAsync(created, cancellationToken);
         }

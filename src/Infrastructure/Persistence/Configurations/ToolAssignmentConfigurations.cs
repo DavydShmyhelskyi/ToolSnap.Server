@@ -100,6 +100,7 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
             .HasDatabaseName("ix_tool_assignments_tool_id");
         builder.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id_active")
             .HasDatabaseName("ix_tool_assignments_tool_id_active")
+            .IsUnique() // інструмент не може бути виданий двічі
             .HasFilter("returned_at IS NULL");
 
         builder.HasIndex(x => x.UserId, "ix_tool_assignments_user_id")

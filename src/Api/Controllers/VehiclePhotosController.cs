@@ -1,4 +1,5 @@
-﻿using Api.DTOs;
+﻿using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -86,7 +87,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehiclePhotoDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehiclePhotoDto>> Delete(Guid id, CancellationToken cancellationToken)
         {

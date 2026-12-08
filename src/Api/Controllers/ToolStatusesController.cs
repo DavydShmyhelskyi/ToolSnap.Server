@@ -1,3 +1,6 @@
+using Domain.Models.ToolInfo;
+using Application.Common.Interfaces;
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
@@ -14,6 +17,7 @@ namespace Api.Controllers
     public class ToolStatusesController(
         IToolStatusQueries queries,
         IToolStatusControllerService service,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -47,7 +51,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(ToolStatusDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<ToolStatusDto>> Create(
@@ -70,7 +74,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(typeof(ToolStatusDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -79,6 +83,11 @@ namespace Api.Controllers
             [FromBody] UpdateToolStatusDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new ToolStatusId(id);
+            if (await access.CheckEditAsync<ToolStatus>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new UpdateToolStatusCommand
             {
                 ToolStatusId = id,
@@ -93,13 +102,18 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.AppDeveloper)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
             Guid id,
             CancellationToken cancellationToken)
         {
+            var entryId = new ToolStatusId(id);
+            if (await access.CheckEditAsync<ToolStatus>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new DeleteToolStatusCommand
             {
                 ToolStatusId = id

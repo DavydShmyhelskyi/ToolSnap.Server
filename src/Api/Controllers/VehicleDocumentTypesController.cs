@@ -1,4 +1,7 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.Vehicles;
+using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleDocumentTypes.Commands;
@@ -12,6 +15,7 @@ namespace Api.Controllers
     [Route("vehicle-document-types")]
     public class VehicleDocumentTypesController(
         IVehicleDocumentTypeQueries queries,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -37,7 +41,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleDocumentTypeDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<VehicleDocumentTypeDto>> Create(
@@ -55,7 +59,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleDocumentTypeDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<VehicleDocumentTypeDto>> Update(
@@ -63,6 +67,12 @@ namespace Api.Controllers
             [FromBody] UpdateVehicleDictionaryDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new VehicleDocumentTypeId(id);
+            var title = request.Title.Trim().ToLower();
+            if (await access.CheckEditAsync<VehicleDocumentType>(
+                    e => e.Id == entryId, e => e.Id != entryId && e.Title == title, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new UpdateVehicleDocumentTypeCommand
             {
                 Id = id,
@@ -75,11 +85,16 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleDocumentTypeDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<VehicleDocumentTypeDto>> Delete(Guid id, CancellationToken cancellationToken)
         {
+            var entryId = new VehicleDocumentTypeId(id);
+            if (await access.CheckEditAsync<VehicleDocumentType>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new DeleteVehicleDocumentTypeCommand { Id = id }, cancellationToken);
 
             return result.Match<ActionResult<VehicleDocumentTypeDto>>(

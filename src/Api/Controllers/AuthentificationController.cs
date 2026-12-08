@@ -4,6 +4,7 @@ using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Authentication.Commands;
 using Application.Entities.Users.Commands;
+using Domain.Models.Roles;
 using Domain.Models.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -35,7 +36,6 @@ namespace Api.Controllers
                 FullName = request.FullName,
                 Email = request.Email,
                 Password = request.Password,
-                RoleId = request.RoleId,
                 CompanyName = request.CompanyName
             };
 
@@ -49,7 +49,7 @@ namespace Api.Controllers
                         authResult.User.Id.Value,
                         authResult.User.FullName,
                         authResult.User.Email,
-                        authResult.User.Role?.Title ?? "User",
+                        RoleNames.Owner,
                         authResult.User.IsActive,
                         authResult.User.ConfirmedEmail,
                         authResult.AccessToken,
@@ -169,6 +169,10 @@ namespace Api.Controllers
             {
                 var user = await usersQueries.GetByIdAsync(new UserId(parsedId), cancellationToken);
                 hasPhoto = user.Match(u => u.PhotoFileId is not null, () => false);
+
+                // Імʼя й пошта — з бази: клейм "name" не мапиться в
+                // ClaimTypes.Name, а токен ще й пам'ятає старі значення.
+                user.IfSome(u => (fullName, email) = (u.FullName, u.Email));
             }
 
             return Ok(new
@@ -194,7 +198,7 @@ namespace Api.Controllers
 
             var userOption = await usersQueries.GetByIdAsync(currentId, cancellationToken);
 
-            var photo = userOption.Match(u => u.Photo, () => null);
+            var photo = userOption.MatchUnsafe(u => u.Photo, () => null);
             if (photo is null) return NotFound();
 
             var content = await fileStorage.ReadAsync(photo.StorageKey, cancellationToken);

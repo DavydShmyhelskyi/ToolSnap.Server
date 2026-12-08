@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Domain.Models.Roles;
 
 namespace Api.Security
 {
@@ -9,7 +10,7 @@ namespace Api.Security
     public static class CurrentUser
     {
         /// <summary>Ролі, яким дозволено бачити й змінювати дані всієї компанії.</summary>
-        private static readonly string[] PrivilegedRoles = ["admin", "owner"];
+        private static readonly string[] PrivilegedRoles = [RoleNames.Admin, RoleNames.Owner];
 
         /// <summary>Ідентифікатор користувача з токена або <c>null</c>, якщо його немає.</summary>
         public static Guid? GetUserId(this ClaimsPrincipal user) =>

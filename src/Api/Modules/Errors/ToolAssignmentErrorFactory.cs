@@ -11,6 +11,7 @@ public static class ToolAssignmentErrorFactory
             StatusCode = error switch
             {
                 ToolAssignmentAlreadyExistsException => StatusCodes.Status409Conflict,
+                ToolAlreadyTakenException => StatusCodes.Status409Conflict,
                 ToolAssignmentNotFoundException => StatusCodes.Status404NotFound,
                 ToolAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
                 ToolAssignmentDueDateInPastException => StatusCodes.Status400BadRequest,

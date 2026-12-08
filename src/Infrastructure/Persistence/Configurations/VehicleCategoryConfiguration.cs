@@ -17,8 +17,7 @@ public class VehicleCategoryConfiguration : IEntityTypeConfiguration<VehicleCate
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // Довідники техніки глобальні (без company_id), як і довідники інструменту.
-        builder.HasIndex(x => x.Title).IsUnique();
+        builder.HasIndex(x => new { x.Title, x.CompanyId }).IsUnique().AreNullsDistinct(false);
 
         // Одиниця напрацювання належить категорії: км для дорожньої техніки,
         // мотогодини для спецтехніки, None для причепів.

@@ -12,6 +12,7 @@ using Application.Entities.Tools.Commands;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.Locations;
 using Domain.Models.Tools;
+using Domain.Models.Users;
 using LanguageExt;
 using MediatR;
 
@@ -21,13 +22,16 @@ namespace Application.Services
     {
         private readonly IMediator _mediator;
         private readonly ILocationsQueries _locationsQueries;
+        private readonly IUsersQueries _usersQueries;
 
         public ToolWithAssignmentService(
             IMediator mediator,
-            ILocationsQueries locationsQueries)
+            ILocationsQueries locationsQueries,
+            IUsersQueries usersQueries)
         {
             _mediator = mediator;
             _locationsQueries = locationsQueries;
+            _usersQueries = usersQueries;
         }
 
         public async Task<Either<Exception, Tool>> CreateToolWithAssignmentAsync(
@@ -40,6 +44,7 @@ namespace Application.Services
             Guid? brandId,
             Guid? modelId,
             string? serialNumber,
+            decimal price,
             string originalName,
             string? contentType,
             Stream fileStream,
@@ -54,6 +59,14 @@ namespace Application.Services
                 if (locationOpt.IsNone)
                 {
                     return new LocationNotFoundForToolAssignmentException(locId);
+                }
+
+                // Користувача перевіряємо до створення будь-чого, щоб не лишити
+                // інструмент без видачі.
+                var ownerId = new UserId(userId);
+                if ((await _usersQueries.GetByIdAsync(ownerId, cancellationToken)).IsNone)
+                {
+                    return new UserNotFoundForToolAssignmentException(ownerId);
                 }
 
                 var location = locationOpt.Match(l => l, () => throw new InvalidOperationException());
@@ -77,7 +90,8 @@ namespace Application.Services
                     BrandId = brandId,
                     ModelId = modelId,
                     ToolStatusId = toolStatusId,
-                    SerialNumber = serialNumber
+                    SerialNumber = serialNumber,
+                    Price = price
                 }, cancellationToken);
 
                 if (createToolResult.IsLeft)

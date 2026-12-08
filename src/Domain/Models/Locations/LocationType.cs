@@ -1,9 +1,11 @@
 ﻿namespace Domain.Models.Locations
 {
-    public class LocationType
+    public class LocationType : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public LocationTypeId Id { get; }
-        // Глобальний довідник: типи локацій спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; private set; }
 
         // navigation properties

@@ -3,10 +3,12 @@ using Domain.Models.Tools;
 
 namespace Domain.Models.ToolInfo
 {
-    public class Model
+    public class Model : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public ModelId Id { get; set; }
-        // Глобальний довідник: моделі спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; private set; }
 
         // Бренд і тип обов'язкові: модель — єдина точка, через яку інструмент і

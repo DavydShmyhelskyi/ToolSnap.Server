@@ -204,6 +204,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -212,9 +216,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_location_types");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_location_types_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_location_types_title");
+                        .HasDatabaseName("ix_location_types_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("location_types", (string)null);
                 });
@@ -423,6 +432,7 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tool_assignments_tool_id");
 
                     b.HasIndex(new[] { "ToolId" }, "ix_tool_assignments_tool_id_active")
+                        .IsUnique()
                         .HasDatabaseName("ix_tool_assignments_tool_id_active")
                         .HasFilter("returned_at IS NULL");
 
@@ -442,6 +452,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -450,9 +464,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_brands");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_brands_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_brands_title");
+                        .HasDatabaseName("ix_brands_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("brands", (string)null);
                 });
@@ -466,6 +485,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BrandId")
                         .HasColumnType("uuid")
                         .HasColumnName("brand_id");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
 
                     b.Property<bool>("IsGeneric")
                         .ValueGeneratedOnAdd()
@@ -489,15 +512,20 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_models");
 
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_models_company_id");
+
                     b.HasIndex("ToolSubtypeId")
                         .HasDatabaseName("ix_models_tool_subtype_id");
 
                     b.HasIndex(new[] { "ToolTypeId", "BrandId" }, "ix_models_type_brand")
                         .HasDatabaseName("ix_models_tool_type_id_brand_id");
 
-                    b.HasIndex(new[] { "BrandId", "ToolTypeId", "Title" }, "ux_models_brand_type_title")
+                    b.HasIndex(new[] { "BrandId", "ToolTypeId", "Title", "CompanyId" }, "ux_models_brand_type_title")
                         .IsUnique()
-                        .HasDatabaseName("ix_models_brand_id_tool_type_id_title");
+                        .HasDatabaseName("ix_models_brand_id_tool_type_id_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex(new[] { "BrandId", "ToolTypeId", "Title", "CompanyId" }, "ux_models_brand_type_title"), false);
 
                     b.HasIndex(new[] { "BrandId", "ToolTypeId" }, "ux_models_generic_per_type")
                         .IsUnique()
@@ -555,6 +583,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -563,9 +595,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tool_types");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_tool_types_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_tool_types_title");
+                        .HasDatabaseName("ix_tool_types_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("tool_types", (string)null);
                 });
@@ -792,6 +829,11 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_transfers_tool_assignment_id")
                         .HasDatabaseName("ix_tool_transfers_tool_assignment_id");
+
+                    b.HasIndex(new[] { "ToolAssignmentId" }, "ux_tool_transfers_pending")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tool_transfers_pending")
+                        .HasFilter("status = 0");
 
                     b.ToTable("tool_transfers", (string)null);
                 });
@@ -1147,6 +1189,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -1155,9 +1201,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_vehicle_brands");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_brands_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_vehicle_brands_title");
+                        .HasDatabaseName("ix_vehicle_brands_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("vehicle_brands", (string)null);
                 });
@@ -1167,6 +1218,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -1180,9 +1235,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_vehicle_categories");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_categories_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_vehicle_categories_title");
+                        .HasDatabaseName("ix_vehicle_categories_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("vehicle_categories", (string)null);
                 });
@@ -1287,6 +1347,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -1295,9 +1359,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_vehicle_document_types");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_document_types_company_id");
+
+                    b.HasIndex("Title", "CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_vehicle_document_types_title");
+                        .HasDatabaseName("ix_vehicle_document_types_title_company_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Title", "CompanyId"), false);
 
                     b.ToTable("vehicle_document_types", (string)null);
                 });
@@ -1370,6 +1439,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<bool>("IsGeneric")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1392,12 +1465,17 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_vehicle_models");
 
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_models_company_id");
+
                     b.HasIndex("VehicleCategoryId")
                         .HasDatabaseName("ix_vehicle_models_vehicle_category_id");
 
-                    b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title" }, "ux_vehicle_models_brand_category_title")
+                    b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title", "CompanyId" }, "ux_vehicle_models_brand_category_title")
                         .IsUnique()
-                        .HasDatabaseName("ix_vehicle_models_vehicle_brand_id_vehicle_category_id_title");
+                        .HasDatabaseName("ix_vehicle_models_vehicle_brand_id_vehicle_category_id_title_c");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId", "Title", "CompanyId" }, "ux_vehicle_models_brand_category_title"), false);
 
                     b.HasIndex(new[] { "VehicleBrandId", "VehicleCategoryId" }, "ux_vehicle_models_generic")
                         .IsUnique()
@@ -1556,6 +1634,15 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("LocationType");
                 });
 
+            modelBuilder.Entity("Domain.Models.Locations.LocationType", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_location_types_companies_company_id");
+                });
+
             modelBuilder.Entity("Domain.Models.PhotoSessions.PhotoForDetection", b =>
                 {
                     b.HasOne("Domain.Models.Files.StoredFile", "File")
@@ -1659,6 +1746,15 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Models.ToolInfo.Brand", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_brands_companies_company_id");
+                });
+
             modelBuilder.Entity("Domain.Models.ToolInfo.Model", b =>
                 {
                     b.HasOne("Domain.Models.ToolInfo.Brand", "Brand")
@@ -1667,6 +1763,12 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_models_brands_brand_id");
+
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_models_companies_company_id");
 
                     b.HasOne("Domain.Models.ToolInfo.ToolSubtype", "ToolSubtype")
                         .WithMany("Models")
@@ -1686,6 +1788,15 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("ToolSubtype");
 
                     b.Navigation("ToolType");
+                });
+
+            modelBuilder.Entity("Domain.Models.ToolInfo.ToolType", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tool_types_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.ToolLiabilities.ToolLiability", b =>
@@ -1939,6 +2050,24 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleBrand", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vehicle_brands_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleCategory", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vehicle_categories_companies_company_id");
+                });
+
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleCoupling", b =>
                 {
                     b.HasOne("Domain.Models.Vehicles.Vehicle", "Tractor")
@@ -1989,6 +2118,15 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("Domain.Models.Vehicles.VehicleDocumentType", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vehicle_document_types_companies_company_id");
+                });
+
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleMaintenance", b =>
                 {
                     b.HasOne("Domain.Models.Vehicles.Vehicle", "Vehicle")
@@ -2003,6 +2141,12 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleModel", b =>
                 {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vehicle_models_companies_company_id");
+
                     b.HasOne("Domain.Models.Vehicles.VehicleBrand", "Brand")
                         .WithMany("Models")
                         .HasForeignKey("VehicleBrandId")

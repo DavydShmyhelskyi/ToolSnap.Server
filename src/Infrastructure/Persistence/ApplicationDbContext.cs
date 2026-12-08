@@ -102,6 +102,35 @@ public class ApplicationDbContext(
             entity.HasQueryFilter(filter);
         }
 
+        // Довідники з власними записами компаній: видно системні (company_id
+        // порожній) і свої, чужих — ні.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => typeof(ICompanyDictionaryEntry).IsAssignableFrom(t.ClrType)))
+        {
+            var entity = modelBuilder.Entity(entityType.ClrType);
+
+            entity.HasOne(typeof(Company))
+                .WithMany()
+                .HasForeignKey(nameof(ICompanyDictionaryEntry.CompanyId))
+                .OnDelete(DeleteBehavior.Restrict);
+
+            var parameter = Expression.Parameter(entityType.ClrType, "e");
+            var companyId = Expression.Property(parameter, nameof(ICompanyDictionaryEntry.CompanyId));
+            var filter = Expression.Lambda(
+                Expression.OrElse(
+                    Expression.Property(Expression.Constant(this), nameof(TenantIsolationDisabled)),
+                    Expression.OrElse(
+                        Expression.Equal(companyId, Expression.Constant(null, typeof(Guid?))),
+                        Expression.Equal(
+                            companyId,
+                            Expression.Convert(
+                                Expression.Property(Expression.Constant(this), nameof(CurrentCompanyId)),
+                                typeof(Guid?))))),
+                parameter);
+
+            entity.HasQueryFilter(filter);
+        }
+
         // Дочірні таблиці власного company_id НЕ мають (це був другий шлях до
         // companies - транзитивна залежність і цикл у графі FK). Компанія
         // виводиться через обовʼязковий FK на власника, тому й ізоляція
@@ -201,6 +230,18 @@ public class ApplicationDbContext(
     {
         var transaction = await Database.BeginTransactionAsync(cancellationToken);
 
-        return transaction.GetDbTransaction();
+        return new ContextTransaction(transaction);
+    }
+
+    // Commit і Rollback мають іти через транзакцію EF: якщо викликати їх на
+    // транзакції бази напряму, контекст і далі вважає її відкритою, і наступна
+    // команда в тому самому запиті падає («Transaction is already completed»).
+    private sealed class ContextTransaction(IDbContextTransaction transaction) : IDbTransaction
+    {
+        public IDbConnection? Connection => transaction.GetDbTransaction().Connection;
+        public IsolationLevel IsolationLevel => transaction.GetDbTransaction().IsolationLevel;
+        public void Commit() => transaction.Commit();
+        public void Rollback() => transaction.Rollback();
+        public void Dispose() => transaction.Dispose();
     }
 }

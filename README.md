@@ -81,11 +81,18 @@ dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-корист
 
 Перевірити, які ключі задано: `dotnet user-secrets list --project src/Api`.
 
+Обліковий запис розробника застосунку (роль `appdeveloper`, веде спільні системні
+довідники, даних компаній не бачить) створюється під час старту, якщо задано
+`Seed:AppDeveloperEmail` і `Seed:AppDeveloperPassword`. Іншим способом ця роль не
+призначається.
+
 ### Тести
 
-Інтеграційні тести (`tests/ToolSnap.IntegrationTests`) працюють з тією самою базою і беруть
-рядок підключення з User Secrets проєкту `src/Api` (`ConnectionStrings:DefaultConnection`) —
-окремо нічого задавати не треба. Кожен тест іде у транзакції, яка відкочується.
+Інтеграційні тести (`tests/ToolSnap.IntegrationTests`) працюють з окремою базою
+`toolsnap_test` на тому самому сервері: вона створюється й мігрується сама, базу розробки
+тести не чіпають. Адреса сервера й пароль беруться з User Secrets проєкту `src/Api`
+(`ConnectionStrings:DefaultConnection`), назва бази замінюється. API-тести піднімають
+справжній API в памʼяті; звернень до Gemini вони не роблять.
 
 ```bash
 dotnet test tests/ToolSnap.IntegrationTests

@@ -1,9 +1,11 @@
 ﻿namespace Domain.Models.ToolInfo
 {
-    public class ToolType
+    public class ToolType : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public ToolTypeId Id { get; set; }
-        // Глобальний довідник: типи спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; set; }
 
         // navigation properties

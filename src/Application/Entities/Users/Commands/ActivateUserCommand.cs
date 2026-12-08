@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
@@ -14,7 +15,9 @@ namespace Application.Entities.Users.Commands
 
     public class ActivateUserCommandHandler(
         IUsersQueries queries,
-        IUsersRepository repository)
+        IUsersRepository repository,
+        IRolesQueries rolesQueries,
+        ICurrentUser currentUser)
         : IRequestHandler<ActivateUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -33,6 +36,10 @@ namespace Application.Entities.Users.Commands
             User entity,
             CancellationToken cancellationToken)
         {
+            if (!currentUser.IsSelf(entity)
+                && !await currentUser.CanManageAsync(entity, rolesQueries, cancellationToken))
+                return new UserActionForbiddenException("Ви не можете змінювати цього користувача.");
+
             try
             {
                 entity.Activate();

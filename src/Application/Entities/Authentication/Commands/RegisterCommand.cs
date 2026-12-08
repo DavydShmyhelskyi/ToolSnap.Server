@@ -17,9 +17,8 @@ namespace Application.Entities.Authentication.Commands
         public required string FullName { get; init; }
         public required string Email { get; init; }
         public required string Password { get; init; }
-        public Guid? RoleId { get; init; }
 
-        // Registration creates a NEW company and makes the registrant its admin.
+        // Registration creates a NEW company and makes the registrant its owner.
         // When omitted, a name is derived from the email (kept unique because
         // the email itself is globally unique).
         public string? CompanyName { get; init; }
@@ -45,31 +44,13 @@ namespace Application.Entities.Authentication.Commands
             if (existingUser.IsSome)
                 return new EmailAlreadyExistsException(request.Email);
 
-            // Get default user role if RoleId not provided
-            RoleId roleId;
-            string roleName;
+            // Роль не приймається від клієнта: той, хто реєструється, — замовник
+            // (власник) нової компанії.
+            var ownerRole = await rolesQueries.GetByTitleAsync(RoleNames.Owner, cancellationToken);
+            if (ownerRole.IsNone)
+                return new DefaultRoleNotFoundException();
 
-            if (request.RoleId.HasValue)
-            {
-                roleId = new RoleId(request.RoleId.Value);
-                var roleOption = await rolesQueries.GetByIdAsync(roleId, cancellationToken);
-                
-                if (roleOption.IsNone)
-                    return new RoleNotFoundForAuthenticationException(roleId);
-                
-                roleName = roleOption.Match(r => r.Title, () => "User");
-            }
-            else
-            {
-                // The registrant becomes the admin of the newly created company.
-                var defaultRole = await rolesQueries.GetByTitleAsync("admin", cancellationToken);
-
-                if (defaultRole.IsNone)
-                    return new DefaultRoleNotFoundException();
-
-                roleId = defaultRole.Match(r => r.Id, () => throw new InvalidOperationException());
-                roleName = "admin";
-            }
+            var roleId = ownerRole.Match(r => r.Id, () => throw new InvalidOperationException());
 
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
@@ -93,7 +74,7 @@ namespace Application.Entities.Authentication.Commands
                 var createdUser = await usersRepository.AddAsync(newUser, cancellationToken);
 
                 // Generate tokens (access token carries the company_id claim)
-                var accessToken = jwtTokenGenerator.GenerateAccessToken(createdUser, roleName);
+                var accessToken = jwtTokenGenerator.GenerateAccessToken(createdUser, RoleNames.Owner);
                 var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
 
                 // Save refresh token to DB

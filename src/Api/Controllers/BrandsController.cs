@@ -1,4 +1,7 @@
-﻿using Api.DTOs;
+﻿using Domain.Models.ToolInfo;
+using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Services.Abstract;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Brands.Commands;
@@ -14,6 +17,7 @@ namespace Api.Controllers
     public class BrandsController(
         IBrandQueries queries,
         IBrandControllerService service,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
 
@@ -27,7 +31,7 @@ namespace Api.Controllers
 
             // inline мапінг на DTO
             var result = brands
-                .Select(b => new BrandDto(b.Id.Value, b.Title))
+                .Select(b => BrandDto.FromDomain(b))
                 .ToList();
 
             return Ok(result);
@@ -44,12 +48,12 @@ namespace Api.Controllers
             var entity = await service.Get(id, cancellationToken);
 
             return entity.Match<ActionResult<BrandDto>>(
-                brand => Ok(new BrandDto(brand.Id, brand.Title)),
+                brand => Ok(brand),
                 () => NotFound());
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(BrandDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<BrandDto>> Create(
@@ -67,12 +71,12 @@ namespace Api.Controllers
                 brand => CreatedAtAction(
                     nameof(GetById),
                     new { id = brand.Id.Value },
-                    new BrandDto(brand.Id.Value, brand.Title)),
+                    BrandDto.FromDomain(brand)),
                 error => error.ToObjectResult());
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(BrandDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -81,6 +85,12 @@ namespace Api.Controllers
             [FromBody] UpdateBrandDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new BrandId(id);
+            var title = request.Title.Trim().ToLower();
+            if (await access.CheckEditAsync<Brand>(
+                    e => e.Id == entryId, e => e.Id != entryId && e.Title == title, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new UpdateBrandCommand
             {
                 BrandId = id,
@@ -90,18 +100,23 @@ namespace Api.Controllers
             var result = await sender.Send(command, cancellationToken);
 
             return result.Match<ActionResult<BrandDto>>(
-                brand => Ok(new BrandDto(brand.Id.Value, brand.Title)),
+                brand => Ok(BrandDto.FromDomain(brand)),
                 error => error.ToObjectResult());
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
             Guid id,
             CancellationToken cancellationToken)
         {
+            var entryId = new BrandId(id);
+            if (await access.CheckEditAsync<Brand>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var command = new DeleteBrandCommand
             {
                 BrandId = id

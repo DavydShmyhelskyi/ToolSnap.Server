@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTransfers.Exceptions;
 using Domain.Models.Tools;
@@ -56,13 +57,14 @@ namespace Application.Entities.ToolTransfers.Commands
                 return new ToolTransferPendingAlreadyExistsException(toolId);
 
             return await activeAssignment.MatchAsync(
-                assignment => CreateTransfer(assignment.Id, fromUserId, toUserId, cancellationToken),
+                assignment => CreateTransfer(assignment.Id, toolId, fromUserId, toUserId, cancellationToken),
                 () => Task.FromResult<Either<ToolTransferException, ToolTransfer>>(
                     new ToolNotAssignedToUserException(toolId, fromUserId)));
         }
 
         private async Task<Either<ToolTransferException, ToolTransfer>> CreateTransfer(
             Domain.Models.ToolAssignments.ToolAssignmentId assignmentId,
+            ToolId toolId,
             UserId fromUserId,
             UserId toUserId,
             CancellationToken cancellationToken)
@@ -71,6 +73,10 @@ namespace Application.Entities.ToolTransfers.Commands
             {
                 var transfer = ToolTransfer.New(assignmentId, fromUserId, toUserId);
                 return await transferRepository.AddAsync(transfer, cancellationToken);
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                return new ToolTransferPendingAlreadyExistsException(toolId);
             }
             catch (Exception ex)
             {

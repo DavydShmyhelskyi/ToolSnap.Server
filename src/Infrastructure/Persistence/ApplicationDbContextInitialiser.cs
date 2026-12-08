@@ -1,4 +1,5 @@
-﻿using Domain.Models.Companies;
+﻿using Domain.Models;
+using Domain.Models.Companies;
 using Domain.Models.Locations;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Roles;
@@ -17,18 +18,12 @@ public class ApplicationDbContextInitialiser(
     ApplicationDbContext dbContext,
     IConfiguration configuration)
 {
-    // Ролі, на які спирається код: RegisterCommand шукає "admin",
-    // веб-панель мапить owner/admin/worker (ToolSnap.Admin/src/utils/roles.js).
-    private static readonly string[] Roles = ["owner", "admin", "worker"];
+    private const string SystemCompanyName = "ToolSnap System";
 
     // Назви, за якими клієнти шукають довідники ПО ТЕКСТУ, тому їх не можна
     // перекладати: мобільний бере action-types/by-title/{take|return} і
     // tool-photos/file?photoTypeTitle=front.
-    private static readonly string[] ActionTypes = ["take", "return"];
-    private static readonly string[] PhotoTypes = ["front", "back"];
 
-    private static readonly string[] ToolStatuses =
-        ["доступний", "використовується", "на обслуговуванні", "втрачений"];
 
     private static readonly string[] LocationTypes = ["склад", "об'єкт"];
 
@@ -51,8 +46,6 @@ public class ApplicationDbContextInitialiser(
     private static readonly string[] VehicleBrands =
         ["generic", "mercedes-benz", "man", "volvo", "scania", "ford", "jcb", "caterpillar", "komatsu"];
 
-    private static readonly string[] VehicleStatuses =
-        ["в роботі", "на то", "в ремонті", "простій", "списана"];
 
     private static readonly string[] VehicleDocumentTypes =
         ["осцпв", "каско", "техпаспорт", "дозвіл", "тахограф"];
@@ -105,16 +98,16 @@ public class ApplicationDbContextInitialiser(
         var createdSomething = false;
 
         createdSomething |= await SeedDictionaryAsync(
-            dbContext.Roles, Roles, title => Role.New(title), r => r.Title);
+            dbContext.Roles, RoleNames.System, title => Role.New(title), r => r.Title);
 
         createdSomething |= await SeedDictionaryAsync(
-            dbContext.ActionTypes, ActionTypes, title => ActionType.New(title), a => a.Title);
+            dbContext.ActionTypes, SystemEntries.ActionTypes, title => ActionType.New(title), a => a.Title);
 
         createdSomething |= await SeedDictionaryAsync(
-            dbContext.PhotoTypes, PhotoTypes, title => PhotoType.New(title), p => p.Title);
+            dbContext.PhotoTypes, SystemEntries.PhotoTypes, title => PhotoType.New(title), p => p.Title);
 
         createdSomething |= await SeedDictionaryAsync(
-            dbContext.ToolStatuses, ToolStatuses, title => ToolStatus.New(title), s => s.Title);
+            dbContext.ToolStatuses, SystemEntries.ToolStatuses, title => ToolStatus.New(title), s => s.Title);
 
         createdSomething |= await SeedDictionaryAsync(
             dbContext.LocationTypes, LocationTypes, title => LocationType.New(title), t => t.Title);
@@ -135,7 +128,7 @@ public class ApplicationDbContextInitialiser(
             dbContext.VehicleBrands, VehicleBrands, title => VehicleBrand.New(title), b => b.Title);
 
         createdSomething |= await SeedDictionaryAsync(
-            dbContext.VehicleStatuses, VehicleStatuses, title => VehicleStatus.New(title), s => s.Title);
+            dbContext.VehicleStatuses, SystemEntries.VehicleStatuses, title => VehicleStatus.New(title), s => s.Title);
 
         createdSomething |= await SeedDictionaryAsync(
             dbContext.VehicleDocumentTypes, VehicleDocumentTypes,
@@ -144,13 +137,14 @@ public class ApplicationDbContextInitialiser(
         createdSomething |= await SeedVehicleCategoriesAsync();
         createdSomething |= await SeedGenericVehicleModelsAsync();
 
-        createdSomething |= await SeedCompanyWithAdminAsync();
+        createdSomething |= await SeedCompanyWithOwnerAsync();
+        createdSomething |= await SeedAppDeveloperAsync();
 
         if (createdSomething)
             logger.LogInformation("Стартові дані додано.");
     }
 
-    // Довідники глобальні (без company_id), тому звичайного запиту достатньо.
+    // Без тенанта видно лише системні записи — саме їх тут і засіваємо.
     private async Task<bool> SeedDictionaryAsync<TEntity>(
         DbSet<TEntity> set,
         IEnumerable<string> titles,
@@ -257,20 +251,20 @@ public class ApplicationDbContextInitialiser(
     }
 
     /// <summary>
-    /// Перша компанія, її адміністратор і склад за замовчуванням.
+    /// Перша компанія, її власник і склад за замовчуванням.
     /// Створюється лише коли в базі ще немає жодного користувача.
     /// Дані беруться з конфігурації (секція Seed), інакше — значення нижче.
     /// </summary>
-    private async Task<bool> SeedCompanyWithAdminAsync()
+    private async Task<bool> SeedCompanyWithOwnerAsync()
     {
         // Фільтр тенанта на старті порожній (немає JWT), тож читаємо без нього.
         var anyUser = await dbContext.Users.IgnoreQueryFilters().AnyAsync();
         if (anyUser) return false;
 
-        var adminRole = await dbContext.Roles.FirstOrDefaultAsync(r => r.Title == "admin");
+        var adminRole = await dbContext.Roles.FirstOrDefaultAsync(r => r.Title == RoleNames.Owner);
         if (adminRole is null)
         {
-            logger.LogWarning("Роль admin відсутня — користувача не створено.");
+            logger.LogWarning("Роль owner відсутня — користувача не створено.");
             return false;
         }
 
@@ -288,7 +282,7 @@ public class ApplicationDbContextInitialiser(
         await dbContext.Users.AddAsync(admin);
 
         // Склад за замовчуванням, щоб видача/повернення мали куди прив'язатись.
-        var warehouseType = await dbContext.LocationTypes.FirstOrDefaultAsync(t => t.Title == "склад");
+        var warehouseType = await dbContext.LocationTypes.FirstOrDefaultAsync(t => t.Title == SystemEntries.Warehouse);
         if (warehouseType is not null)
         {
             var warehouse = Location.New(
@@ -305,9 +299,48 @@ public class ApplicationDbContextInitialiser(
         await dbContext.SaveChangesAsync();
 
         logger.LogInformation(
-            "Створено компанію '{Company}' і адміністратора {Email} (пароль з конфігурації Seed:AdminPassword).",
+            "Створено компанію '{Company}' і власника {Email} (пароль з конфігурації Seed:AdminPassword).",
             companyName, email);
 
+        return true;
+    }
+    /// <summary>
+    /// Обліковий запис розробника застосунку — лише з конфігурації сервера
+    /// (Seed:AppDeveloperEmail і Seed:AppDeveloperPassword). Живе в окремій
+    /// службовій компанії, тому даних інших компаній не бачить.
+    /// </summary>
+    private async Task<bool> SeedAppDeveloperAsync()
+    {
+        var email = configuration["Seed:AppDeveloperEmail"]?.Trim().ToLower();
+        var password = configuration["Seed:AppDeveloperPassword"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)) return false;
+
+        var role = await dbContext.Roles.FirstAsync(r => r.Title == RoleNames.AppDeveloper);
+
+        var existing = await dbContext.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
+        if (existing is not null)
+        {
+            // Наявний обліковий запис компанії не перетворюється на розробника.
+            if (existing.RoleId != role.Id)
+                logger.LogError(
+                    "Seed:AppDeveloperEmail уже належить користувачу компанії — роль розробника не призначено.");
+            return false;
+        }
+
+        var company = await dbContext.Companies.FirstOrDefaultAsync(c => c.Name == SystemCompanyName);
+        if (company is null)
+        {
+            company = Company.New(SystemCompanyName);
+            await dbContext.Companies.AddAsync(company);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var developer = User.New("App Developer", email, role.Id, password, isActive: true);
+        developer.CompanyId = company.Id;
+        await dbContext.Users.AddAsync(developer);
+        await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Створено обліковий запис розробника застосунку.");
         return true;
     }
 }

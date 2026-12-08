@@ -1,4 +1,5 @@
-﻿using Api.Security;
+﻿using Application.Entities.ToolAssignments.Exceptions;
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
@@ -166,7 +167,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<ToolDto>> Create(
@@ -179,7 +180,8 @@ namespace Api.Controllers
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
                 ToolStatusId = request.ToolStatusId,
-                SerialNumber = request.SerialNumber
+                SerialNumber = request.SerialNumber,
+                Price = request.Price
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -193,7 +195,7 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -207,7 +209,8 @@ namespace Api.Controllers
                 ToolId = id,
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
-                SerialNumber = request.SerialNumber
+                SerialNumber = request.SerialNumber,
+                Price = request.Price
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -218,7 +221,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
@@ -237,6 +240,7 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
         [HttpPost("with-assignment")]
+        [RequireSelf(Body = "UserId")]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ToolDto), StatusCodes.Status201Created)]
@@ -260,6 +264,7 @@ namespace Api.Controllers
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
                 SerialNumber = request.SerialNumber,
+                Price = request.Price,
 
                 OriginalName = request.File.FileName,
                 ContentType = request.File.ContentType,
@@ -278,6 +283,8 @@ namespace Api.Controllers
                     // Якщо команда повертає ToolException – використовуємо твою фабрику помилок
                     if (error is ToolException te)
                         return te.ToObjectResult();
+                    if (error is ToolAssignmentException assignmentError)
+                        return assignmentError.ToObjectResult();
 
                     // Якщо все-таки якийсь інший Exception – віддаємо 500
                     return StatusCode(
@@ -291,7 +298,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/change-status")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ToolDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

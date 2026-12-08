@@ -1,4 +1,6 @@
-﻿using Api.DTOs;
+﻿using Application.Common.Interfaces;
+using Api.Security;
+using Api.DTOs;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleModels.Commands;
@@ -13,6 +15,7 @@ namespace Api.Controllers
     [Route("vehicle-models")]
     public class VehicleModelsController(
         IVehicleModelQueries queries,
+        IDictionaryAccess access,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -38,7 +41,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleModelDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehicleModelDto>> Create(
             [FromBody] CreateVehicleModelDto request,
@@ -57,13 +60,21 @@ namespace Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleModelDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleModelDto>> Update(
             Guid id,
             [FromBody] UpdateVehicleModelDto request,
             CancellationToken cancellationToken)
         {
+            var entryId = new VehicleModelId(id);
+            var title = request.Title.Trim().ToLower();
+            var brandId = new VehicleBrandId(request.VehicleBrandId);
+            var categoryId = new VehicleCategoryId(request.VehicleCategoryId);
+            if (await access.CheckEditAsync<VehicleModel>(
+                    e => e.Id == entryId, e => e.Id != entryId && e.VehicleBrandId == brandId && e.VehicleCategoryId == categoryId && e.Title == title, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new UpdateVehicleModelCommand
             {
                 Id = id,
@@ -78,10 +89,15 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.DictionaryEditor)]
         [ProducesResponseType(typeof(VehicleModelDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleModelDto>> Delete(Guid id, CancellationToken cancellationToken)
         {
+            var entryId = new VehicleModelId(id);
+            if (await access.CheckEditAsync<VehicleModel>(
+                    e => e.Id == entryId, null, cancellationToken) is { } refusal)
+                return refusal.ToObjectResult();
+
             var result = await sender.Send(new DeleteVehicleModelCommand { Id = id }, cancellationToken);
 
             return result.Match<ActionResult<VehicleModelDto>>(

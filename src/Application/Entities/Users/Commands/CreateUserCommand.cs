@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
 using Domain.Models.Roles;
@@ -20,7 +21,8 @@ namespace Application.Entities.Users.Commands
     public class CreateUserCommandHandler(
         IUsersRepository repository,
         IUsersQueries queries,
-        IRolesQueries rolesQueries)
+        IRolesQueries rolesQueries,
+        ICurrentUser currentUser)
         : IRequestHandler<CreateUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -33,6 +35,9 @@ namespace Application.Entities.Users.Commands
             var role = await rolesQueries.GetByIdAsync(roleId, cancellationToken);
             if (role.IsNone)
                 return new RoleNotFoundForUserException(roleId);
+
+            if (!role.Match(r => RoleNames.CanAssign(currentUser.Role, r.Title), () => false))
+                return new UserActionForbiddenException("Ви не можете призначити цю роль.");
 
             // Перевірка на існування User з таким Email
             var existing = await queries.GetByNameAsync(request.FullName, cancellationToken);

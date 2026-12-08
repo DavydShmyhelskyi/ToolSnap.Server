@@ -11,6 +11,7 @@ public static class ToolPhotoErrorFactory
             StatusCode = error switch
             {
                 ToolPhotoAlreadyExistsException => StatusCodes.Status409Conflict,
+                PhotoTypeNotFoundForToolPhotoException => StatusCodes.Status404NotFound,
                 ToolPhotoNotFoundException => StatusCodes.Status404NotFound,
                 ToolNotFoundForToolPhotoException => StatusCodes.Status404NotFound,
                 UnhandledToolPhotoException => StatusCodes.Status500InternalServerError,

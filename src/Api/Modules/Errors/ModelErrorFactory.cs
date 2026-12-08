@@ -11,6 +11,7 @@ public static class ModelErrorFactory
             StatusCode = error switch
             {
                 ModelAlreadyExistsException => StatusCodes.Status409Conflict,
+                ToolTypeNotFoundForModelException => StatusCodes.Status404NotFound,
                 ModelNotFoundException => StatusCodes.Status404NotFound,
                 BrandNotFoundForModelException => StatusCodes.Status404NotFound,
                 UnhandledModelException => StatusCodes.Status500InternalServerError,

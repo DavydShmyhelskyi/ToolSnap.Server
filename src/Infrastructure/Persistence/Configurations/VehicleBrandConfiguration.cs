@@ -17,7 +17,6 @@ public class VehicleBrandConfiguration : IEntityTypeConfiguration<VehicleBrand>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
-        // Довідники техніки глобальні (без company_id), як і довідники інструменту.
-        builder.HasIndex(x => x.Title).IsUnique();
+        builder.HasIndex(x => new { x.Title, x.CompanyId }).IsUnique().AreNullsDistinct(false);
     }
 }

@@ -48,12 +48,17 @@ namespace Application.Common.Interfaces.Services
                 return model;
             }
 
+            // Узагальнена модель належить компанії лише тоді, коли її власними є
+            // бренд або категорія; інакше вона системна.
+            Guid? brandOwner = null;
             if (brandId is not null)
             {
                 var brand = await brandQueries.GetByIdAsync(brandId, cancellationToken);
                 if (brand.IsNone)
                     return new VehicleModelResolutionError(
                         VehicleModelResolutionErrorKind.BrandNotFound, brandId.Value);
+
+                brand.IfSome(b => brandOwner = b.CompanyId);
             }
             else
             {
@@ -71,6 +76,8 @@ namespace Application.Common.Interfaces.Services
                 brandId,
                 categoryId,
                 isGeneric: true);
+            category.IfSome(x => created.CompanyId = x.CompanyId);
+            created.CompanyId ??= brandOwner;
 
             return await modelRepository.AddAsync(created, cancellationToken);
         }

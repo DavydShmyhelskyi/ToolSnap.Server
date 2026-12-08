@@ -1,9 +1,11 @@
 ﻿namespace Domain.Models.ToolInfo
 {
-    public class Brand
+    public class Brand : ICompanyDictionaryEntry
     {
+        /// <summary><c>null</c> — системний запис, спільний для всіх компаній.</summary>
+        public Guid? CompanyId { get; set; }
+
         public BrandId Id { get; set; }
-        // Глобальний довідник: бренди спільні для всіх компаній, тому company_id тут немає.
         public string Title { get; set; }
 
         // navigation properties

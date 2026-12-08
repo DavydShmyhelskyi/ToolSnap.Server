@@ -23,7 +23,7 @@ namespace Api.Controllers
         ISender sender) : ControllerBase
     {
         [HttpGet]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolAssignmentDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolAssignmentDto>>> GetToolAssignments(
             [FromQuery(Name = "_start")] int? start,
@@ -149,7 +149,7 @@ namespace Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
-        [Authorize(Roles = "admin")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(
@@ -327,9 +327,10 @@ namespace Api.Controllers
         public async Task<IActionResult> GetDamagePhoto(Guid id, CancellationToken cancellationToken)
         {
             var assignment = await queries.GetByIdAsync(new ToolAssignmentId(id), cancellationToken);
-            var photo = assignment.Match(
-                a => User.CanActFor(a.UserId.Value) ? a.DamagePhoto : null,
-                () => null);
+            // Match у LanguageExt не повертає null, тому значення дістається так.
+            var photo = assignment
+                .Filter(a => User.CanActFor(a.UserId.Value))
+                .MatchUnsafe(a => a.DamagePhoto, () => null);
 
             if (photo is null)
                 return NotFound();

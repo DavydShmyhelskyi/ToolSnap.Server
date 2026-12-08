@@ -1,5 +1,6 @@
 using System.Text;
 using Api.Modules;
+using Api.Security;
 using Api.Services.GemeniAiService;
 using Application;
 using Application.Common.Settings;
@@ -36,7 +37,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

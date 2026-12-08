@@ -24,9 +24,26 @@ namespace Application.Entities.Roles.Commands
             var id = new RoleId(request.RoleId);
             var entity = await queries.GetByIdAsync(id, cancellationToken);
 
-            return entity.Match<Either<RoleException, Role>>(
-                r => repository.DeleteAsync(r, cancellationToken).Result,
+            return await entity.MatchAsync(
+                r => DeleteEntity(r, cancellationToken),
                 () => new RoleNotFoundException(id));
+        }
+
+        private async Task<Either<RoleException, Role>> DeleteEntity(
+            Role entity,
+            CancellationToken cancellationToken)
+        {
+            if (RoleNames.System.Contains(entity.Title))
+                return new SystemRoleProtectedException(entity.Id);
+
+            try
+            {
+                return await repository.DeleteAsync(entity, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return new UnhandledRoleException(entity.Id, ex);
+            }
         }
     }
 }

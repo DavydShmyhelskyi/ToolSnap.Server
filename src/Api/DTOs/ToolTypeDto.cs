@@ -4,12 +4,14 @@ namespace Api.DTOs
 {
     public record ToolTypeDto(
         Guid Id,
-        string Title)
+        string Title,
+        bool IsSystem)
     {
         public static ToolTypeDto FromDomain(ToolType toolType) =>
             new(
                 toolType.Id.Value,
-                toolType.Title);
+                toolType.Title,
+                toolType.CompanyId == null);
     }
 
     public record CreateToolTypeDto(

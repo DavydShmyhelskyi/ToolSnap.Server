@@ -47,7 +47,9 @@ public class ModelConfiguration : IEntityTypeConfiguration<Model>
 
         // Назва моделі унікальна в межах (бренд, тип): "gs-180" від Bosch
         // і від Makita — різні моделі. Довідник глобальний, тому без компанії.
-        builder.HasIndex(new[] { "BrandId", "ToolTypeId", "Title" }, "ux_models_brand_type_title").IsUnique();
+        builder.HasIndex(new[] { "BrandId", "ToolTypeId", "Title", "CompanyId" }, "ux_models_brand_type_title")
+            .IsUnique()
+            .AreNullsDistinct(false);
 
         // Узагальнена модель — рівно одна на пару (бренд, тип).
         builder.HasIndex(new[] { "BrandId", "ToolTypeId" }, "ux_models_generic_per_type")

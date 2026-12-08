@@ -15,6 +15,9 @@ namespace Application.Entities.Roles.Exceptions
     public class RoleAlreadyExistsException(RoleId id)
         : RoleException(id, $"Role with id '{id}' already exists.");
 
+    public class SystemRoleProtectedException(RoleId id)
+        : RoleException(id, "Системну роль не можна змінити чи видалити.");
+
     public class UnhandledRoleException(RoleId id, Exception? innerException = null)
         : RoleException(id, "Unexpected error occured", innerException);
 }
