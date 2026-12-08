@@ -12,6 +12,8 @@ namespace Application.Entities.VehicleAssignments.Commands
     {
         public required Guid Id { get; init; }
         public required Guid ReturnedLocationId { get; init; }
+        /// <summary>Коли повернуто насправді; <c>null</c> — зараз.</summary>
+        public DateTime? At { get; init; }
     }
 
     public class ReturnVehicleAssignmentCommandHandler(
@@ -32,13 +34,14 @@ namespace Application.Entities.VehicleAssignments.Commands
             var assignment = await operationQueries.GetAssignmentByIdAsync(id, cancellationToken);
 
             return await assignment.MatchAsync(
-                entity => ReturnEntity(entity, locationId, cancellationToken),
+                entity => ReturnEntity(entity, locationId, request.At, cancellationToken),
                 () => new VehicleAssignmentNotFoundException(id));
         }
 
         private async Task<Either<VehicleAssignmentException, VehicleAssignment>> ReturnEntity(
             VehicleAssignment entity,
             LocationId locationId,
+            DateTime? at,
             CancellationToken cancellationToken)
         {
             if (entity.ReturnedAt is not null)
@@ -46,7 +49,7 @@ namespace Application.Entities.VehicleAssignments.Commands
 
             try
             {
-                entity.Return(locationId);
+                entity.Return(locationId, at);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)

@@ -87,6 +87,7 @@ namespace Api.Modules
             services.AddScoped<IToolTypeControllerService, ToolTypeControllerService>();
             services.AddScoped<IUserControllerService, UserControllerService>();
             services.AddScoped<SessionIssuer>();
+            services.AddScoped<Services.SyncSnapshotBuilder>();
             services.AddScoped<IToolWithAssignmentService, ToolWithAssignmentService>();
             services.AddScoped<Application.Common.Interfaces.Services.IModelResolver,
                 Application.Common.Interfaces.Services.ModelResolver>();

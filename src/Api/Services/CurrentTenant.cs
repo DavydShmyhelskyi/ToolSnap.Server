@@ -11,15 +11,18 @@ namespace Api.Services
         public const string ClaimName = "company_id";
 
         private bool _isolationDisabled;
+        private Guid? _company;
 
         public bool IsolationDisabled => _isolationDisabled;
 
         public Guid CompanyId =>
-            Guid.TryParse(
+            _company ?? (Guid.TryParse(
                 httpContextAccessor.HttpContext?.User?.FindFirst(ClaimName)?.Value,
                 out var id)
                 ? id
-                : Guid.Empty;
+                : Guid.Empty);
+
+        public void UseCompany(Guid companyId) => _company = companyId;
 
         public void DisableIsolation() => _isolationDisabled = true;
     }

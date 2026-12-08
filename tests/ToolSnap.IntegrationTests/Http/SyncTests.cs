@@ -1,0 +1,305 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Api.DTOs;
+using Application.Entities.Sync;
+using Xunit;
+
+namespace ToolSnap.IntegrationTests.Http;
+
+/// <summary>Синхронізація телефона: черга дій і лише зміни у відповідь.</summary>
+[Collection(ApiCollection.Name)]
+public class SyncTests(ApiFactory factory)
+{
+    private static readonly byte[] Pixel = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    private sealed record Id(Guid id);
+
+    private sealed record Site(TestCompany Company, Guid Location, Guid Tool);
+
+    private static async Task<Guid> IdOfAsync(HttpClient client, string route, string title) =>
+        (await (await client.GetAsync(route)).ReadAsync<List<Titled>>()).Single(x => x.Title == title).Id;
+
+    private sealed record Titled(Guid Id, string Title);
+
+    private async Task<Site> NewSiteAsync()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var location = (await (await client.PostAsJsonAsync("locations", new CreateLocationDto(
+            $"loc-{Guid.NewGuid():N}", await IdOfAsync(client, "location-types", "склад"), null, 50, 30)))
+            .ReadAsync<LocationDto>()).Id;
+        return new Site(company, location, await NewToolAsync(company));
+    }
+
+    private static async Task<Guid> NewToolAsync(TestCompany company)
+    {
+        var client = company.Client;
+        return (await (await client.PostAsJsonAsync("tools", new CreateToolDto(
+                await IdOfAsync(client, "tool-types", "дриль"), null, null,
+                await IdOfAsync(client, "tool-statuses", "доступний"), $"sn-{Guid.NewGuid():N}"[..12], 1500m)))
+            .ReadAsync<ToolDto>()).Id;
+    }
+
+    private static async Task<SyncResponseDto> SyncAsync(
+        HttpClient client, long? cursor = null, params SyncActionDto[] actions) =>
+        await (await client.PostAsJsonAsync("sync", new SyncRequestDto(cursor, actions)))
+            .ReadAsync<SyncResponseDto>();
+
+    private static SyncActionDto Action(
+        string type, SyncActionData data, Guid? dependsOn = null, DateTime? at = null, params SyncFileDto[] files) =>
+        new(Guid.NewGuid(), type, at ?? DateTime.UtcNow, dependsOn, data, files);
+
+    private static SyncFileDto File(string kind) =>
+        new(kind, "photo.png", "image/png", Convert.ToBase64String(Pixel));
+
+    private static SyncActionDto Take(Site site, Guid? tool = null) => Action(
+        SyncActionTypes.ToolTake, new SyncActionData { ToolId = tool ?? site.Tool, LocationId = site.Location });
+
+    private static SyncActionDto Return(Site site) => Action(
+        SyncActionTypes.ToolReturn, new SyncActionData { ToolId = site.Tool, LocationId = site.Location });
+
+    [Fact]
+    public async Task The_first_sync_brings_everything_and_the_next_ones_only_changes()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+
+        var first = await SyncAsync(client);
+        var nothing = await SyncAsync(client, first.Cursor);
+        var second = await NewToolAsync(site.Company);
+        var added = await SyncAsync(client, nothing.Cursor);
+        (await client.DeleteAsync($"tools/{second}")).EnsureSuccessStatusCode();
+        var removed = await SyncAsync(client, added.Cursor);
+
+        Assert.True(first.Full);
+        Assert.Contains(first.Changed.Tools, t => t.Id == site.Tool && t.HolderId is null);
+        Assert.Contains(first.Changed.Locations, l => l.Id == site.Location);
+        Assert.Contains(first.Changed.Users, u => u.Id == site.Company.Owner.Id);
+        Assert.NotEmpty(first.Changed.ToolTypes);
+
+        Assert.False(nothing.Full);
+        Assert.Empty(nothing.Changed.Tools);
+        Assert.Empty(nothing.Changed.Users);
+        Assert.Empty(nothing.Changed.ToolTypes);
+
+        Assert.Equal(second, Assert.Single(added.Changed.Tools).Id);
+        Assert.Contains(second, removed.Deleted["tools"]);
+    }
+
+    [Fact]
+    public async Task An_action_sent_twice_is_done_once_and_keeps_the_phone_time()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+        var cursor = (await SyncAsync(client)).Cursor;
+        var hourAgo = DateTime.UtcNow.AddHours(-1);
+        var take = Take(site) with { OccurredAt = hourAgo };
+
+        var first = await SyncAsync(client, cursor, take);
+        var again = await SyncAsync(client, first.Cursor, take);
+
+        Assert.Equal("applied", Assert.Single(first.Results).Status);
+        Assert.Equal("applied", Assert.Single(again.Results).Status);
+        Assert.Equal(site.Company.Owner.Id, Assert.Single(first.Changed.Tools).HolderId);
+        var assignment = Assert.Single((await SyncAsync(client)).Changed.Assignments);
+        Assert.Equal(hourAgo, assignment.TakenAt, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task The_second_taker_is_told_who_was_first_and_the_admin_sees_it()
+    {
+        var site = await NewSiteAsync();
+        var (_, first) = await site.Company.AddUserAsync("worker");
+        var (secondUser, second) = await site.Company.AddUserAsync("worker");
+        await SyncAsync(first, actions: Take(site));
+
+        var take = Take(site) with { Files = [File(SyncFile.Photo)] };
+        var back = Return(site) with { DependsOn = take.Id };
+        var response = await SyncAsync(second, actions: [take, back]);
+
+        Assert.All(response.Results, r => Assert.Equal("rejected", r.Status));
+        var lost = response.Results[0];
+        Assert.Equal("Інструмент уже взято.", lost.Error);
+        Assert.StartsWith("worker ", lost.HolderName);
+        Assert.NotNull(lost.HolderSince);
+
+        var problems = await (await site.Company.Client.GetAsync("sync/problems"))
+            .ReadAsync<List<SyncProblemDto>>();
+        Assert.Equal(2, problems.Count);
+        Assert.All(problems, p => Assert.Equal(secondUser.Id, p.UserId));
+        var withPhoto = problems.Single(p => p.Id == take.Id);
+        Assert.True(withPhoto.HasFile);
+        Assert.StartsWith("Взяти інструмент: sn-", withPhoto.Summary);
+        Assert.Equal(Pixel, await site.Company.Client.GetByteArrayAsync($"sync/problems/{take.Id}/file"));
+
+        (await site.Company.Client.PatchAsync($"sync/problems/{take.Id}/resolve", null)).EnsureSuccessStatusCode();
+        Assert.Single(await (await site.Company.Client.GetAsync("sync/problems"))
+            .ReadAsync<List<SyncProblemDto>>());
+        Assert.Equal(HttpStatusCode.Forbidden, (await first.GetAsync("sync/problems")).StatusCode);
+
+        // Чужа компанія ні проблем, ні файлу не бачить і нічого з ними не зробить.
+        var stranger = (await TestCompany.RegisterAsync(factory)).Client;
+        Assert.Empty(await (await stranger.GetAsync("sync/problems")).ReadAsync<List<SyncProblemDto>>());
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"sync/problems/{take.Id}/file")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await stranger.PatchAsync($"sync/problems/{back.Id}/resolve", null)).StatusCode);
+        var stolen = await SyncAsync(stranger, actions: take);
+        Assert.Equal("Дію з таким ключем уже надіслано.", Assert.Single(stolen.Results).Error);
+    }
+
+    [Fact]
+    public async Task A_worker_cannot_return_someone_elses_tool_or_take_a_foreign_one()
+    {
+        var site = await NewSiteAsync();
+        var foreign = await NewSiteAsync();
+        var (_, holder) = await site.Company.AddUserAsync("worker");
+        var (_, other) = await site.Company.AddUserAsync("worker");
+        await SyncAsync(holder, actions: Take(site));
+
+        var response = await SyncAsync(other, actions: [Return(site), Take(site, foreign.Tool)]);
+
+        Assert.All(response.Results, r => Assert.Equal("rejected", r.Status));
+        var untouched = (await SyncAsync(foreign.Company.Client)).Changed.Tools.Single(t => t.Id == foreign.Tool);
+        Assert.Null(untouched.HolderId);
+        Assert.DoesNotContain((await SyncAsync(other)).Changed.Tools, t => t.Id == foreign.Tool);
+    }
+
+    [Fact]
+    public async Task Changes_of_one_company_do_not_reach_another()
+    {
+        var site = await NewSiteAsync();
+        var other = await TestCompany.RegisterAsync(factory);
+        var cursor = (await SyncAsync(other.Client)).Cursor;
+
+        await SyncAsync(site.Company.Client, actions: Take(site));
+        var seen = await SyncAsync(other.Client, cursor);
+
+        Assert.Empty(seen.Changed.Tools);
+        Assert.Empty(seen.Changed.Assignments);
+        Assert.Empty(seen.Deleted);
+    }
+
+    [Fact]
+    public async Task A_damaged_return_keeps_the_photo_and_waits_for_the_admin()
+    {
+        var site = await NewSiteAsync();
+        var (worker, client) = await site.Company.AddUserAsync("worker");
+        var take = Take(site);
+        var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
+        {
+            ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув корпус"
+        }, take.Id, files: File(SyncFile.Damage));
+
+        var response = await SyncAsync(client, actions: [take, broken]);
+
+        Assert.All(response.Results, r => Assert.Equal("applied", r.Status));
+        var assignment = Assert.Single(response.Changed.Assignments);
+        Assert.True(assignment.IsDamaged);
+        Assert.NotNull(assignment.DamagePhotoFileId);
+        var liability = Assert.Single(await (await site.Company.Client
+                .GetAsync($"tool-valuations/liabilities/worker/{worker.Id}"))
+            .ReadAsync<List<ToolLiabilityDto>>());
+        Assert.Equal("DamageReported", liability.Status);
+    }
+
+    [Fact]
+    public async Task A_transfer_made_offline_can_be_cancelled_or_accepted()
+    {
+        var site = await NewSiteAsync();
+        var (_, giver) = await site.Company.AddUserAsync("worker");
+        var (receiver, taker) = await site.Company.AddUserAsync("worker");
+
+        var take = Take(site);
+        var offer = Action(SyncActionTypes.ToolTransfer,
+            new SyncActionData { ToolId = site.Tool, ToUserId = receiver.Id }, take.Id);
+        var cancel = Action(SyncActionTypes.TransferCancel, new SyncActionData(), offer.Id);
+        var again = Action(SyncActionTypes.ToolTransfer,
+            new SyncActionData { ToolId = site.Tool, ToUserId = receiver.Id });
+        var sent = await SyncAsync(giver, actions: [take, offer, cancel, again]);
+
+        Assert.All(sent.Results, r => Assert.Equal("applied", r.Status));
+        var pending = (await SyncAsync(taker)).Changed.Transfers.Single(t => t.Status == "Pending");
+        var accepted = await SyncAsync(taker, actions: Action(
+            SyncActionTypes.TransferAccept, new SyncActionData { TransferId = pending.Id }));
+        var late = await SyncAsync(taker, actions: Action(
+            SyncActionTypes.TransferReject, new SyncActionData { TransferId = pending.Id }));
+
+        Assert.Equal("applied", Assert.Single(accepted.Results).Status);
+        Assert.Equal(receiver.Id, accepted.Changed.Tools.Single(t => t.Id == site.Tool).HolderId);
+        Assert.Equal("Передачу вже опрацьовано або скасовано.", Assert.Single(late.Results).Error);
+    }
+
+    [Fact]
+    public async Task A_vehicle_is_taken_fuelled_and_returned_in_one_batch()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+        var category = (await (await client.GetAsync("vehicle-categories")).ReadAsync<List<Titled>>())[0].Id;
+        var status = (await (await client.GetAsync("vehicle-statuses")).ReadAsync<List<Titled>>())[0].Id;
+        var vehicle = (await (await client.PostAsJsonAsync("vehicles", new CreateVehicleDto(
+            category, status, null, null, $"AA{Random.Shared.Next(1000, 9999)}KK", null, 2020, 100m)))
+            .ReadAsync<VehicleDto>()).Id;
+
+        var take = Action(SyncActionTypes.VehicleTake,
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location });
+        var fuel = Action(SyncActionTypes.FuelAdd,
+            new SyncActionData { VehicleId = vehicle, FuelKind = "Diesel", Liters = 40, Amount = 2100 },
+            take.Id, files: File(SyncFile.Receipt));
+        var back = Action(SyncActionTypes.VehicleReturn,
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location }, take.Id);
+        var response = await SyncAsync(client, actions: [take, fuel, back]);
+
+        Assert.All(response.Results, r => Assert.Equal("applied", r.Status));
+        Assert.Null(response.Changed.Vehicles.Single(v => v.Id == vehicle).HolderId);
+        Assert.Equal("Pending", Assert.Single(response.Changed.FuelLogs).Status);
+        Assert.NotNull(Assert.Single(response.Changed.VehicleAssignments).ReturnedAt);
+    }
+
+    [Fact]
+    public async Task Unsent_actions_of_a_disabled_device_go_to_review_and_are_not_done()
+    {
+        var site = await NewSiteAsync();
+        var (worker, _) = await site.Company.AddUserAsync("worker");
+        var auth = await (await factory.CreateClient().PostAsJsonAsync("auth/login",
+                new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password)))
+            .ReadAsync<AuthenticationResponseDto>();
+        var phone = factory.CreateClient();
+        phone.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        (await site.Company.Client.PatchAsync($"users/{worker.Id}/deactivate", null)).EnsureSuccessStatusCode();
+        var take = Take(site);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await phone.PostAsJsonAsync("sync", new SyncRequestDto(null, [take]))).StatusCode);
+
+        var anonymous = factory.CreateClient();
+        var guess = await anonymous.PostAsJsonAsync("sync/review", new SyncReviewRequestDto("wrong", [take]));
+        var review = await anonymous.PostAsJsonAsync("sync/review",
+            new SyncReviewRequestDto(auth.RefreshToken!, [take]));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, guess.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, review.StatusCode);
+        var problem = Assert.Single(await (await site.Company.Client.GetAsync("sync/problems"))
+            .ReadAsync<List<SyncProblemDto>>());
+        Assert.Equal("review", problem.Status);
+        var tool = (await SyncAsync(site.Company.Client)).Changed.Tools.Single(t => t.Id == site.Tool);
+        Assert.Null(tool.HolderId);
+    }
+
+    [Fact]
+    public async Task A_broken_request_is_refused_as_a_whole()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+
+        var badFile = await client.PostAsJsonAsync("sync", new SyncRequestDto(null,
+            [Take(site) with { Files = [new SyncFileDto("photo", "a.png", "image/png", "not base64!")] }]));
+        var noType = await client.PostAsJsonAsync("sync", new SyncRequestDto(null, [Take(site) with { Type = "" }]));
+        var unknown = await SyncAsync(client, actions: Action("tool.paint", new SyncActionData()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, badFile.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, noType.StatusCode);
+        Assert.Equal("rejected", Assert.Single(unknown.Results).Status);
+    }
+}

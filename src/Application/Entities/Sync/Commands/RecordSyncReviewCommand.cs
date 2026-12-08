@@ -1,0 +1,58 @@
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Repositories;
+using Application.Common;
+using Domain.Models.Sync;
+using MediatR;
+
+namespace Application.Entities.Sync.Commands;
+
+/// <summary>
+/// Невідправлені дії з вимкненого пристрою. Не виконуються: адміністратор їх лише
+/// бачить. Доказ особи — токен оновлення тієї самої, вже закритої сесії.
+/// </summary>
+public record RecordSyncReviewCommand : IRequest<bool>
+{
+    public required string RefreshToken { get; init; }
+    public required IReadOnlyList<PhoneAction> Actions { get; init; }
+}
+
+public class RecordSyncReviewCommandHandler(
+    IUserSessionRepository sessions,
+    IUsersQueries usersQueries,
+    ISyncActionRepository actions,
+    IStoredFileRepository fileRepository,
+    IFileStorage fileStorage,
+    ITenantControl tenant,
+    SyncActionExecutor executor)
+    : IRequestHandler<RecordSyncReviewCommand, bool>
+{
+    public async Task<bool> Handle(RecordSyncReviewCommand request, CancellationToken cancellationToken)
+    {
+        var session = await sessions.FindByTokenHashAsync(
+            SessionTokens.Hash(request.RefreshToken), cancellationToken);
+        if (session is null)
+            return false;
+
+        var user = await usersQueries.GetForSessionAsync(session.UserId, cancellationToken);
+        if (user is null)
+            return false;
+
+        tenant.UseCompany(user.CompanyId);
+
+        foreach (var action in request.Actions)
+        {
+            if (await actions.FindAsync(action.Id, cancellationToken) is not null)
+                continue;
+
+            var record = SyncAction.New(action.Id, user.Id, action.Type, action.OccurredAt.ToUniversalTime(),
+                SyncStatuses.Review, "Пристрій вимкнено до відправлення.",
+                await executor.DescribeAsync(action, cancellationToken));
+            record.CompanyId = user.CompanyId;
+            await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
+            await actions.AddAsync(record, cancellationToken);
+        }
+
+        return true;
+    }
+}

@@ -42,6 +42,11 @@ public static class ConfigurePersistenceServices
         //Auth jwt
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
+        services.AddScoped<SyncActionRepository>();
+        services.AddScoped<ISyncActionRepository>(provider => provider.GetRequiredService<SyncActionRepository>());
+        services.AddScoped<SyncQueries>();
+        services.AddScoped<ISyncQueries>(provider => provider.GetRequiredService<SyncQueries>());
+
         services.AddScoped<UserSessionRepository>();
         services.AddScoped<IUserSessionRepository>(provider => provider.GetRequiredService<UserSessionRepository>());
         services.AddScoped<UserSessionQueries>();

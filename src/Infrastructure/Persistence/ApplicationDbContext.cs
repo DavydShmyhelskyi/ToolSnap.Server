@@ -24,7 +24,7 @@ using System.Reflection;
 
 namespace Infrastructure.Persistence;
 
-public class ApplicationDbContext(
+public partial class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
     ICurrentTenant currentTenant,
     PersonalDataProtector protector)
@@ -264,6 +264,7 @@ public class ApplicationDbContext(
     {
         StampTenantOnAddedEntries();
         IndexEmails();
+        RecordSyncChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -273,14 +274,35 @@ public class ApplicationDbContext(
     {
         StampTenantOnAddedEntries();
         IndexEmails();
+        RecordSyncChanges();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     public async Task<IDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
     {
+        // Команда всередині більшої операції (синхронізація) отримує точку
+        // збереження: її відкіт не чіпає решту.
+        if (Database.CurrentTransaction is { } outer)
+        {
+            var name = $"sp_{Guid.NewGuid():N}";
+            await outer.CreateSavepointAsync(name, cancellationToken);
+            return new Savepoint(outer, name);
+        }
+
         var transaction = await Database.BeginTransactionAsync(cancellationToken);
 
         return new ContextTransaction(transaction);
+    }
+
+    public void ClearTracked() => ChangeTracker.Clear();
+
+    private sealed class Savepoint(IDbContextTransaction outer, string name) : IDbTransaction
+    {
+        public IDbConnection? Connection => outer.GetDbTransaction().Connection;
+        public IsolationLevel IsolationLevel => outer.GetDbTransaction().IsolationLevel;
+        public void Commit() => outer.ReleaseSavepoint(name);
+        public void Rollback() => outer.RollbackToSavepoint(name);
+        public void Dispose() { }
     }
 
     // Commit і Rollback мають іти через транзакцію EF: якщо викликати їх на

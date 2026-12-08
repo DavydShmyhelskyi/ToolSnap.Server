@@ -82,11 +82,11 @@ namespace Domain.Models.ToolAssignments
                 dueAt, null);
         }
 
-        public void Return(LocationId returnedLocationId, DetectedToolId returnedDetectedToolId)
+        public void Return(LocationId returnedLocationId, DetectedToolId returnedDetectedToolId, DateTime? at = null)
         {
             ReturnedLocationId = returnedLocationId;
             ReturnedDetectedToolId = returnedDetectedToolId;
-            ReturnedAt = DateTime.UtcNow;
+            ReturnedAt = at ?? DateTime.UtcNow;
         }
 
         /// <summary>Позначає повернення як пошкоджене (після <see cref="Return"/>).</summary>

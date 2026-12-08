@@ -21,6 +21,8 @@ namespace Application.Entities.ToolAssignments.Commands
         public required Guid UserId { get; init; }
         public required Guid LocationId { get; init; }
         public DateTime? DueAt { get; init; }
+        /// <summary>Коли взято насправді (дія з телефона офлайн); <c>null</c> — зараз.</summary>
+        public DateTime? At { get; init; }
     }
 
     public class CreateToolAssignmentCommandHandler(
@@ -71,7 +73,7 @@ namespace Application.Entities.ToolAssignments.Commands
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {
-                var now = DateTime.UtcNow;
+                var now = request.At ?? DateTime.UtcNow;
 
                 var newAssignment = ToolAssignment.New(
                     new DetectedToolId(request.TakenDetectedToolId),

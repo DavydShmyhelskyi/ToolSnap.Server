@@ -171,7 +171,9 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     private static readonly string[] Unrelated =
     [
         "POST auth/register", "POST auth/login", "POST auth/refresh", "POST auth/revoke",
-        "POST auth/profile/photo", "POST users", "POST photo-sessions"
+        "POST auth/profile/photo", "POST users", "POST photo-sessions",
+        // Чужі ідентифікатори в синхронізації та проблеми чужої компанії перевіряє SyncTests.
+        "POST sync", "POST sync/review", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];
 
     /// <summary>Довідники: ізоляцію власних записів перевіряє <see cref="DictionaryTests"/>.</summary>

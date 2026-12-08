@@ -19,6 +19,8 @@ namespace Application.Entities.VehicleAssignments.Commands
         public required Guid UserId { get; init; }
         public required Guid TakenLocationId { get; init; }
         public DateTime? DueAt { get; init; }
+        /// <summary>Коли взято насправді (дія з телефона офлайн); <c>null</c> — зараз.</summary>
+        public DateTime? At { get; init; }
     }
 
     public class CreateVehicleAssignmentCommandHandler(
@@ -51,7 +53,7 @@ namespace Application.Entities.VehicleAssignments.Commands
 
             try
             {
-                var assignment = VehicleAssignment.New(vehicleId, userId, locationId, request.DueAt);
+                var assignment = VehicleAssignment.New(vehicleId, userId, locationId, request.DueAt, request.At);
                 return await repository.AddAsync(assignment, cancellationToken);
             }
             catch (Exception ex)

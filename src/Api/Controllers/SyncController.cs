@@ -1,0 +1,154 @@
+using Api.DTOs;
+using Api.Security;
+using Api.Services;
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Repositories;
+using Application.Entities.Sync;
+using Application.Entities.Sync.Commands;
+using Domain.Models.Users;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace Api.Controllers
+{
+    /// <summary>
+    /// Один запит телефона: спершу виконується його черга дій, потім повертається
+    /// все, що змінилося після його позначки.
+    /// </summary>
+    [ApiController]
+    [Route("sync")]
+    public class SyncController(
+        ISender sender,
+        ISyncQueries queries,
+        ISyncActionRepository actions,
+        IFileStorage fileStorage,
+        SyncSnapshotBuilder snapshot,
+        ICurrentTenant tenant) : ControllerBase
+    {
+        private const int MaxActions = 50;
+        private const long MaxBody = 40 * 1024 * 1024;
+
+        [HttpPost]
+        [Authorize]
+        [RequestSizeLimit(MaxBody)]
+        [ProducesResponseType(typeof(SyncResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<ActionResult<SyncResponseDto>> Sync(
+            [FromBody] SyncRequestDto request,
+            CancellationToken cancellationToken)
+        {
+            if (!TryRead(request.Actions, out var phoneActions, out var problem))
+                return BadRequest(problem);
+
+            var results = new List<SyncActionResult>();
+            foreach (var action in phoneActions)
+                results.Add(await sender.Send(new ApplySyncActionCommand { Action = action }, cancellationToken));
+
+            // Позначку беремо до читання: те, що зміниться під час нього, прийде ще раз.
+            var cursor = await queries.CurrentCursorAsync(cancellationToken);
+            var changes = request.Cursor is { } since
+                ? await queries.ChangesSinceAsync(since, tenant.CompanyId, cancellationToken)
+                : null;
+
+            var (changed, deleted) = await snapshot.BuildAsync(
+                new UserId(User.GetUserId()!.Value), changes, cancellationToken);
+
+            return Ok(new SyncResponseDto(cursor, request.Cursor is null, results, changed, deleted));
+        }
+
+        /// <summary>Черга вимкненого пристрою: приймається на перегляд, не виконується.</summary>
+        [HttpPost("review")]
+        [AllowAnonymous]
+        [EnableRateLimiting(RateLimits.Login)]
+        [RequestSizeLimit(MaxBody)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Review(
+            [FromBody] SyncReviewRequestDto request,
+            CancellationToken cancellationToken)
+        {
+            if (!TryRead(request.Actions, out var phoneActions, out var problem))
+                return BadRequest(problem);
+
+            var accepted = await sender.Send(new RecordSyncReviewCommand
+            {
+                RefreshToken = request.RefreshToken,
+                Actions = phoneActions
+            }, cancellationToken);
+
+            return accepted ? NoContent() : Unauthorized();
+        }
+
+        [HttpGet("problems")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
+        [ProducesResponseType(typeof(IReadOnlyList<SyncProblemDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<SyncProblemDto>>> GetProblems(CancellationToken cancellationToken)
+        {
+            var problems = await queries.ProblemsAsync(cancellationToken);
+            return Ok(problems.Select(SyncProblemDto.FromDomain).ToList());
+        }
+
+        [HttpPatch("problems/{id:guid}/resolve")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Resolve(Guid id, CancellationToken cancellationToken)
+        {
+            var action = await actions.FindOwnAsync(id, cancellationToken);
+            if (action is null) return NotFound();
+
+            action.Resolve();
+            await actions.UpdateAsync(action, cancellationToken);
+            return NoContent();
+        }
+
+        [HttpGet("problems/{id:guid}/file")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetFile(Guid id, CancellationToken cancellationToken)
+        {
+            var action = await queries.FindActionAsync(id, cancellationToken);
+            if (action?.File is not { } file) return NotFound();
+
+            var content = await fileStorage.ReadAsync(file.StorageKey, cancellationToken);
+            return File(content, file.ContentType, file.OriginalName);
+        }
+
+        private static bool TryRead(
+            IReadOnlyList<SyncActionDto>? source,
+            out List<PhoneAction> result,
+            out string? problem)
+        {
+            result = [];
+            problem = null;
+            if (source is null) return true;
+
+            if (source.Count > MaxActions)
+            {
+                problem = $"Не більше {MaxActions} дій за один запит.";
+                return false;
+            }
+
+            if (source.Any(a => a is null || a.Id == Guid.Empty || string.IsNullOrWhiteSpace(a.Type)))
+            {
+                problem = "Кожна дія повинна мати ідентифікатор і тип.";
+                return false;
+            }
+
+            try
+            {
+                result = source.Select(a => a.ToAction()).ToList();
+                return true;
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentNullException)
+            {
+                problem = "Файл дії пошкоджено.";
+                return false;
+            }
+        }
+    }
+}

@@ -1,0 +1,133 @@
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Repositories;
+using Application.Common.Persistence;
+using Domain.Models.Sync;
+using Domain.Models.Users;
+using FluentValidation;
+using MediatR;
+using Microsoft.Extensions.Logging;
+
+namespace Application.Entities.Sync.Commands;
+
+/// <summary>Одна дія з черги телефона. Виконується від імені того, хто її надіслав.</summary>
+public record ApplySyncActionCommand : IRequest<SyncActionResult>
+{
+    public required PhoneAction Action { get; init; }
+}
+
+public class ApplySyncActionCommandHandler(
+    ISyncActionRepository actions,
+    IStoredFileRepository fileRepository,
+    IFileStorage fileStorage,
+    IApplicationDbContext dbContext,
+    ICurrentUser currentUser,
+    SyncActionExecutor executor,
+    ILogger<ApplySyncActionCommandHandler> logger)
+    : IRequestHandler<ApplySyncActionCommand, SyncActionResult>
+{
+    /// <summary>Старіші за це дати телефона вважаємо помилкою годинника.</summary>
+    private static readonly TimeSpan MaxAge = TimeSpan.FromDays(62);
+
+    public async Task<SyncActionResult> Handle(
+        ApplySyncActionCommand request,
+        CancellationToken cancellationToken)
+    {
+        var action = request.Action;
+        var userId = currentUser.Id!;
+
+        var known = await actions.FindAsync(action.Id, cancellationToken);
+        if (known is not null)
+            return Stored(known, userId);
+
+        var now = DateTime.UtcNow;
+        var occurredAt = action.OccurredAt.ToUniversalTime();
+        if (occurredAt > now || occurredAt < now - MaxAge)
+            occurredAt = now;
+
+        SyncOutcome outcome;
+        SyncAction? dependency = null;
+        if (action.DependsOn is { } dependsOn)
+        {
+            dependency = await actions.FindAsync(dependsOn, cancellationToken);
+            // Попередню ще не оброблено — ця зачекає разом із нею.
+            if (dependency is null || dependency.UserId != userId)
+                return new SyncActionResult(action.Id, SyncStatuses.Retry);
+        }
+
+        if (dependency is not null && dependency.Status != SyncStatuses.Applied)
+        {
+            outcome = SyncOutcome.Rejected("Не пройшла попередня дія, від якої залежить ця.");
+        }
+        else
+        {
+            using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                outcome = await executor.ExecuteAsync(
+                    action, occurredAt, userId, dependency?.ResultId, cancellationToken);
+
+                if (outcome.Status == SyncStatuses.Applied)
+                {
+                    await actions.AddAsync(
+                        SyncAction.New(action.Id, userId, action.Type, occurredAt, SyncStatuses.Applied,
+                            resultId: outcome.ResultId),
+                        cancellationToken);
+                    transaction.Commit();
+                    return new SyncActionResult(action.Id, SyncStatuses.Applied);
+                }
+
+                transaction.Rollback();
+            }
+            catch (ValidationException ex)
+            {
+                transaction.Rollback();
+                outcome = SyncOutcome.Rejected(ex.Errors.FirstOrDefault()?.ErrorMessage ?? "Некоректні дані.");
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                // Той самий запит прийшов двічі водночас: переміг перший.
+                transaction.Rollback();
+                outcome = SyncOutcome.Retry();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                transaction.Rollback();
+                logger.LogError(ex, "Дію {ActionId} типу {Type} не вдалося виконати", action.Id, action.Type);
+                outcome = SyncOutcome.Retry();
+            }
+        }
+
+        // Відкочені об'єкти не повинні потрапити в наступний SaveChanges.
+        dbContext.ClearTracked();
+
+        known = await actions.FindAsync(action.Id, cancellationToken);
+        if (known is not null)
+            return Stored(known, userId);
+
+        if (outcome.Status == SyncStatuses.Retry)
+            return new SyncActionResult(action.Id, SyncStatuses.Retry);
+
+        await RecordAsync(action, occurredAt, userId, outcome.Error, cancellationToken);
+        return new SyncActionResult(
+            action.Id, SyncStatuses.Rejected, outcome.Error, outcome.HolderName, outcome.HolderSince);
+    }
+
+    private async Task RecordAsync(
+        PhoneAction action,
+        DateTime occurredAt,
+        UserId userId,
+        string? error,
+        CancellationToken cancellationToken)
+    {
+        var record = SyncAction.New(action.Id, userId, action.Type, occurredAt, SyncStatuses.Rejected,
+            error, await executor.DescribeAsync(action, cancellationToken));
+        await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
+        await actions.AddAsync(record, cancellationToken);
+    }
+
+    private static SyncActionResult Stored(SyncAction known, UserId userId) =>
+        known.UserId == userId
+            ? new SyncActionResult(known.Id,
+                known.Status == SyncStatuses.Review ? SyncStatuses.Rejected : known.Status, known.Error)
+            : new SyncActionResult(known.Id, SyncStatuses.Rejected, "Дію з таким ключем уже надіслано.");
+}

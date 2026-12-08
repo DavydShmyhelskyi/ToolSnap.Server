@@ -1,0 +1,72 @@
+namespace Application.Entities.Sync;
+
+/// <summary>Типи дій, які телефон ставить у чергу.</summary>
+public static class SyncActionTypes
+{
+    public const string ToolTake = "tool.take";
+    public const string ToolReturn = "tool.return";
+    public const string ToolTransfer = "tool.transfer";
+    public const string TransferAccept = "transfer.accept";
+    public const string TransferReject = "transfer.reject";
+    public const string TransferCancel = "transfer.cancel";
+    public const string VehicleTake = "vehicle.take";
+    public const string VehicleReturn = "vehicle.return";
+    public const string VehicleTransfer = "vehicle.transfer";
+    public const string VehicleTransferAccept = "vehicleTransfer.accept";
+    public const string VehicleTransferReject = "vehicleTransfer.reject";
+    public const string VehicleTransferCancel = "vehicleTransfer.cancel";
+    public const string FuelAdd = "fuel.add";
+    public const string LiabilityClaim = "liability.claim";
+}
+
+/// <summary>Параметри дії; які саме потрібні, залежить від її типу.</summary>
+public record SyncActionData
+{
+    public Guid? ToolId { get; init; }
+    public Guid? VehicleId { get; init; }
+    public Guid? LocationId { get; init; }
+    public Guid? ToUserId { get; init; }
+    public Guid? TransferId { get; init; }
+    public Guid? LiabilityId { get; init; }
+
+    /// <summary>Фотосесія, яку телефон уже створив для розпізнавання онлайн.</summary>
+    public Guid? PhotoSessionId { get; init; }
+
+    public DateTime? DueAt { get; init; }
+    public bool Damaged { get; init; }
+    public string? DamageNote { get; init; }
+    public string? Description { get; init; }
+    public string? FuelKind { get; init; }
+    public decimal? Liters { get; init; }
+    public decimal? Amount { get; init; }
+    public int? Usage { get; init; }
+    public string? Note { get; init; }
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public float? Confidence { get; init; }
+    public bool RedFlagged { get; init; }
+}
+
+/// <param name="Kind"><c>photo</c> — знімок інструмента, <c>damage</c>, <c>receipt</c>.</param>
+public record SyncFile(string Kind, string Name, string ContentType, byte[] Content)
+{
+    public const string Photo = "photo";
+    public const string Damage = "damage";
+    public const string Receipt = "receipt";
+}
+
+public record PhoneAction(
+    Guid Id,
+    string Type,
+    DateTime OccurredAt,
+    Guid? DependsOn,
+    SyncActionData Data,
+    IReadOnlyList<SyncFile> Files);
+
+/// <param name="HolderName">Хто випередив, якщо інструмент чи техніку вже взяли.</param>
+public record SyncActionResult(
+    Guid Id,
+    string Status,
+    string? Error = null,
+    string? HolderName = null,
+    DateTime? HolderSince = null);

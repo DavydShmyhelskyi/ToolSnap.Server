@@ -14,5 +14,11 @@ namespace Application.Common.Interfaces
     public interface ITenantControl
     {
         void DisableIsolation();
+
+        /// <summary>
+        /// Компанія для запиту без токена доступу, коли особу вже доведено іншим
+        /// способом (токен оновлення вимкненого пристрою).
+        /// </summary>
+        void UseCompany(Guid companyId);
     }
 }

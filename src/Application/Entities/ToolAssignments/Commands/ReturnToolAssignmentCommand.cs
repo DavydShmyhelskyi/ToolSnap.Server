@@ -22,6 +22,8 @@ namespace Application.Entities.ToolAssignments.Commands
         public bool Damaged { get; init; }
         public decimal? CompensationAmount { get; init; }
         public string? DamageNote { get; init; }
+        /// <summary>Коли повернуто насправді; <c>null</c> — зараз.</summary>
+        public DateTime? At { get; init; }
     }
 
     public class ReturnToolAssignmentCommandHandler(
@@ -70,7 +72,7 @@ namespace Application.Entities.ToolAssignments.Commands
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {
-                entity.Return(returnedLocationId, returnedDetectedToolId);
+                entity.Return(returnedLocationId, returnedDetectedToolId, request.At);
                 if (request.Damaged)
                     entity.MarkDamaged(request.DamageNote);
                 var result = await repository.UpdateAsync(entity, cancellationToken);

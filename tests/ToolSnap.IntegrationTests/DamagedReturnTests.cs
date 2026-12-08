@@ -26,6 +26,7 @@ public sealed class DamagedReturnTests : DbTestBase
         public void Commit() { }
         public void Rollback() { }
         public void Dispose() { }
+        public void ClearTracked() { }
     }
 
     private sealed class MemoryStorage : IFileStorage

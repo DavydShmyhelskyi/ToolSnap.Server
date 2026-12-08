@@ -51,13 +51,15 @@ namespace Domain.Models.Vehicles
             VehicleId vehicleId,
             UserId userId,
             LocationId takenLocationId,
-            DateTime? dueAt = null)
-            => new(VehicleAssignmentId.New(), vehicleId, userId, takenLocationId, null, DateTime.UtcNow, null, dueAt);
+            DateTime? dueAt = null,
+            DateTime? takenAt = null)
+            => new(VehicleAssignmentId.New(), vehicleId, userId, takenLocationId, null,
+                takenAt ?? DateTime.UtcNow, null, dueAt);
 
-        public void Return(LocationId returnedLocationId)
+        public void Return(LocationId returnedLocationId, DateTime? at = null)
         {
             ReturnedLocationId = returnedLocationId;
-            ReturnedAt = DateTime.UtcNow;
+            ReturnedAt = at ?? DateTime.UtcNow;
         }
 
         public void Transfer(UserId newUserId) => UserId = newUserId;
