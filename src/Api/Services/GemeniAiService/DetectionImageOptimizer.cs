@@ -14,6 +14,8 @@ namespace Api.Services.GemeniAiService
         // в них відомі вразливості ImageSharp 3.1.12.
         private static readonly DecoderOptions PhotoFormatsOnly = new()
         {
+            // Метадані (зокрема ICC-профіль) для розпізнавання не потрібні.
+            SkipMetadata = true,
             Configuration = new Configuration(
                 new JpegConfigurationModule(),
                 new PngConfigurationModule(),
