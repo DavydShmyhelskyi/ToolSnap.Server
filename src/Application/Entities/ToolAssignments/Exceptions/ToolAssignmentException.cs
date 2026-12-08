@@ -19,7 +19,7 @@ namespace Application.Entities.ToolAssignments.Exceptions
         : ToolAssignmentException(id, $"Tool assignment with id '{id}' already exists.");
 
     public class ToolAlreadyTakenException()
-        : ToolAssignmentException(ToolAssignmentId.Empty(), "The tool is already taken and has not been returned.");
+        : ToolAssignmentException(ToolAssignmentId.Empty(), "Інструмент уже видано й ще не повернено.");
 
     public class UnhandledToolAssignmentException(ToolAssignmentId id, Exception? innerException = null)
         : ToolAssignmentException(id, "Unexpected error occured", innerException);

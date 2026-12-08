@@ -18,9 +18,9 @@ namespace Application.Entities.Authentication.Commands
         public required string Email { get; init; }
         public required string Password { get; init; }
 
-        // Registration creates a NEW company and makes the registrant its owner.
-        // When omitted, a name is derived from the email (kept unique because
-        // the email itself is globally unique).
+        // Реєстрація створює НОВУ компанію, а той, хто реєструється, стає її власником.
+        // Якщо назву не задано, вона виводиться з email (лишається унікальною, бо
+        // сам email унікальний глобально).
         public string? CompanyName { get; init; }
     }
 
