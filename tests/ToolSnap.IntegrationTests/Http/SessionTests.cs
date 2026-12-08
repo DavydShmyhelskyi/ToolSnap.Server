@@ -59,6 +59,27 @@ public class SessionTests(ApiFactory factory)
             (await panel.PostAsJsonAsync("auth/refresh", new RefreshTokenDto())).StatusCode);
     }
 
+    // Тіла запитів — такі, як їх надсилає Flutter-застосунок: без client і device_name.
+    [Fact]
+    public async Task The_phone_app_signs_in_refreshes_and_signs_out_as_before()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var phone = factory.CreateClient();
+
+        var signedIn = await (await phone.PostAsJsonAsync("auth/login",
+                new { email = company.Owner.Email, password = TestCompany.Password }))
+            .ReadAsync<AuthenticationResponseDto>();
+        var refreshed = await (await phone.PostAsJsonAsync("auth/refresh",
+                new { refreshToken = signedIn.RefreshToken }))
+            .ReadAsync<AuthenticationResponseDto>();
+        var logout = await phone.PostAsJsonAsync("auth/revoke", new { refreshToken = refreshed.RefreshToken });
+
+        Assert.NotNull(refreshed.RefreshToken);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await ProfileAsync(refreshed.AccessToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(refreshed.RefreshToken)).StatusCode);
+    }
+
     [Fact]
     public async Task A_worker_cannot_open_an_admin_session()
     {
