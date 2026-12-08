@@ -18,7 +18,8 @@ namespace Api.Controllers
         IPhotoForDetectionQueries queries,
         IPhotoForDetectionControllerService service,
         ISender sender,
-        GeminiService geminiService) : ControllerBase
+        GeminiService geminiService,
+        ILogger<PhotoForDetectionsController> logger) : ControllerBase
     {
         [HttpGet]
         [Authorize(Policy = Policies.CompanyAdmin)]
@@ -144,10 +145,13 @@ namespace Api.Controllers
             }
             catch (InvalidOperationException ex)
             {
+                logger.LogWarning(ex, "Розпізнавання сесії {PhotoSessionId} не виконано", sessionId);
                 return NotFound(new { error = ex.Message });
             }
             catch (Exception ex)
             {
+                // Застосунок показує лише загальне повідомлення, тож причина видна тільки тут.
+                logger.LogError(ex, "Помилка розпізнавання сесії {PhotoSessionId}", sessionId);
                 return StatusCode(
                     StatusCodes.Status500InternalServerError,
                     new { error = $"An error occurred during tool detection: {ex.Message}" });
