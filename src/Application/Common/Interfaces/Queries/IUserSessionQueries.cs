@@ -6,7 +6,11 @@ namespace Application.Common.Interfaces.Queries
     {
         Task<IReadOnlyList<UserSession>> GetActiveByUserAsync(UserId userId, CancellationToken cancellationToken);
 
-        /// <summary>Чи жива сесія і чи не вимкнений її власник.</summary>
-        Task<bool> IsActiveAsync(UserSessionId id, UserId userId, CancellationToken cancellationToken);
+        /// <summary>
+        /// <c>null</c> — сесії вже немає або її власника вимкнено; інакше — чи
+        /// мусить він спершу змінити тимчасовий пароль.
+        /// </summary>
+        Task<bool?> GetPasswordChangeRequiredAsync(
+            UserSessionId id, UserId userId, CancellationToken cancellationToken);
     }
 }

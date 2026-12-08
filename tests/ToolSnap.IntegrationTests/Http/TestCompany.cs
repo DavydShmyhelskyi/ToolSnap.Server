@@ -39,15 +39,24 @@ public sealed class TestCompany
         return roles.Single(r => r.Title == title).Id;
     }
 
-    /// <summary>Працівник із заданою роллю та клієнт з його токеном.</summary>
+    /// <summary>
+    /// Працівник із заданою роллю та клієнт з його токеном. Тимчасовий пароль
+    /// уже замінено на <see cref="Password"/>, як після першого входу.
+    /// </summary>
     public async Task<(UserDto User, HttpClient Client)> AddUserAsync(string role)
     {
         var id = Guid.NewGuid().ToString("N");
         var email = $"{role}-{id}@itest.local";
         var created = await Client.PostAsJsonAsync("users",
-            new CreateUserDto($"{role} {id}", email, await RoleIdAsync(role), Password));
+            new CreateUserDto($"{role} {id}", $"u{id[..20]}", await RoleIdAsync(role), email));
         var user = await created.ReadAsync<UserDto>();
-        return (user, await LoginAsync(email));
+
+        var first = await LoginAsync(email, user.TemporaryPassword!);
+        var changed = await first.PatchAsJsonAsync($"users/{user.Id}/change-password",
+            new ChangePasswordDto(user.TemporaryPassword!, Password));
+        await changed.ReadAsync<UserDto>();
+
+        return (user, first);
     }
 
     public async Task<HttpClient> LoginAsync(string email, string password = Password)

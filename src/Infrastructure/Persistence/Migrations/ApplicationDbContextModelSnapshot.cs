@@ -908,7 +908,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("timezone('utc', now())");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("email");
 
@@ -937,10 +936,24 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("longitude");
 
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("must_change_password");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("varchar(500)")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PhoneLookup")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("phone_lookup");
 
                     b.Property<Guid?>("PhotoFileId")
                         .HasColumnType("uuid")
@@ -949,6 +962,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
+
+                    b.Property<string>("Username")
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("username");
 
                     b.HasKey("Id")
                         .HasName("pk_users");
@@ -960,11 +977,19 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email_lookup");
 
+                    b.HasIndex("PhoneLookup")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_phone_lookup");
+
                     b.HasIndex("PhotoFileId")
                         .HasDatabaseName("ix_users_photo_file_id");
 
                     b.HasIndex("RoleId")
                         .HasDatabaseName("ix_users_role_id");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_username");
 
                     b.ToTable("users", (string)null);
                 });

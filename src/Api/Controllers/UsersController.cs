@@ -25,10 +25,10 @@ namespace Api.Controllers
         {
             var users = await queries.GetAllAsync(cancellationToken);
 
-            // Пошта — це логін: працівник бачить лише власну, адміністратор — усі.
+            // Логіни й телефон — особисті: працівник бачить лише власні, адміністратор — усі.
             var result = users
                 .Select(UserDto.FromDomain)
-                .Select(dto => User.CanActFor(dto.Id) ? dto : dto with { Email = string.Empty })
+                .Select(Visible)
                 .ToList();
 
             return Ok(result);
@@ -45,7 +45,7 @@ namespace Api.Controllers
             var entity = await service.Get(id, cancellationToken);
 
             return entity.Match<ActionResult<UserDto>>(
-                userDto => Ok(User.CanActFor(userDto.Id) ? userDto : userDto with { Email = string.Empty }),
+                userDto => Ok(Visible(userDto)),
                 () => NotFound());
         }
 
@@ -60,19 +60,20 @@ namespace Api.Controllers
             var command = new CreateUserCommand
             {
                 FullName = request.FullName,
+                Username = request.Username,
                 Email = request.Email,
+                Phone = request.Phone,
                 RoleId = request.RoleId,
-                Password = request.Password,
                 IsActive = request.IsActive
             };
 
             var result = await sender.Send(command, cancellationToken);
 
             return result.Match<ActionResult<UserDto>>(
-                user => CreatedAtAction(
+                created => CreatedAtAction(
                     nameof(GetById),
-                    new { id = user.Id.Value },
-                    UserDto.FromDomain(user)),
+                    new { id = created.User.Id.Value },
+                    UserDto.FromDomain(created.User) with { TemporaryPassword = created.TemporaryPassword }),
                 error => error.ToObjectResult());
         }
 
@@ -92,6 +93,8 @@ namespace Api.Controllers
                 UserId = id,
                 FullName = request.FullName,
                 Email = request.Email,
+                Phone = request.Phone,
+                Username = request.Username,
                 RoleId = request.RoleId
             };
 
@@ -182,7 +185,24 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
 
+        [HttpPost("{id:guid}/reset-password")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
+        [ProducesResponseType(typeof(TemporaryPasswordDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<TemporaryPasswordDto>> ResetPassword(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new ResetUserPasswordCommand { UserId = id }, cancellationToken);
+
+            return result.Match<ActionResult<TemporaryPasswordDto>>(
+                password => Ok(new TemporaryPasswordDto(password)),
+                error => error.ToObjectResult());
+        }
+
         [HttpPatch("{id:guid}/change-password")]
+        [AllowWithTemporaryPassword]
         [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
@@ -229,5 +249,8 @@ namespace Api.Controllers
                 _ => NoContent(),
                 error => error.ToObjectResult());
         }
+
+        private UserDto Visible(UserDto dto) =>
+            User.CanActFor(dto.Id) ? dto : dto with { Email = null, Username = null, Phone = null };
     }
 }

@@ -9,23 +9,28 @@ using MediatR;
 
 namespace Application.Entities.Users.Commands
 {
-    public record CreateUserCommand : IRequest<Either<UserException, User>>
+    /// <summary>Працівника створює замовник або адміністратор; пароль генерує сервер.</summary>
+    public record CreateUserCommand : IRequest<Either<UserException, CreatedUser>>
     {
         public required string FullName { get; init; }
-        public required string Email { get; init; }
+        public required string Username { get; init; }
+        public string? Email { get; init; }
+        public string? Phone { get; init; }
         public required Guid RoleId { get; init; }
-        public required string Password { get; init; }
         public required bool IsActive { get; init; } = true;
     }
+
+    /// <param name="TemporaryPassword">Показується один раз: у базі лише його геш.</param>
+    public record CreatedUser(User User, string TemporaryPassword);
 
     public class CreateUserCommandHandler(
         IUsersRepository repository,
         IUsersQueries queries,
         IRolesQueries rolesQueries,
         ICurrentUser currentUser)
-        : IRequestHandler<CreateUserCommand, Either<UserException, User>>
+        : IRequestHandler<CreateUserCommand, Either<UserException, CreatedUser>>
     {
-        public async Task<Either<UserException, User>> Handle(
+        public async Task<Either<UserException, CreatedUser>> Handle(
             CreateUserCommand request,
             CancellationToken cancellationToken)
         {
@@ -39,30 +44,22 @@ namespace Application.Entities.Users.Commands
             if (!role.Match(r => RoleNames.CanAssign(currentUser.Role, r.Title), () => false))
                 return new UserActionForbiddenException("Ви не можете призначити цю роль.");
 
-            // Перевірка на існування User з таким Email
-            var existing = await queries.GetByNameAsync(request.FullName, cancellationToken);
+            var username = Logins.NormalizeUsername(request.Username);
+            var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+            var phone = string.IsNullOrWhiteSpace(request.Phone) ? null : Logins.NormalizePhone(request.Phone);
 
-            return await existing.MatchAsync(
-                u => new UserAlreadyExistsException(u.Id),
-                () => CreateEntity(request, cancellationToken));
-        }
+            var taken = await queries.FindTakenLoginAsync(email, phone, username, null, cancellationToken);
+            if (taken is not null)
+                return new LoginTakenException(taken.Value);
 
-        private async Task<Either<UserException, User>> CreateEntity(
-            CreateUserCommand request,
-            CancellationToken cancellationToken)
-        {
             try
             {
-                var roleId = new RoleId(request.RoleId);
-                var newUser = User.New(
-                    request.FullName,
-                    request.Email,
-                    roleId,
-                    request.Password,
-                    request.IsActive);
+                var password = Logins.TemporaryPassword();
+                var user = User.New(request.FullName, email, roleId, password, request.IsActive);
+                user.SetLogins(username, phone);
+                user.SetTemporaryPassword(password);
 
-                var result = await repository.AddAsync(newUser, cancellationToken);
-                return result;
+                return new CreatedUser(await repository.AddAsync(user, cancellationToken), password);
             }
             catch (Exception ex)
             {

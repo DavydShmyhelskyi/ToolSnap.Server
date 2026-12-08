@@ -149,6 +149,6 @@ public class AccessRulesTests(ApiFactory factory)
         var roleId = roles is null
             ? await company.RoleIdAsync(role)
             : (await (await roles.GetAsync("roles")).ReadAsync<List<RoleDto>>()).Single(r => r.Title == role).Id;
-        return new CreateUserDto($"{role} {id}", $"{id}@itest.local", roleId, TestCompany.Password);
+        return new CreateUserDto($"{role} {id}", $"u{id[..20]}", roleId, $"{id}@itest.local");
     }
 }

@@ -11,7 +11,8 @@ namespace Application.Entities.Authentication.Commands
 {
     public record LoginCommand : IRequest<Either<AuthenticationException, AuthenticationResult>>
     {
-        public required string Email { get; init; }
+        /// <summary>Email, телефон або ім'я користувача.</summary>
+        public required string Login { get; init; }
         public required string Password { get; init; }
         public string Client { get; init; } = SessionClients.Mobile;
         public string? DeviceName { get; init; }
@@ -34,7 +35,7 @@ namespace Application.Entities.Authentication.Commands
             LoginCommand request,
             CancellationToken cancellationToken)
         {
-            var userOption = await usersQueries.GetByEmailAsync(request.Email, cancellationToken);
+            var userOption = await usersQueries.GetByLoginAsync(request.Login, cancellationToken);
 
             if (userOption.IsNone)
                 return new InvalidCredentialsException();

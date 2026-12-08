@@ -13,7 +13,10 @@ namespace Application.Entities.Users.Commands
     {
         public required Guid UserId { get; init; }
         public required string FullName { get; init; }
-        public required string Email { get; init; }
+        /// <summary>Для email, телефону й імені: <c>null</c> — не змінювати, порожнє — прибрати.</summary>
+        public string? Email { get; init; }
+        public string? Phone { get; init; }
+        public string? Username { get; init; }
         /// <summary><c>null</c> — залишити поточну роль.</summary>
         public Guid? RoleId { get; init; }
     }
@@ -61,9 +64,21 @@ namespace Application.Entities.Users.Commands
                     return new UserActionForbiddenException("Ви не можете призначити цю роль.");
             }
 
+            var email = Changed(request.Email, entity.Email, value => value.Trim());
+            var phone = Changed(request.Phone, entity.Phone, Logins.NormalizePhone);
+            var username = Changed(request.Username, entity.Username, Logins.NormalizeUsername);
+
+            if (email is null && phone is null && username is null)
+                return new LoginRequiredException();
+
+            var taken = await queries.FindTakenLoginAsync(email, phone, username, entity.Id, cancellationToken);
+            if (taken is not null)
+                return new LoginTakenException(taken.Value);
+
             try
             {
-                entity.Update(request.FullName, request.Email, roleId);
+                entity.Update(request.FullName, email, roleId);
+                entity.SetLogins(username, phone);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)
@@ -71,5 +86,10 @@ namespace Application.Entities.Users.Commands
                 return new UnhandledUserException(entity.Id, ex);
             }
         }
+
+        private static string? Changed(string? requested, string? current, Func<string, string?> normalize) =>
+            requested is null ? current
+            : string.IsNullOrWhiteSpace(requested) ? null
+            : normalize(requested);
     }
 }

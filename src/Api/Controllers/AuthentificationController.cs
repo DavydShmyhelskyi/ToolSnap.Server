@@ -78,7 +78,7 @@ namespace Api.Controllers
         {
             var command = new LoginCommand
             {
-                Email = request.Email,
+                Login = request.Identifier(),
                 Password = request.Password,
                 Client = request.Client ?? SessionClients.Mobile,
                 DeviceName = request.DeviceName ?? Request.Headers.UserAgent.ToString()
@@ -161,13 +161,17 @@ namespace Api.Controllers
                 result.User.ConfirmedEmail,
                 result.AccessToken,
                 admin ? null : result.RefreshToken,
-                result.User.CompanyId));
+                result.User.CompanyId,
+                result.User.MustChangePassword,
+                result.User.Username,
+                result.User.Phone));
         }
 
         /// <summary>
         /// Get current user profile (requires authentication)
         /// </summary>
         [HttpGet("profile")]
+        [AllowWithTemporaryPassword]
         [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -181,6 +185,9 @@ namespace Api.Controllers
             // HasPhoto дозволяє панелі одразу показати кнопку «Видалити фото»,
             // не роблячи зайвого запиту за самим файлом.
             var hasPhoto = false;
+            var mustChangePassword = false;
+            string? username = null;
+            string? phone = null;
 
             if (Guid.TryParse(userId, out var parsedId))
             {
@@ -189,7 +196,8 @@ namespace Api.Controllers
 
                 // Імʼя й пошта — з бази: клейм "name" не мапиться в
                 // ClaimTypes.Name, а токен ще й пам'ятає старі значення.
-                user.IfSome(u => (fullName, email) = (u.FullName, u.Email));
+                user.IfSome(u => (fullName, email, username, phone, mustChangePassword) =
+                    (u.FullName, u.Email, u.Username, u.Phone, u.MustChangePassword));
             }
 
             return Ok(new
@@ -199,6 +207,9 @@ namespace Api.Controllers
                 FullName = fullName,
                 Role = role,
                 HasPhoto = hasPhoto,
+                Username = username,
+                Phone = phone,
+                MustChangePassword = mustChangePassword,
                 Claims = User.Claims.Select(c => new { c.Type, c.Value })
             });
         }

@@ -15,6 +15,17 @@ namespace Application.Entities.Users.Exceptions
     public class UserAlreadyExistsException(UserId id)
         : UserException(id, $"User with id '{id}' already exists.");
 
+    public class LoginTakenException(LoginKind kind)
+        : UserException(UserId.Empty(), kind switch
+        {
+            LoginKind.Email => "Такий email уже зайнятий.",
+            LoginKind.Phone => "Такий телефон уже зайнятий.",
+            _ => "Таке ім'я користувача вже зайняте."
+        });
+
+    public class LoginRequiredException()
+        : UserException(UserId.Empty(), "Вкажіть email, телефон або ім'я користувача.");
+
     public class UserSessionNotFoundException()
         : UserException(UserId.Empty(), "Такої сесії немає.");
 

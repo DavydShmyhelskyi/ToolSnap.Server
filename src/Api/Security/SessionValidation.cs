@@ -17,10 +17,16 @@ namespace Api.Security
 
             var sessions = context.HttpContext.RequestServices.GetRequiredService<IUserSessionQueries>();
 
-            if (userId is null || sessionId is null || !await sessions.IsActiveAsync(
+            var mustChangePassword = userId is null || sessionId is null
+                ? null
+                : await sessions.GetPasswordChangeRequiredAsync(
                     new UserSessionId(sessionId.Value), new UserId(userId.Value),
-                    context.HttpContext.RequestAborted))
+                    context.HttpContext.RequestAborted);
+
+            if (mustChangePassword is null)
                 context.Fail("Сесію завершено.");
+            else if (mustChangePassword.Value)
+                context.HttpContext.Items[TemporaryPasswordFilter.Flag] = true;
         }
     }
 }

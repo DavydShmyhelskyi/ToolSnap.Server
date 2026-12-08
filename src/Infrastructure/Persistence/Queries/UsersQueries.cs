@@ -59,6 +59,42 @@ namespace Infrastructure.Persistence.Queries
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }
 
+        public async Task<Option<User>> GetByLoginAsync(string login, CancellationToken cancellationToken)
+        {
+            IQueryable<User> found;
+            if (login.Contains('@'))
+                found = context.UsersByEmail(login);
+            else if (Logins.NormalizePhone(login) is { } phone)
+                found = context.UsersByPhone(phone);
+            else
+            {
+                var username = Logins.NormalizeUsername(login);
+                found = context.Users.IgnoreQueryFilters().Where(u => u.Username == username);
+            }
+
+            var user = await found.Include(u => u.Role).FirstOrDefaultAsync(cancellationToken);
+            return user == null ? Option<User>.None : Option<User>.Some(user);
+        }
+
+        public async Task<LoginKind?> FindTakenLoginAsync(
+            string? email, string? phone, string? username, UserId? except,
+            CancellationToken cancellationToken)
+        {
+            Task<bool> Taken(IQueryable<User> users) => except is null
+                ? users.AnyAsync(cancellationToken)
+                : users.AnyAsync(u => u.Id != except, cancellationToken);
+
+            if (email is not null && await Taken(context.UsersByEmail(email)))
+                return LoginKind.Email;
+            if (phone is not null && await Taken(context.UsersByPhone(phone)))
+                return LoginKind.Phone;
+            if (username is not null
+                && await Taken(context.Users.IgnoreQueryFilters().Where(u => u.Username == username)))
+                return LoginKind.Username;
+
+            return null;
+        }
+
         // IgnoreQueryFilters: token refresh also runs before a tenant is known.
         public async Task<User?> GetForSessionAsync(UserId id, CancellationToken cancellationToken)
         {

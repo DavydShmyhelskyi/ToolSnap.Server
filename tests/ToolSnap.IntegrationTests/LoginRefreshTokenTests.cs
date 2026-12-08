@@ -100,7 +100,7 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
 
     private async Task<string> LoginAsync() =>
         (await CreateHandler().Handle(
-            new LoginCommand { Email = _email, Password = TestPassword }, CancellationToken.None))
+            new LoginCommand { Login = _email, Password = TestPassword }, CancellationToken.None))
         .Match(
             Right: success => success.RefreshToken,
             Left: error => throw new Xunit.Sdk.XunitException($"Логін не мав падати: {error.GetType().Name}"));

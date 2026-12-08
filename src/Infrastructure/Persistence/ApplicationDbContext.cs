@@ -33,6 +33,9 @@ public class ApplicationDbContext(
     /// <summary>Тіньова колонка users.email_lookup: за нею шукають email.</summary>
     internal const string EmailLookup = nameof(EmailLookup);
 
+    /// <summary>Тіньова колонка users.phone_lookup, так само для телефону.</summary>
+    internal const string PhoneLookup = nameof(PhoneLookup);
+
     internal PersonalDataProtector Protector => protector;
 
     /// <summary>
@@ -45,11 +48,23 @@ public class ApplicationDbContext(
         return Users.IgnoreQueryFilters().Where(u => EF.Property<string>(u, EmailLookup) == lookup);
     }
 
+    /// <summary>Користувач за телефоном (у вигляді +380…) у будь-якій компанії.</summary>
+    public IQueryable<User> UsersByPhone(string phone)
+    {
+        var lookup = protector.Lookup(phone);
+        return Users.IgnoreQueryFilters().Where(u => EF.Property<string>(u, PhoneLookup) == lookup);
+    }
+
     private void IndexEmails()
     {
         foreach (var entry in ChangeTracker.Entries<User>()
                      .Where(e => e.State is EntityState.Added or EntityState.Modified))
-            entry.Property(EmailLookup).CurrentValue = protector.Lookup(entry.Entity.Email);
+        {
+            entry.Property(EmailLookup).CurrentValue = Indexed(entry.Entity.Email);
+            entry.Property(PhoneLookup).CurrentValue = Indexed(entry.Entity.Phone);
+        }
+
+        string? Indexed(string? value) => value is null ? null : protector.Lookup(value);
     }
 
     // Referenced by the generated tenant query filters. EF rebinds member access
@@ -104,8 +119,9 @@ public class ApplicationDbContext(
         // Персональні дані в базі лежать зашифрованими; код бачить звичайні рядки.
         var encrypted = new ValueConverter<string, string>(
             value => protector.Protect(value), stored => protector.Unprotect(stored));
-        modelBuilder.Entity<User>().Property(u => u.Email).HasConversion(encrypted);
-        modelBuilder.Entity<User>().Property(u => u.FcmToken).HasConversion(encrypted);
+        modelBuilder.Entity<User>().Property<string>(nameof(User.Email)).HasConversion(encrypted);
+        modelBuilder.Entity<User>().Property<string>(nameof(User.Phone)).HasConversion(encrypted);
+        modelBuilder.Entity<User>().Property<string>(nameof(User.FcmToken)).HasConversion(encrypted);
 
         // Tenant isolation, applied generically to every ITenantOwned entity:
         // required company_id column + FK + index, and a global query filter

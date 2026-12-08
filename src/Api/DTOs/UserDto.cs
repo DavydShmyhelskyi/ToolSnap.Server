@@ -5,14 +5,20 @@ namespace Api.DTOs
     public record UserDto(
         Guid Id,
         string FullName,
-        string Email,
+        string? Email,
         bool ConfirmedEmail,
         Guid RoleId,
         bool IsActive,
         DateTime CreatedAt,
         double? Longitude,
-        double? Latitude)
+        double? Latitude,
+        string? Username = null,
+        string? Phone = null,
+        bool MustChangePassword = false)
     {
+        /// <summary>Лише у відповіді на створення працівника.</summary>
+        public string? TemporaryPassword { get; init; }
+
         public static UserDto FromDomain(User user) =>
             new(
                 user.Id.Value,
@@ -23,20 +29,28 @@ namespace Api.DTOs
                 user.IsActive,
                 user.CreatedAt,
                 user.Longitude,
-                user.Latitude);
+                user.Latitude,
+                user.Username,
+                user.Phone,
+                user.MustChangePassword);
     }
 
     public record CreateUserDto(
         string FullName,
-        string Email,
+        string Username,
         Guid RoleId,
-        string Password,
+        string? Email = null,
+        string? Phone = null,
         bool IsActive = true);
 
     public record UpdateUserDto(
         string FullName,
-        string Email,
-        Guid? RoleId = null);
+        string? Email = null,
+        Guid? RoleId = null,
+        string? Username = null,
+        string? Phone = null);
+
+    public record TemporaryPasswordDto(string TemporaryPassword);
 
     public record ChangePasswordDto(
         string CurrentPassword,

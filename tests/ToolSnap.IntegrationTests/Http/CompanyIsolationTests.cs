@@ -50,6 +50,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         ("PATCH", "users/{id}/confirm-email", null),
         ("PATCH", "users/{id}/activate", null),
         ("PATCH", "users/{id}/deactivate", null),
+        ("POST", "users/{id}/reset-password", null),
         ("PATCH", "users/{id}/change-password", """{"currentPassword":"Passw0rd-itest","newPassword":"Passw0rd-new1"}"""),
         ("PATCH", "users/{id}/fcm-token", """{"fcmToken":"intruder-token"}"""),
         ("GET", "tools/{id}", null),

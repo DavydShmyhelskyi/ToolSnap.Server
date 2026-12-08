@@ -97,7 +97,8 @@ public class ApplicationDbContextInitialiser(
     private async Task EncryptPersonalDataAsync()
     {
         var pending = await dbContext.Users.IgnoreQueryFilters()
-            .Where(u => EF.Property<string?>(u, ApplicationDbContext.EmailLookup) == null)
+            .Where(u => u.Email != null
+                        && EF.Property<string?>(u, ApplicationDbContext.EmailLookup) == null)
             .ToListAsync();
 
         if (pending.Count > 0)
@@ -117,11 +118,12 @@ public class ApplicationDbContextInitialiser(
         // Із чужими ключами вхід мовчки перестав би працювати — краще не стартувати.
         var sample = await dbContext.Users.IgnoreQueryFilters()
             .AsNoTracking()
+            .Where(u => u.Email != null)
             .OrderBy(u => u.Id)
             .Select(u => new { u.Email, Lookup = EF.Property<string>(u, ApplicationDbContext.EmailLookup) })
             .FirstOrDefaultAsync();
 
-        if (sample is not null && dbContext.Protector.Lookup(sample.Email) != sample.Lookup)
+        if (sample is not null && dbContext.Protector.Lookup(sample.Email!) != sample.Lookup)
             throw new InvalidOperationException(
                 "Encryption:LookupKey не той, яким проіндексовано email у базі.");
     }

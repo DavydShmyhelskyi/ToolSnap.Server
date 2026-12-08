@@ -12,9 +12,9 @@ namespace Api.Modules.Validators
                 .Must(c => c is null or "mobile" or "admin")
                 .WithMessage("Client must be 'mobile' or 'admin'.");
 
-            RuleFor(x => x.Email)
-                .NotEmpty().WithMessage("Email is required.")
-                .EmailAddress().WithMessage("Invalid email format.");
+            RuleFor(x => x.Identifier())
+                .NotEmpty().WithMessage("Вкажіть email, телефон або ім'я користувача.")
+                .OverridePropertyName("login");
 
             RuleFor(x => x.Password)
                 .NotEmpty().WithMessage("Password is required.")
@@ -51,10 +51,6 @@ namespace Api.Modules.Validators
 
             RuleFor(x => x.FullName)
                 .NotEmpty().WithMessage("FullName cannot be empty.");
-
-            RuleFor(x => x.Email)
-                .NotEmpty().WithMessage("Email cannot be empty.")
-                .EmailAddress().WithMessage("Invalid email format.");
 
             RuleFor(x => x.AccessToken)
                 .NotEmpty().WithMessage("AccessToken cannot be empty.");

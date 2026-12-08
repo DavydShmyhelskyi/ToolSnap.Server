@@ -29,10 +29,9 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             SecurityAlgorithms.HmacSha256);
 
         // Create claims
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.Value.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
             new Claim(JwtRegisteredClaimNames.Name, user.FullName),
             new Claim(ClaimTypes.NameIdentifier, user.Id.Value.ToString()),
             new Claim(ClaimTypes.Role, roleName),
@@ -43,6 +42,9 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new Claim("email_confirmed", user.ConfirmedEmail.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (user.Email is not null)
+            claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
 
         // Create token
         var securityToken = new JwtSecurityToken(

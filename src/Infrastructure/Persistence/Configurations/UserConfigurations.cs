@@ -22,8 +22,18 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         // Шифротекст довший за саму адресу.
         builder.Property(x => x.Email)
-            .HasColumnType("text")
-            .IsRequired();
+            .HasColumnType("text");
+
+        builder.Property(x => x.Phone)
+            .HasColumnType("text");
+
+        // Ім'я зберігається вже малими літерами, тож індекс не залежить від регістру.
+        builder.Property(x => x.Username)
+            .HasColumnType("varchar(32)");
+        builder.HasIndex(x => x.Username).IsUnique();
+
+        builder.Property(x => x.MustChangePassword)
+            .HasDefaultValue(false);
 
         builder.Property(x => x.PasswordHash)
             .HasColumnType("varchar(500)")
@@ -69,5 +79,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property<string?>(ApplicationDbContext.EmailLookup)
             .HasColumnType("varchar(64)");
         builder.HasIndex(ApplicationDbContext.EmailLookup).IsUnique();
+
+        builder.Property<string?>(ApplicationDbContext.PhoneLookup)
+            .HasColumnType("varchar(64)");
+        builder.HasIndex(ApplicationDbContext.PhoneLookup).IsUnique();
     }
 }
