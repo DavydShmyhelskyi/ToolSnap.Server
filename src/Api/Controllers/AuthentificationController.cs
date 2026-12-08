@@ -1,5 +1,8 @@
 using Api.DTOs;
 using Api.Modules.Errors;
+using Api.Security;
+using Application.Common.Settings;
+using Microsoft.AspNetCore.RateLimiting;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Authentication.Commands;
@@ -17,13 +20,15 @@ namespace Api.Controllers
     public class AuthentificationController(
         ISender sender,
         IUsersQueries usersQueries,
-        IFileStorage fileStorage) : ControllerBase
+        IFileStorage fileStorage,
+        SessionSettings sessionSettings) : ControllerBase
     {
         /// <summary>
         /// Register a new user
         /// </summary>
         [HttpPost("register")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimits.Register)]
         [ProducesResponseType(typeof(AuthenticationResponseDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -63,6 +68,7 @@ namespace Api.Controllers
         /// </summary>
         [HttpPost("login")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimits.Login)]
         [ProducesResponseType(typeof(AuthenticationResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -73,22 +79,15 @@ namespace Api.Controllers
             var command = new LoginCommand
             {
                 Email = request.Email,
-                Password = request.Password
+                Password = request.Password,
+                Client = request.Client ?? SessionClients.Mobile,
+                DeviceName = request.DeviceName ?? Request.Headers.UserAgent.ToString()
             };
 
             var result = await sender.Send(command, cancellationToken);
 
             return result.Match<ActionResult<AuthenticationResponseDto>>(
-                authResult => Ok(new AuthenticationResponseDto(
-                    authResult.User.Id.Value,
-                    authResult.User.FullName,
-                    authResult.User.Email,
-                    authResult.User.Role?.Title ?? "User",
-                    authResult.User.IsActive,
-                    authResult.User.ConfirmedEmail,
-                    authResult.AccessToken,
-                    authResult.RefreshToken,
-                    authResult.User.CompanyId)),
+                authResult => Authenticated(authResult),
                 error => error.ToObjectResult());
         }
 
@@ -103,48 +102,66 @@ namespace Api.Controllers
             [FromBody] RefreshTokenDto request,
             CancellationToken cancellationToken)
         {
-            var command = new RefreshTokenCommand
-            {
-                RefreshToken = request.RefreshToken
-            };
+            var fromCookie = string.IsNullOrEmpty(request.RefreshToken);
+            var token = fromCookie ? Request.Cookies[RefreshCookie.Name] : request.RefreshToken;
+            if (string.IsNullOrEmpty(token)) return Unauthorized();
 
-            var result = await sender.Send(command, cancellationToken);
+            var result = await sender.Send(new RefreshTokenCommand { RefreshToken = token }, cancellationToken);
 
             return result.Match<ActionResult<AuthenticationResponseDto>>(
-                authResult => Ok(new AuthenticationResponseDto(
-                    authResult.User.Id.Value,
-                    authResult.User.FullName,
-                    authResult.User.Email,
-                    authResult.User.Role?.Title ?? "User",
-                    authResult.User.IsActive,
-                    authResult.User.ConfirmedEmail,
-                    authResult.AccessToken,
-                    authResult.RefreshToken,
-                    authResult.User.CompanyId)),
-                error => error.ToObjectResult());
+                authResult => Authenticated(authResult),
+                error =>
+                {
+                    if (fromCookie) RefreshCookie.Delete(Response, sessionSettings);
+                    return error.ToObjectResult();
+                });
         }
 
         /// <summary>
         /// Revoke refresh token (logout)
         /// </summary>
+        // Без вимоги access-токена: вихід мусить спрацювати й після його
+        // закінчення, а володіння refresh-токеном і є доказом права.
         [HttpPost("revoke")]
-        [Authorize]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Revoke(
             [FromBody] RefreshTokenDto request,
             CancellationToken cancellationToken)
         {
-            var command = new RevokeTokenCommand
-            {
-                RefreshToken = request.RefreshToken
-            };
+            var fromCookie = string.IsNullOrEmpty(request.RefreshToken);
+            var token = fromCookie ? Request.Cookies[RefreshCookie.Name] : request.RefreshToken;
+            if (fromCookie) RefreshCookie.Delete(Response, sessionSettings);
+            if (string.IsNullOrEmpty(token)) return NoContent();
 
-            var result = await sender.Send(command, cancellationToken);
+            var result = await sender.Send(new RevokeTokenCommand { RefreshToken = token }, cancellationToken);
 
             return result.Match<IActionResult>(
                 _ => NoContent(),
-                error => error.ToObjectResult());
+                error => fromCookie ? NoContent() : error.ToObjectResult());
+        }
+
+        /// <summary>
+        /// Сесії панелі токен оновлення дістається лише cookie, тож скрипт
+        /// сторінки його прочитати не може.
+        /// </summary>
+        private ActionResult<AuthenticationResponseDto> Authenticated(AuthenticationResult result)
+        {
+            var admin = result.Client == SessionClients.Admin;
+            if (admin)
+                RefreshCookie.Write(Response, sessionSettings, result.RefreshToken, result.SessionExpiresAt);
+
+            return Ok(new AuthenticationResponseDto(
+                result.User.Id.Value,
+                result.User.FullName,
+                result.User.Email,
+                result.User.Role?.Title ?? "User",
+                result.User.IsActive,
+                result.User.ConfirmedEmail,
+                result.AccessToken,
+                admin ? null : result.RefreshToken,
+                result.User.CompanyId));
         }
 
         /// <summary>

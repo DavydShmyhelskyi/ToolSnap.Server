@@ -35,6 +35,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:Secret", "integration-tests-only-secret-0123456789-abcdefghij");
         builder.UseSetting("GeminiSettings:ApiKey", "no-real-key");
         builder.UseSetting("Seed:DemoData", "false");
+        // Усі тести йдуть з однієї «адреси»; самі обмеження перевіряє окремий тест.
+        builder.UseSetting("RateLimits:LoginPerMinute", "100000");
+        builder.UseSetting("RateLimits:RegisterPerHour", "100000");
         builder.UseSetting("Seed:AppDeveloperEmail", AppDeveloperEmail);
         builder.UseSetting("Seed:AppDeveloperPassword", TestCompany.Password);
 

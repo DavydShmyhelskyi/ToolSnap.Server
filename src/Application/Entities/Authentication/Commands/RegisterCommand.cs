@@ -1,8 +1,7 @@
 using Application.Common.Interfaces;
-using Application.Common.Interfaces.Authentication;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
-using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using Domain.Models.Companies;
 using Domain.Models.Roles;
@@ -30,8 +29,7 @@ namespace Application.Entities.Authentication.Commands
         IRolesQueries rolesQueries,
         ICompaniesRepository companiesRepository,
         IApplicationDbContext dbContext,
-        IJwtTokenGenerator jwtTokenGenerator,
-        JwtSettings jwtSettings)
+        SessionIssuer sessionIssuer)
         : IRequestHandler<RegisterCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
@@ -73,19 +71,12 @@ namespace Application.Entities.Authentication.Commands
 
                 var createdUser = await usersRepository.AddAsync(newUser, cancellationToken);
 
-                // Generate tokens (access token carries the company_id claim)
-                var accessToken = jwtTokenGenerator.GenerateAccessToken(createdUser, RoleNames.Owner);
-                var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
-
-                // Save refresh token to DB
-                createdUser.SetRefreshToken(
-                    refreshToken,
-                    DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
-
-                await usersRepository.UpdateAsync(createdUser, cancellationToken);
+                // Токен доступу несе company_id і номер сесії.
+                var result = await sessionIssuer.StartAsync(
+                    createdUser, RoleNames.Owner, SessionClients.Mobile, null, cancellationToken);
 
                 transaction.Commit();
-                return new AuthenticationResult(createdUser, accessToken, refreshToken);
+                return result;
             }
             catch (Exception ex)
             {

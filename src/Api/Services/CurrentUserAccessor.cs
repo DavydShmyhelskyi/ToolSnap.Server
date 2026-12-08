@@ -11,5 +11,8 @@ namespace Api.Services
             httpContextAccessor.HttpContext?.User.GetUserId() is { } id ? new UserId(id) : null;
 
         public string? Role => httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Role);
+
+        public UserSessionId? SessionId =>
+            httpContextAccessor.HttpContext?.User.GetSessionId() is { } id ? new UserSessionId(id) : null;
     }
 }

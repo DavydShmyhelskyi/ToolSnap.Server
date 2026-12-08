@@ -61,11 +61,14 @@ namespace Infrastructure.Persistence.Queries
         }
 
         // IgnoreQueryFilters: token refresh also runs before a tenant is known.
-        public async Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken)
+        public async Task<User?> GetForSessionAsync(UserId id, CancellationToken cancellationToken)
         {
+            // Роль потрібна у відповіді; сам користувач під час оновлення не змінюється.
             return await context.Users
                 .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(u => u.RefreshToken == refreshToken, cancellationToken);
+                .AsNoTracking()
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
         }
     }
 }

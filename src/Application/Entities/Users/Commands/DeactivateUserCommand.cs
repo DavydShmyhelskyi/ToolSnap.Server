@@ -17,7 +17,8 @@ namespace Application.Entities.Users.Commands
         IUsersQueries queries,
         IUsersRepository repository,
         IRolesQueries rolesQueries,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IUserSessionRepository sessions)
         : IRequestHandler<DeactivateUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -43,7 +44,9 @@ namespace Application.Entities.Users.Commands
             try
             {
                 entity.Deactivate();
-                return await repository.UpdateAsync(entity, cancellationToken);
+                var updated = await repository.UpdateAsync(entity, cancellationToken);
+                await sessions.RevokeAllAsync(entity.Id, null, cancellationToken);
+                return updated;
             }
             catch (Exception ex)
             {

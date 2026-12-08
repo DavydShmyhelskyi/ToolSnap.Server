@@ -1,3 +1,5 @@
+using Application.Common;
+using Application.Common.Interfaces.Services;
 using Application.Common.Settings;
 using Application.Entities.Authentication.Commands;
 using Domain.Models.Companies;
@@ -35,8 +37,9 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
         Issuer = "ToolSnapAPI",
         Audience = "ToolSnapClient",
         ExpirationMinutes = 15,
-        RefreshTokenExpirationDays = 7,
     };
+
+    private static readonly SessionSettings Sessions = new();
 
     private ApplicationDbContext _context = null!;
     private IDbContextTransaction _transaction = null!;
@@ -85,81 +88,61 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
 
     private LoginCommandHandler CreateHandler() => new(
         new UsersQueries(_context),
-        new UsersRepository(_context),
+        new RolesQueries(_context),
+        new SessionIssuer(new UserSessionRepository(_context), new JwtTokenGenerator(Jwt), Sessions));
+
+    private RefreshTokenCommandHandler CreateRefreshHandler() => new(
+        new UsersQueries(_context),
+        new UserSessionRepository(_context),
         new RolesQueries(_context),
         new JwtTokenGenerator(Jwt),
-        Jwt);
+        Sessions);
 
-    [Fact]
-    public async Task Login_persists_refresh_token_to_database()
-    {
-        var result = await CreateHandler().Handle(
-            new LoginCommand { Email = _email, Password = TestPassword },
-            CancellationToken.None);
-
-        var issuedToken = result.Match(
+    private async Task<string> LoginAsync() =>
+        (await CreateHandler().Handle(
+            new LoginCommand { Email = _email, Password = TestPassword }, CancellationToken.None))
+        .Match(
             Right: success => success.RefreshToken,
             Left: error => throw new Xunit.Sdk.XunitException($"Логін не мав падати: {error.GetType().Name}"));
 
-        Assert.False(string.IsNullOrWhiteSpace(issuedToken));
-
+    private async Task<UserSession> StoredSessionAsync(string token)
+    {
         // Читаємо з БД повз кеш трекера: цікавить саме те, що записано.
         _context.ChangeTracker.Clear();
+        var hash = SessionTokens.Hash(token);
+        return await _context.UserSessions.AsNoTracking().SingleAsync(s => s.TokenHash == hash);
+    }
 
-        var stored = await _context.Users
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstAsync(u => u.Email == _email);
+    [Fact]
+    public async Task Login_persists_only_the_hash_of_the_refresh_token()
+    {
+        var token = await LoginAsync();
 
-        Assert.Equal(issuedToken, stored.RefreshToken);
-        Assert.NotNull(stored.RefreshTokenExpiryTime);
+        var session = await StoredSessionAsync(token);
 
-        // Термін життя — тиждень (Jwt:RefreshTokenExpirationDays).
-        var expectedExpiry = DateTime.UtcNow.AddDays(Jwt.RefreshTokenExpirationDays);
+        Assert.NotEqual(token, session.TokenHash);
+        Assert.Equal(SessionClients.Mobile, session.Client);
+        var expected = DateTime.UtcNow.AddDays(Sessions.MobileDays);
         Assert.True(
-            Math.Abs((stored.RefreshTokenExpiryTime!.Value - expectedExpiry).TotalMinutes) < 5,
-            $"Очікували ~{expectedExpiry:u}, отримали {stored.RefreshTokenExpiryTime:u}");
+            Math.Abs((session.ExpiresAt - expected).TotalMinutes) < 5,
+            $"Очікували ~{expected:u}, отримали {session.ExpiresAt:u}");
     }
 
     [Fact]
     public async Task Refresh_after_login_rotates_token_and_keeps_session()
     {
-        var loginResult = await CreateHandler().Handle(
-            new LoginCommand { Email = _email, Password = TestPassword },
-            CancellationToken.None);
-
-        var firstToken = loginResult.Match(
-            Right: success => success.RefreshToken,
-            Left: error => throw new Xunit.Sdk.XunitException($"Логін не мав падати: {error.GetType().Name}"));
-
+        var firstToken = await LoginAsync();
+        var first = await StoredSessionAsync(firstToken);
         _context.ChangeTracker.Clear();
 
-        // Саме цей крок падав з 401 і викидав користувача на форму входу.
-        var refreshHandler = new RefreshTokenCommandHandler(
-            new UsersQueries(_context),
-            new UsersRepository(_context),
-            new RolesQueries(_context),
-            new JwtTokenGenerator(Jwt),
-            Jwt);
-
-        var refreshResult = await refreshHandler.Handle(
-            new RefreshTokenCommand { RefreshToken = firstToken },
-            CancellationToken.None);
-
-        var secondToken = refreshResult.Match(
-            Right: success => success.RefreshToken,
-            Left: error => throw new Xunit.Sdk.XunitException($"Оновлення сесії не мало падати: {error.GetType().Name}"));
+        var secondToken = (await CreateRefreshHandler().Handle(
+                new RefreshTokenCommand { RefreshToken = firstToken }, CancellationToken.None))
+            .Match(
+                Right: success => success.RefreshToken,
+                Left: error => throw new Xunit.Sdk.XunitException(
+                    $"Оновлення сесії не мало падати: {error.GetType().Name}"));
 
         Assert.NotEqual(firstToken, secondToken);
-
-        _context.ChangeTracker.Clear();
-
-        var stored = await _context.Users
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstAsync(u => u.Email == _email);
-
-        // Ротація: у БД лежить новий токен, старий більше не діє.
-        Assert.Equal(secondToken, stored.RefreshToken);
+        Assert.Equal(first.Id, (await StoredSessionAsync(secondToken)).Id);
     }
 }

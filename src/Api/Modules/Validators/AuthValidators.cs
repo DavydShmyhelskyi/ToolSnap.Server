@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Api.DTOs;
 
 namespace Api.Modules.Validators
@@ -8,6 +8,10 @@ namespace Api.Modules.Validators
     {
         public LoginDtoValidator()
         {
+            RuleFor(x => x.Client)
+                .Must(c => c is null or "mobile" or "admin")
+                .WithMessage("Client must be 'mobile' or 'admin'.");
+
             RuleFor(x => x.Email)
                 .NotEmpty().WithMessage("Email is required.")
                 .EmailAddress().WithMessage("Invalid email format.");
@@ -37,16 +41,6 @@ namespace Api.Modules.Validators
         }
     }
 
-    // 🔹 REFRESH TOKEN
-    public class RefreshTokenDtoValidator : AbstractValidator<RefreshTokenDto>
-    {
-        public RefreshTokenDtoValidator()
-        {
-            RuleFor(x => x.RefreshToken)
-                .NotEmpty().WithMessage("RefreshToken is required.");
-        }
-    }
-
     // 🔹 AUTH RESPONSE (не обов’язково, але залишимо базовий контроль)
     public class AuthenticationResponseDtoValidator : AbstractValidator<AuthenticationResponseDto>
     {
@@ -64,9 +58,6 @@ namespace Api.Modules.Validators
 
             RuleFor(x => x.AccessToken)
                 .NotEmpty().WithMessage("AccessToken cannot be empty.");
-
-            RuleFor(x => x.RefreshToken)
-                .NotEmpty().WithMessage("RefreshToken cannot be empty.");
         }
     }
 }

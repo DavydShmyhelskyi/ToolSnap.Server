@@ -1,3 +1,4 @@
+using Application.Common;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Authentication.Exceptions;
@@ -11,26 +12,21 @@ namespace Application.Entities.Authentication.Commands
         public required string RefreshToken { get; init; }
     }
 
-    public class RevokeTokenCommandHandler(
-        IUsersQueries usersQueries,
-        IUsersRepository usersRepository)
+    public class RevokeTokenCommandHandler(IUserSessionRepository sessions)
         : IRequestHandler<RevokeTokenCommand, Either<AuthenticationException, LanguageExt.Unit>>
     {
         public async Task<Either<AuthenticationException, LanguageExt.Unit>> Handle(
             RevokeTokenCommand request,
             CancellationToken cancellationToken)
         {
-            // Find user by refresh token (with tracking)
-            var user = await usersQueries.GetByRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            var session = await sessions.FindByTokenHashAsync(
+                SessionTokens.Hash(request.RefreshToken), cancellationToken);
 
-            if (user == null)
+            if (session is null)
                 return new InvalidRefreshTokenException();
 
-            // Revoke refresh token (logout)
-            user.RevokeRefreshToken();
-            
-            // Save changes (user already tracked)
-            await usersRepository.SaveChangesAsync(cancellationToken);
+            session.Revoke(DateTime.UtcNow);
+            await sessions.TrySaveAsync(cancellationToken);
 
             return LanguageExt.Unit.Default;
         }

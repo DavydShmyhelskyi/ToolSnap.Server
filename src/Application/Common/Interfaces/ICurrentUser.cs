@@ -7,5 +7,6 @@ namespace Application.Common.Interfaces
     {
         UserId? Id { get; }
         string? Role { get; }
+        UserSessionId? SessionId { get; }
     }
 }

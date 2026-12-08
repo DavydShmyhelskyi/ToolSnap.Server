@@ -15,7 +15,11 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<Option<Role>> GetByIdAsync(RoleId roleId, CancellationToken cancellationToken)
         {
-            var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
+            // Без відстеження: перевірка прав читає роль, а потім користувача
+            // зберігають разом з його власним екземпляром тієї самої ролі.
+            var role = await context.Roles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == roleId, cancellationToken);
             return role != null ? Option<Role>.Some(role) : Option<Role>.None;
         }
 

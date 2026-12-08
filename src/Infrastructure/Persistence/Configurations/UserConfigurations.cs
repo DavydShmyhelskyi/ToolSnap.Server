@@ -28,14 +28,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnType("varchar(500)")
             .IsRequired();
 
-        builder.Property(x => x.RefreshToken)
-            .HasColumnType("varchar(500)");
-
         builder.Property(x => x.FcmToken)
             .HasColumnType("varchar(500)");
-
-        builder.Property(x => x.RefreshTokenExpiryTime)
-            .HasConversion(new DateTimeUtcConverter());
 
         builder.Property(x => x.ConfirmedEmail)
             .IsRequired();

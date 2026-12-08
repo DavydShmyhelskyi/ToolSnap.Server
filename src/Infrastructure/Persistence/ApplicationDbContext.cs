@@ -39,6 +39,7 @@ public class ApplicationDbContext(
     public DbSet<Location> Locations { get; set; }
     public DbSet<LocationType> LocationTypes { get; set; }
     public DbSet<User> Users { get; set; }
+    public DbSet<UserSession> UserSessions { get; set; }
     public DbSet<Tool> Tools { get; set; }
     public DbSet<ToolStatus> ToolStatuses { get; set; }
     public DbSet<ToolAssignment> ToolAssignments { get; set; }

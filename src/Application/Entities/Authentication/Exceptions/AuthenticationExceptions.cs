@@ -27,6 +27,9 @@ namespace Application.Entities.Authentication.Exceptions
     public class RefreshTokenExpiredException()
         : AuthenticationException("Refresh token has expired.");
 
+    public class AdminPanelForbiddenException()
+        : AuthenticationException("Немає доступу до панелі.");
+
     public class UnhandledAuthenticationException(Exception? innerException = null)
         : AuthenticationException("An unexpected error occurred during authentication.", innerException);
 }

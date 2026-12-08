@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Domain.Models.Roles;
 
@@ -15,6 +16,14 @@ namespace Api.Security
         /// <summary>Ідентифікатор користувача з токена або <c>null</c>, якщо його немає.</summary>
         public static Guid? GetUserId(this ClaimsPrincipal user) =>
             Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+
+        /// <summary>Номер сесії пристрою з токена.</summary>
+        public static Guid? GetSessionId(this ClaimsPrincipal user) =>
+            Guid.TryParse(
+                (user.FindFirst(ClaimTypes.Sid) ?? user.FindFirst(JwtRegisteredClaimNames.Sid))?.Value,
+                out var id)
+                ? id
+                : null;
 
         /// <summary>
         /// Адміністратор або власник: бачить записи всіх працівників компанії.

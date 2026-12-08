@@ -269,7 +269,13 @@ public class ApplicationDbContextInitialiser(
         }
 
         var email = configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local";
-        var password = configuration["Seed:AdminPassword"] ?? "REDACTED";
+        // Типового пароля немає: інакше кожна нова база мала б загальновідомий вхід.
+        var password = configuration["Seed:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning("Seed:AdminPassword не задано — першу компанію не створено.");
+            return false;
+        }
         var fullName = configuration["Seed:AdminFullName"] ?? "Адміністратор";
         var companyName = configuration["Seed:CompanyName"] ?? "ToolSnap";
 
@@ -299,8 +305,8 @@ public class ApplicationDbContextInitialiser(
         await dbContext.SaveChangesAsync();
 
         logger.LogInformation(
-            "Створено компанію '{Company}' і власника {Email} (пароль з конфігурації Seed:AdminPassword).",
-            companyName, email);
+            "Створено компанію '{Company}' і її власника (пошта й пароль з конфігурації Seed).",
+            companyName);
 
         return true;
     }

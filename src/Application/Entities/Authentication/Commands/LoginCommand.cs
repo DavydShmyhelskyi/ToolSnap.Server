@@ -1,7 +1,7 @@
-using Application.Common.Interfaces.Authentication;
+using Domain.Models.Roles;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
-using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -13,19 +13,21 @@ namespace Application.Entities.Authentication.Commands
     {
         public required string Email { get; init; }
         public required string Password { get; init; }
+        public string Client { get; init; } = SessionClients.Mobile;
+        public string? DeviceName { get; init; }
     }
 
     public record AuthenticationResult(
         User User,
         string AccessToken,
-        string RefreshToken);
+        string RefreshToken,
+        string Client,
+        DateTime SessionExpiresAt);
 
     public class LoginCommandHandler(
         IUsersQueries usersQueries,
-        IUsersRepository usersRepository,
         IRolesQueries rolesQueries,
-        IJwtTokenGenerator jwtTokenGenerator,
-        JwtSettings jwtSettings)
+        SessionIssuer sessionIssuer)
         : IRequestHandler<LoginCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
@@ -52,18 +54,13 @@ namespace Application.Entities.Authentication.Commands
 
             var roleName = roleOption.Match(r => r.Title, () => "User");
 
-            var accessToken = jwtTokenGenerator.GenerateAccessToken(user, roleName);
-            var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
+            // Адмін-панель — лише для замовника й адміністратора.
+            if (request.Client == SessionClients.Admin
+                && roleName is not (RoleNames.Owner or RoleNames.Admin))
+                return new AdminPanelForbiddenException();
 
-            user.SetRefreshToken(
-                refreshToken,
-                DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
-
-            // GetByEmailAsync повертає відстежувану сутність, тому звичайного
-            // SaveChanges досить, щоб refresh-токен потрапив у БД.
-            await usersRepository.SaveChangesAsync(cancellationToken);
-
-            return new AuthenticationResult(user, accessToken, refreshToken);
+            return await sessionIssuer.StartAsync(
+                user, roleName, request.Client, request.DeviceName, cancellationToken);
         }
     }
 }

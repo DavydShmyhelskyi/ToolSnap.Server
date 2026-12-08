@@ -13,6 +13,7 @@ public static class UserErrorFactory
                 UserAlreadyExistsException => StatusCodes.Status409Conflict,
                 UserActionForbiddenException => StatusCodes.Status403Forbidden,
                 UserNotFoundException => StatusCodes.Status404NotFound,
+                UserSessionNotFoundException => StatusCodes.Status404NotFound,
                 RoleNotFoundForUserException => StatusCodes.Status404NotFound,
                 InvalidPasswordException => StatusCodes.Status400BadRequest,
                 InvalidUserPasswordException => StatusCodes.Status400BadRequest,

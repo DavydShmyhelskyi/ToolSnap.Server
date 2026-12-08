@@ -15,6 +15,9 @@ namespace Application.Entities.Users.Exceptions
     public class UserAlreadyExistsException(UserId id)
         : UserException(id, $"User with id '{id}' already exists.");
 
+    public class UserSessionNotFoundException()
+        : UserException(UserId.Empty(), "Такої сесії немає.");
+
     public class UserActionForbiddenException(string reason)
         : UserException(UserId.Empty(), reason);
 

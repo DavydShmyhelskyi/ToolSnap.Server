@@ -43,6 +43,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     private static readonly (string Method, string Route, string? Body)[] ById =
     [
         ("GET", "users/{id}", null),
+        ("GET", "users/{id}/sessions", null),
+        ("DELETE", "users/{id}/sessions/{sessionId}", null),
         ("PUT", "users/{id}", """{"fullName":"Intruder","email":"intruder@itest.local"}"""),
         ("DELETE", "users/{id}", null),
         ("PATCH", "users/{id}/confirm-email", null),

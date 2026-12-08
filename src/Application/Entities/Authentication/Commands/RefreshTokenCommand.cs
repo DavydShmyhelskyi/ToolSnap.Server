@@ -1,6 +1,8 @@
+using Application.Common;
+using Application.Common.Interfaces.Repositories;
+using Domain.Models.Users;
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Queries;
-using Application.Common.Interfaces.Repositories;
 using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using LanguageExt;
@@ -15,51 +17,62 @@ namespace Application.Entities.Authentication.Commands
 
     public class RefreshTokenCommandHandler(
         IUsersQueries usersQueries,
-        IUsersRepository usersRepository,
+        IUserSessionRepository sessions,
         IRolesQueries rolesQueries,
         IJwtTokenGenerator jwtTokenGenerator,
-        JwtSettings jwtSettings)
+        SessionSettings settings)
         : IRequestHandler<RefreshTokenCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
             RefreshTokenCommand request,
             CancellationToken cancellationToken)
         {
-            // Find user by refresh token (with tracking, without includes)
-            var user = await usersQueries.GetByRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            var presented = SessionTokens.Hash(request.RefreshToken);
+            var grace = TimeSpan.FromSeconds(settings.RotationGraceSeconds);
 
-            if (user == null)
-                return new InvalidRefreshTokenException();
+            // Друга спроба — лише якщо ту саму сесію тим часом оновив інший запит.
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var now = DateTime.UtcNow;
+                var session = await sessions.FindByTokenHashAsync(presented, cancellationToken);
 
-            // Validate refresh token
-            if (!user.IsRefreshTokenValid(request.RefreshToken))
-                return new RefreshTokenExpiredException();
+                if (session is null || !session.Accepts(presented, now, grace))
+                    return new InvalidRefreshTokenException();
 
-            // Check if user is active
-            if (!user.IsActive)
-                return new UserNotActiveException(user.Id);
+                if (!session.IsActive(now))
+                    return new RefreshTokenExpiredException();
 
-            // Get role name
-            var roleOption = await rolesQueries.GetByIdAsync(user.RoleId, cancellationToken);
+                var user = await usersQueries.GetForSessionAsync(session.UserId, cancellationToken);
 
-            if (roleOption.IsNone)
-                return new RoleNotFoundForAuthenticationException(user.RoleId);
+                if (user is null)
+                    return new InvalidRefreshTokenException();
 
-            var roleName = roleOption.Match(r => r.Title, () => "User");
+                if (!user.IsActive)
+                    return new UserNotActiveException(user.Id);
 
-            // Generate new tokens
-            var newAccessToken = jwtTokenGenerator.GenerateAccessToken(user, roleName);
-            var newRefreshToken = jwtTokenGenerator.GenerateRefreshToken();
+                var roleOption = await rolesQueries.GetByIdAsync(user.RoleId, cancellationToken);
 
-            // Update refresh token (token rotation)
-            user.SetRefreshToken(
-                newRefreshToken,
-                DateTime.UtcNow.AddDays(jwtSettings.RefreshTokenExpirationDays));
+                if (roleOption.IsNone)
+                    return new RoleNotFoundForAuthenticationException(user.RoleId);
 
-            // Save changes (user already tracked)
-            await usersRepository.SaveChangesAsync(cancellationToken);
+                var roleName = roleOption.Match(r => r.Title, () => "User");
 
-            return new AuthenticationResult(user, newAccessToken, newRefreshToken);
+                var refreshToken = jwtTokenGenerator.GenerateRefreshToken();
+                session.Rotate(
+                    SessionTokens.Hash(refreshToken),
+                    now,
+                    session.Client == SessionClients.Mobile ? TimeSpan.FromDays(settings.MobileDays) : null);
+
+                if (await sessions.TrySaveAsync(cancellationToken))
+                    return new AuthenticationResult(
+                        user,
+                        jwtTokenGenerator.GenerateAccessToken(user, roleName, session.Id),
+                        refreshToken,
+                        session.Client,
+                        session.ExpiresAt);
+            }
+
+            return new InvalidRefreshTokenException();
         }
     }
 }

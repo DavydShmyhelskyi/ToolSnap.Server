@@ -1,8 +1,12 @@
 namespace Api.DTOs;
 
+/// <param name="Client"><c>mobile</c> (типово) або <c>admin</c>: для панелі токен оновлення
+/// передається лише в httpOnly cookie.</param>
 public record LoginDto(
     string Email,
-    string Password);
+    string Password,
+    string? Client = null,
+    string? DeviceName = null);
 
 public record RegisterDto(
     string FullName,
@@ -10,8 +14,9 @@ public record RegisterDto(
     string Password,
     string? CompanyName = null);
 
+/// <summary>Телефон передає токен тут, адмін-панель — у cookie.</summary>
 public record RefreshTokenDto(
-    string RefreshToken);
+    string? RefreshToken = null);
 
 public record AuthenticationResponseDto(
     Guid Id,
@@ -21,5 +26,5 @@ public record AuthenticationResponseDto(
     bool IsActive,
     bool EmailConfirmed,
     string AccessToken,
-    string RefreshToken,
+    string? RefreshToken,
     Guid CompanyId);

@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
@@ -16,7 +17,9 @@ namespace Application.Entities.Users.Commands
 
     public class ChangeUserPasswordCommandHandler(
         IUsersQueries queries,
-        IUsersRepository repository)
+        IUsersRepository repository,
+        IUserSessionRepository sessions,
+        ICurrentUser currentUser)
         : IRequestHandler<ChangeUserPasswordCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -43,6 +46,8 @@ namespace Application.Entities.Users.Commands
             {
                 user.ChangePassword(request.NewPassword);
                 var updated = await repository.UpdateAsync(user, cancellationToken);
+                // Решта пристроїв виходить; той, з якого змінили пароль, лишається.
+                await sessions.RevokeAllAsync(user.Id, currentUser.SessionId, cancellationToken);
                 return updated;
             }
             catch (Exception ex)

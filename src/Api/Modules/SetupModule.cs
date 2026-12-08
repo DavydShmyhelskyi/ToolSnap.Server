@@ -54,6 +54,9 @@ namespace Api.Modules
             var geminiSettings = configuration.GetSection(GeminiSettings.SectionName).Get<GeminiSettings>()
                                  ?? new GeminiSettings();
             services.AddSingleton(geminiSettings);
+
+            services.AddSingleton(configuration.GetSection(SessionSettings.SectionName).Get<SessionSettings>()
+                                  ?? new SessionSettings());
         }
 
 
@@ -82,6 +85,7 @@ namespace Api.Modules
             services.AddScoped<IToolStatusControllerService, ToolStatusControllerService>();
             services.AddScoped<IToolTypeControllerService, ToolTypeControllerService>();
             services.AddScoped<IUserControllerService, UserControllerService>();
+            services.AddScoped<SessionIssuer>();
             services.AddScoped<IToolWithAssignmentService, ToolWithAssignmentService>();
             services.AddScoped<Application.Common.Interfaces.Services.IModelResolver,
                 Application.Common.Interfaces.Services.ModelResolver>();

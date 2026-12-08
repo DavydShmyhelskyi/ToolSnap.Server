@@ -22,7 +22,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 .AddJwtBearer(options =>
 {
     options.SaveToken = true;
-    options.RequireHttpsMetadata = false; // Set to true in production!
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+    options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidation.ValidateAsync };
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -38,6 +39,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 });
 
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
+builder.Services.AddToolSnapRateLimits();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -59,12 +61,29 @@ await app.InitialiseDatabaseAsync();
 // Числа й дати не залежать від локалі сервера (має стояти першим у конвеєрі)
 app.UseInvariantCulture();
 
-// CORS
-app.UseCors(builder => builder
-    .AllowAnyOrigin()
-    .AllowAnyMethod()
-    .AllowAnyHeader()
-    .WithExposedHeaders("Content-Range", "Content-Type"));
+// Поза розробкою — лише HTTPS. Локально лишається HTTP для телефона через adb reverse.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+// CORS. Cookie з іншого походження браузер приймає лише від явно названих адрес
+// (Cors:AdminOrigins) — потрібно, коли панель живе на окремому піддомені.
+var adminOrigins = app.Configuration.GetSection("Cors:AdminOrigins").Get<string[]>() ?? [];
+app.UseCors(policy =>
+{
+    if (adminOrigins.Length > 0)
+        policy.WithOrigins(adminOrigins).AllowCredentials();
+    else
+        policy.AllowAnyOrigin();
+
+    policy.AllowAnyMethod()
+        .AllowAnyHeader()
+        .WithExposedHeaders("Content-Range", "Content-Type");
+});
+
+app.UseRateLimiter();
 
 // IMPORTANT: Order matters!
 app.UseAuthentication();
