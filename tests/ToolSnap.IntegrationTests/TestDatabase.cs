@@ -1,4 +1,5 @@
 using Infrastructure.Persistence;
+using Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,6 +17,13 @@ namespace ToolSnap.IntegrationTests;
 internal static class TestDatabase
 {
     public const string Name = "toolsnap_test";
+
+    // Ключі лише для тестової бази, тому відкрито лежать у коді тестів.
+    public static readonly string EncryptionKey = Convert.ToBase64String(new byte[32]);
+    public static readonly string LookupKey = Convert.ToBase64String(Enumerable.Repeat((byte)1, 32).ToArray());
+
+    public static readonly PersonalDataProtector Protector = new(
+        Convert.FromBase64String(EncryptionKey), Convert.FromBase64String(LookupKey));
 
     private static readonly Lazy<string> Connection = new(() =>
         new NpgsqlConnectionStringBuilder(ResolveServer()) { Database = Name }.ConnectionString);
@@ -50,7 +58,7 @@ internal static class TestDatabase
             })
             .Build();
 
-        await using var context = new ApplicationDbContext(options, new SchemaConsistencyTests.StubTenant());
+        await using var context = new ApplicationDbContext(options, new SchemaConsistencyTests.StubTenant(), Protector);
         await new ApplicationDbContextInitialiser(
                 NullLogger<ApplicationDbContextInitialiser>.Instance, context, seed)
             .InitialiseAsync();

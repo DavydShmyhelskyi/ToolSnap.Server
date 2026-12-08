@@ -5,6 +5,7 @@ using Application.Common.Interfaces.Repositories;
 using Infrastructure.Authentication;
 using Infrastructure.Persistence.Queries;
 using Infrastructure.Persistence.Repositories;
+using Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -21,6 +22,7 @@ public static class ConfigurePersistenceServices
         dataSourceBuilder.EnableDynamicJson();
         var dataSource = dataSourceBuilder.Build();
 
+        services.AddSingleton(PersonalDataProtector.FromConfiguration(configuration));
         services.AddDbContext<ApplicationDbContext>(options => options
             .UseNpgsql(
                 dataSource,

@@ -909,11 +909,15 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("varchar(255)")
+                        .HasColumnType("text")
                         .HasColumnName("email");
 
+                    b.Property<string>("EmailLookup")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("email_lookup");
+
                     b.Property<string>("FcmToken")
-                        .HasColumnType("varchar(500)")
+                        .HasColumnType("text")
                         .HasColumnName("fcm_token");
 
                     b.Property<string>("FullName")
@@ -952,9 +956,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_users_company_id");
 
-                    b.HasIndex("Email")
+                    b.HasIndex("EmailLookup")
                         .IsUnique()
-                        .HasDatabaseName("ix_users_email");
+                        .HasDatabaseName("ix_users_email_lookup");
 
                     b.HasIndex("PhotoFileId")
                         .HasDatabaseName("ix_users_photo_file_id");

@@ -32,7 +32,7 @@ public abstract class DbTestBase : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        Context = new ApplicationDbContext(options, _tenant);
+        Context = new ApplicationDbContext(options, _tenant, TestDatabase.Protector);
         _transaction = await Context.Database.BeginTransactionAsync();
 
         var company = Company.New(Unique("itest-co"));

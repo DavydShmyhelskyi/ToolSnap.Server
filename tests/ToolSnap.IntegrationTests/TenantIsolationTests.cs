@@ -37,7 +37,7 @@ public sealed class TenantIsolationTests : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        _context = new ApplicationDbContext(options, _tenant);
+        _context = new ApplicationDbContext(options, _tenant, TestDatabase.Protector);
         _transaction = await _context.Database.BeginTransactionAsync();
 
         var a = Company.New($"itest-co-a-{Guid.NewGuid():N}");

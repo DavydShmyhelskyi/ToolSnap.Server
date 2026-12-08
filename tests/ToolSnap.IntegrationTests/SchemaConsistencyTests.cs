@@ -43,7 +43,7 @@ public sealed class SchemaConsistencyTests : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        _context = new ApplicationDbContext(options, _tenant);
+        _context = new ApplicationDbContext(options, _tenant, TestDatabase.Protector);
         _transaction = await _context.Database.BeginTransactionAsync();
 
         // All test rows live in a throwaway company; the stub tenant makes the

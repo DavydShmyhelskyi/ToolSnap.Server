@@ -53,7 +53,7 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        _context = new ApplicationDbContext(options, _tenant);
+        _context = new ApplicationDbContext(options, _tenant, TestDatabase.Protector);
         _transaction = await _context.Database.BeginTransactionAsync();
 
         var company = Company.New($"itest-login-{Guid.NewGuid():N}");

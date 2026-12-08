@@ -80,6 +80,7 @@ public class ApplicationDbContextInitialiser(
         try
         {
             await dbContext.Database.MigrateAsync();
+            await EncryptPersonalDataAsync();
             await SeedAsync();
         }
         catch (Exception exception)
@@ -87,6 +88,41 @@ public class ApplicationDbContextInitialiser(
             logger.LogError(exception, "An error occurred while initialising the database.");
             throw;
         }
+    }
+
+    /// <summary>
+    /// Шифрує рядки, що були в базі до появи шифрування (SQL-міграція цього не
+    /// вміє: ключ у базу не потрапляє), і перевіряє, що ключі ті самі.
+    /// </summary>
+    private async Task EncryptPersonalDataAsync()
+    {
+        var pending = await dbContext.Users.IgnoreQueryFilters()
+            .Where(u => EF.Property<string?>(u, ApplicationDbContext.EmailLookup) == null)
+            .ToListAsync();
+
+        if (pending.Count > 0)
+        {
+            foreach (var user in pending)
+            {
+                dbContext.Entry(user).Property(u => u.Email).IsModified = true;
+                dbContext.Entry(user).Property(u => u.FcmToken).IsModified = true;
+            }
+
+            // Один SaveChanges — одна транзакція: або всі рядки, або жоден.
+            await dbContext.SaveChangesAsync();
+            dbContext.ChangeTracker.Clear();
+            logger.LogInformation("Зашифровано персональні дані користувачів: {Count}.", pending.Count);
+        }
+
+        // Із чужими ключами вхід мовчки перестав би працювати — краще не стартувати.
+        var sample = await dbContext.Users.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Select(u => new { u.Email, Lookup = EF.Property<string>(u, ApplicationDbContext.EmailLookup) })
+            .FirstOrDefaultAsync();
+
+        if (sample is not null && dbContext.Protector.Lookup(sample.Email) != sample.Lookup)
+            throw new InvalidOperationException(
+                "Encryption:LookupKey не той, яким проіндексовано email у базі.");
     }
 
     /// <summary>
@@ -323,7 +359,7 @@ public class ApplicationDbContextInitialiser(
 
         var role = await dbContext.Roles.FirstAsync(r => r.Title == RoleNames.AppDeveloper);
 
-        var existing = await dbContext.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
+        var existing = await dbContext.UsersByEmail(email).FirstOrDefaultAsync();
         if (existing is not null)
         {
             // Наявний обліковий запис компанії не перетворюється на розробника.

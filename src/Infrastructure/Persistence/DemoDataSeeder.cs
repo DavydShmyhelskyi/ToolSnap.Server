@@ -54,8 +54,7 @@ public class DemoDataSeeder(
         // інструмент»: база з кількома створеними вручну записами теж має
         // отримати демо-набір, а повторний запуск — ні.
         // Фільтр тенанта на старті порожній (немає JWT) — читаємо без нього.
-        if (await dbContext.Users.IgnoreQueryFilters()
-                .AnyAsync(u => u.Email == DemoOwnerEmail, cancellationToken))
+        if (await dbContext.UsersByEmail(DemoOwnerEmail).AnyAsync(cancellationToken))
         {
             logger.LogInformation("Демо-дані вже додано раніше — пропускаємо.");
             return;
@@ -67,8 +66,7 @@ public class DemoDataSeeder(
         // побачив би взагалі — фільтр тенанта відсіює чужу компанію.
         var adminEmail = configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local";
 
-        var admin = await dbContext.Users.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Email == adminEmail, cancellationToken);
+        var admin = await dbContext.UsersByEmail(adminEmail).FirstOrDefaultAsync(cancellationToken);
 
         var companyId = admin?.CompanyId
                         ?? (await dbContext.Companies.IgnoreQueryFilters()
@@ -126,9 +124,9 @@ public class DemoDataSeeder(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         // Адміністратор із базового сидера теж бере участь в історії.
-        var admin = await dbContext.Users.IgnoreQueryFilters()
-            .FirstAsync(u => u.Email == (configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local"),
-                cancellationToken);
+        var admin = await dbContext
+            .UsersByEmail(configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local")
+            .FirstAsync(cancellationToken);
 
         created.Add(admin);
         return created;

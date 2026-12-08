@@ -52,10 +52,9 @@ namespace Infrastructure.Persistence.Queries
         // екземпляр Role із RolesQueries, тож конфлікту ключів не виникає.
         public async Task<Option<User>> GetByEmailAsync(string email, CancellationToken cancellationToken)
         {
-            var user = await context.Users
-                .IgnoreQueryFilters()
+            var user = await context.UsersByEmail(email)
                 .Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower(), cancellationToken);
+                .FirstOrDefaultAsync(cancellationToken);
 
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }

@@ -79,6 +79,10 @@ dotnet user-secrets set "Seed:AdminPassword" "<пароль першого ад�
 dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-користувачів>" --project src/Api
 ```
 
+Потрібні ще два ключі шифрування, `Encryption:Key` та `Encryption:LookupKey` — без них API не
+запускається. Як їх створити, зберегти копію та що налаштувати на хостингу —
+[docs/security.md](docs/security.md).
+
 Перевірити, які ключі задано: `dotnet user-secrets list --project src/Api`.
 
 Обліковий запис розробника застосунку (роль `appdeveloper`, веде спільні системні

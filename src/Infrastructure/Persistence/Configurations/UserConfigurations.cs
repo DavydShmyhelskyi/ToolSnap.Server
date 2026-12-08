@@ -20,8 +20,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnType("varchar(255)")
             .IsRequired();
 
+        // Шифротекст довший за саму адресу.
         builder.Property(x => x.Email)
-            .HasColumnType("varchar(255)")
+            .HasColumnType("text")
             .IsRequired();
 
         builder.Property(x => x.PasswordHash)
@@ -29,7 +30,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired();
 
         builder.Property(x => x.FcmToken)
-            .HasColumnType("varchar(500)");
+            .HasColumnType("text");
 
         builder.Property(x => x.ConfirmedEmail)
             .IsRequired();
@@ -63,7 +64,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasForeignKey(x => x.RoleId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Unique constraint for Email
-        builder.HasIndex(x => x.Email).IsUnique();
+        // Унікальність email тримає його індекс пошуку: сама колонка зашифрована
+        // з випадковим nonce і двічі однаковою не буває.
+        builder.Property<string?>(ApplicationDbContext.EmailLookup)
+            .HasColumnType("varchar(64)");
+        builder.HasIndex(ApplicationDbContext.EmailLookup).IsUnique();
     }
 }

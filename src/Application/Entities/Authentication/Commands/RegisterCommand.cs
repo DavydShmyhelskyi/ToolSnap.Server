@@ -18,8 +18,8 @@ namespace Application.Entities.Authentication.Commands
         public required string Password { get; init; }
 
         // Реєстрація створює НОВУ компанію, а той, хто реєструється, стає її власником.
-        // Якщо назву не задано, вона виводиться з email (лишається унікальною, бо
-        // сам email унікальний глобально).
+        // Якщо назву не задано, вона виводиться з імені. Email сюди не потрапляє:
+        // назви компаній лежать у базі відкритим текстом.
         public string? CompanyName { get; init; }
     }
 
@@ -54,7 +54,7 @@ namespace Application.Entities.Authentication.Commands
             try
             {
                 var companyName = string.IsNullOrWhiteSpace(request.CompanyName)
-                    ? $"{request.Email.Trim().ToLower()} company"
+                    ? $"Компанія {request.FullName.Trim()} ({Guid.NewGuid().ToString("N")[..6]})"
                     : request.CompanyName;
 
                 var company = await companiesRepository.AddAsync(

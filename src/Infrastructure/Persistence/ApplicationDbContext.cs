@@ -16,6 +16,8 @@ using Domain.Models.ToolPhotos;
 using Domain.Models.ToolInfo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Infrastructure.Security;
 using System.Data;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -24,9 +26,32 @@ namespace Infrastructure.Persistence;
 
 public class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
-    ICurrentTenant currentTenant)
+    ICurrentTenant currentTenant,
+    PersonalDataProtector protector)
     : DbContext(options), IApplicationDbContext
 {
+    /// <summary>Тіньова колонка users.email_lookup: за нею шукають email.</summary>
+    internal const string EmailLookup = nameof(EmailLookup);
+
+    internal PersonalDataProtector Protector => protector;
+
+    /// <summary>
+    /// Користувач за email у будь-якій компанії. Порівнювати саму колонку не
+    /// можна: вона зашифрована.
+    /// </summary>
+    public IQueryable<User> UsersByEmail(string email)
+    {
+        var lookup = protector.Lookup(email);
+        return Users.IgnoreQueryFilters().Where(u => EF.Property<string>(u, EmailLookup) == lookup);
+    }
+
+    private void IndexEmails()
+    {
+        foreach (var entry in ChangeTracker.Entries<User>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
+            entry.Property(EmailLookup).CurrentValue = protector.Lookup(entry.Entity.Email);
+    }
+
     // Referenced by the generated tenant query filters. EF rebinds member access
     // on the context instance to the live context at query compilation, so every
     // context instance filters by its own request's tenant.
@@ -75,6 +100,12 @@ public class ApplicationDbContext(
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        // Персональні дані в базі лежать зашифрованими; код бачить звичайні рядки.
+        var encrypted = new ValueConverter<string, string>(
+            value => protector.Protect(value), stored => protector.Unprotect(stored));
+        modelBuilder.Entity<User>().Property(u => u.Email).HasConversion(encrypted);
+        modelBuilder.Entity<User>().Property(u => u.FcmToken).HasConversion(encrypted);
 
         // Tenant isolation, applied generically to every ITenantOwned entity:
         // required company_id column + FK + index, and a global query filter
@@ -216,6 +247,7 @@ public class ApplicationDbContext(
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampTenantOnAddedEntries();
+        IndexEmails();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -224,6 +256,7 @@ public class ApplicationDbContext(
         CancellationToken cancellationToken = default)
     {
         StampTenantOnAddedEntries();
+        IndexEmails();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
