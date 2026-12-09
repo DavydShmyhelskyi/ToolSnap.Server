@@ -327,7 +327,7 @@ internal sealed class VehiclesImport(
                 (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles(), AllowNew: true),
             new ImportColumn("model", "Модель", false, ColumnKinds.Text, "TGS 33.400",
                 "Потрібна й марка. Нова модель додасться в довідник сама."),
-            new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "доступний", "Статус зі списку.",
+            new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "в роботі", "Статус зі списку.",
                 (await statuses.GetAllAsync(cancellationToken)).Select(s => s.Title).Titles()),
             new ImportColumn("plateNumber", "Держномер", false, ColumnKinds.Text, "AA1234BB",
                 "За ним знаходимо наявну одиницю. Без номера потрібен VIN."),

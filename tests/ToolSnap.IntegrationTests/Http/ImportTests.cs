@@ -53,6 +53,11 @@ public class ImportTests(ApiFactory factory)
         Assert.Contains(brand, tools.Columns.Single(c => c.Key == "brand").Choices!);
         Assert.Contains("доступний", tools.Columns.Single(c => c.Key == "status").Choices!);
         Assert.Contains("склад", schemas.Types.Single(t => t.Type == "locations").Columns.Single(c => c.Key == "type").Choices!);
+
+        // Приклад у шаблоні має бути значенням зі списку: його копіюють у свої файли.
+        Assert.All(schemas.Types.SelectMany(t => t.Columns.Select(c => (t.Type, Column: c)))
+                .Where(x => !x.Column.AllowNew && x.Column.Choices is { Count: > 0 }),
+            x => Assert.Contains(x.Column.Example, x.Column.Choices!, StringComparer.OrdinalIgnoreCase));
     }
 
     [Fact]
