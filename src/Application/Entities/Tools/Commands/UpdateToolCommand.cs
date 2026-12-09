@@ -19,11 +19,14 @@ namespace Application.Entities.Tools.Commands
         public string? SerialNumber { get; init; }
         /// <summary><c>null</c> — залишити поточну ціну.</summary>
         public decimal? Price { get; init; }
+        /// <summary><c>null</c> — залишити поточний статус.</summary>
+        public Guid? ToolStatusId { get; init; }
     }
 
     public class UpdateToolCommandHandler(
         IToolsQueries toolsQueries,
         IModelResolver modelResolver,
+        IToolStatusQueries toolStatusQueries,
         IToolsRepository repository)
         : IRequestHandler<UpdateToolCommand, Either<ToolException, Tool>>
     {
@@ -38,6 +41,11 @@ namespace Application.Entities.Tools.Commands
                 return new ToolNotFoundException(toolId);
 
             var entity = tool.Match(t => t, () => throw new InvalidOperationException());
+
+            // Статус, як і в окремій зміні статусу, має існувати в довіднику компанії.
+            if (request.ToolStatusId is { } statusId
+                && (await toolStatusQueries.GetByIdAsync(new ToolStatusId(statusId), cancellationToken)).IsNone)
+                return new ToolStatusNotFoundForToolException(new ToolStatusId(statusId));
 
             // Тип інструмента живе на моделі: беремо присланий або той, що вже є.
             var toolTypeId = request.ToolTypeId.HasValue
@@ -67,6 +75,8 @@ namespace Application.Entities.Tools.Commands
             try
             {
                 entity.Update(model.Id, request.SerialNumber, request.Price ?? entity.Price);
+                if (request.ToolStatusId is { } statusId)
+                    entity.ChangeStatus(new ToolStatusId(statusId));
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)

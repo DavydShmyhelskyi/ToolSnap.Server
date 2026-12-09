@@ -211,7 +211,8 @@ namespace Api.Controllers
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
                 SerialNumber = request.SerialNumber,
-                Price = request.Price
+                Price = request.Price,
+                ToolStatusId = request.ToolStatusId
             };
 
             var result = await sender.Send(command, cancellationToken);
