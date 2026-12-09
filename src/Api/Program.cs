@@ -38,6 +38,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     };
 });
 
+builder.Services.AddSingleton(new Application.Common.Settings.AdminLoginSettings
+{
+    AllowPassword = builder.Configuration.GetValue<bool?>("AdminLogin:AllowPassword")
+                    ?? builder.Environment.IsDevelopment()
+});
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
 builder.Services.AddToolSnapRateLimits();
 builder.Services.AddControllers();

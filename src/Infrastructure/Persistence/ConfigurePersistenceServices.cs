@@ -42,6 +42,8 @@ public static class ConfigurePersistenceServices
         //Auth jwt
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
+        services.AddScoped<AdminLoginRepository>();
+        services.AddScoped<IAdminLoginRepository>(provider => provider.GetRequiredService<AdminLoginRepository>());
         services.AddScoped<SubscriptionRepository>();
         services.AddScoped<ISubscriptionRepository>(provider => provider.GetRequiredService<SubscriptionRepository>());
         services.AddScoped<NotificationOutbox>();

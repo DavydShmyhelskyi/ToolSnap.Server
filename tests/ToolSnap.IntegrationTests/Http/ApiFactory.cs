@@ -39,6 +39,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:DemoData", "false");
         // Підписку перевіряють окремі тести; решта працює з компаніями без оплати.
         builder.UseSetting("Subscription:Enforce", "false");
+        // Решта тестів входять у панель паролем; вхід за кодом перевіряє окремий тест.
+        builder.UseSetting("AdminLogin:AllowPassword", "true");
         // Усі тести йдуть з однієї «адреси»; самі обмеження перевіряє окремий тест.
         builder.UseSetting("RateLimits:LoginPerMinute", "100000");
         builder.UseSetting("RateLimits:RegisterPerHour", "100000");

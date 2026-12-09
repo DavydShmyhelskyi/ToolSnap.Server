@@ -1162,6 +1162,66 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("tools", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Users.AdminLoginRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Browser")
+                        .IsRequired()
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("browser");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_admin_login_requests");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_admin_login_requests_code_hash")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_admin_login_requests_expires_at");
+
+                    b.ToTable("admin_login_requests", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Users.User", b =>
                 {
                     b.Property<Guid>("Id")

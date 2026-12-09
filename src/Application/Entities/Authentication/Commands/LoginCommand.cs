@@ -2,6 +2,7 @@ using Domain.Models.Roles;
 using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -29,7 +30,8 @@ namespace Application.Entities.Authentication.Commands
         IUsersQueries usersQueries,
         IRolesQueries rolesQueries,
         SessionIssuer sessionIssuer,
-        ISubscriptionAccess subscription)
+        ISubscriptionAccess subscription,
+        AdminLoginSettings adminLogin)
         : IRequestHandler<LoginCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
@@ -55,6 +57,10 @@ namespace Application.Entities.Authentication.Commands
                 return new RoleNotFoundForAuthenticationException(user.RoleId);
 
             var roleName = roleOption.Match(r => r.Title, () => "User");
+
+            // На хостингу в панель входять за кодом із застосунку, а не паролем.
+            if (request.Client == SessionClients.Admin && !adminLogin.AllowPassword)
+                return new AdminPasswordLoginDisabledException();
 
             // Адмін-панель — лише для замовника й адміністратора.
             if (request.Client == SessionClients.Admin

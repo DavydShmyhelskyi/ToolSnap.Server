@@ -21,6 +21,7 @@ public partial class ApplicationDbContext
     public DbSet<SyncAction> SyncActions { get; set; }
     public DbSet<Domain.Models.Notifications.NotificationOutboxItem> NotificationOutbox { get; set; }
     public DbSet<Domain.Models.Subscriptions.Subscription> Subscriptions { get; set; }
+    public DbSet<Domain.Models.Users.AdminLoginRequest> AdminLoginRequests { get; set; }
     public DbSet<Domain.Models.Subscriptions.Payment> Payments { get; set; }
 
     private void RecordSyncChanges()

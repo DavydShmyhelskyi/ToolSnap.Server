@@ -9,6 +9,15 @@ namespace Api.Security
         public const string Login = "login";
         public const string Register = "register";
 
+        /// <summary>Панель просить код: нечасто.</summary>
+        public const string AdminCode = "admin-code";
+
+        /// <summary>Панель питає, чи підтвердили (раз на кілька секунд упродовж двох хвилин).</summary>
+        public const string AdminPoll = "admin-poll";
+
+        /// <summary>Застосунок вводить код: перебір неможливий.</summary>
+        public const string AdminLookup = "admin-lookup";
+
         public static void AddToolSnapRateLimits(this IServiceCollection services) =>
             services.AddRateLimiter(options =>
             {
@@ -25,6 +34,9 @@ namespace Api.Security
 
                 options.AddPerAddress(Login, "RateLimits:LoginPerMinute", 10, TimeSpan.FromMinutes(1));
                 options.AddPerAddress(Register, "RateLimits:RegisterPerHour", 5, TimeSpan.FromHours(1));
+                options.AddPerAddress(AdminCode, "RateLimits:AdminCodePerMinute", 6, TimeSpan.FromMinutes(1));
+                options.AddPerAddress(AdminPoll, "RateLimits:AdminPollPerMinute", 60, TimeSpan.FromMinutes(1));
+                options.AddPerAddress(AdminLookup, "RateLimits:AdminLookupPer10Minutes", 8, TimeSpan.FromMinutes(10));
             });
 
         private static void AddPerAddress(
