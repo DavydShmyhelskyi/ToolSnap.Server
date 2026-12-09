@@ -99,6 +99,54 @@ public class ImportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Skip_invalid_imports_only_the_valid_rows_and_reports_the_rest()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var good = Unique("loc-ok");
+        var rows = new[]
+        {
+            Row(2, ("name", good), ("type", "склад"), ("latitude", "50.45"), ("longitude", "30.52")),
+            Row(3, ("name", Unique("loc-bad")), ("type", "не існує"), ("latitude", "50"), ("longitude", "30")),
+            Row(4, ("name", Unique("loc-nocoords")), ("type", "склад"), ("address", "Десь"))
+        };
+
+        var preview = await (await client.PostAsJsonAsync("import/locations/preview",
+            new ImportRequestDto(null, null, rows, true))).ReadAsync<ImportResultDto>();
+        Assert.False(preview.Applied);
+        Assert.Equal(1, preview.Created);
+        Assert.Equal([3, 4], preview.Errors.Select(e => e.Row).Order().ToArray());
+        Assert.Empty(await (await client.GetAsync("locations")).ReadAsync<List<LocationDto>>());
+
+        var result = await (await client.PostAsJsonAsync("import/locations/commit",
+            new ImportRequestDto(null, Hash(), rows, true))).ReadAsync<ImportResultDto>();
+        var saved = await (await client.GetAsync("locations")).ReadAsync<List<LocationDto>>();
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Created);
+        Assert.Equal([3, 4], result.Errors.Select(e => e.Row).Order().ToArray());
+        Assert.Contains("Координати не визначено", result.Errors.Single(e => e.Row == 4).Message);
+        Assert.Equal([good], saved.Select(l => l.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task Skip_invalid_saves_nothing_when_every_row_is_invalid_and_the_default_stays_all_or_nothing()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var bad = Row(2, ("name", Unique("loc-bad")), ("type", "не існує"), ("latitude", "1"), ("longitude", "1"));
+        var good = Row(3, ("name", Unique("loc-ok")), ("type", "склад"), ("latitude", "1"), ("longitude", "1"));
+
+        var allBad = await (await client.PostAsJsonAsync("import/locations/commit",
+            new ImportRequestDto(null, Hash(), [bad], true))).ReadAsync<ImportResultDto>();
+        var strict = await ResultAsync(await PostAsync(client, "locations", "commit", null, Hash(), bad, good));
+
+        Assert.False(allBad.Applied);
+        Assert.False(strict.Applied);
+        Assert.Empty(await (await client.GetAsync("locations")).ReadAsync<List<LocationDto>>());
+    }
+
+    [Fact]
     public async Task Skip_leaves_existing_records_and_update_changes_them()
     {
         var company = await TestCompany.RegisterAsync(factory);

@@ -65,22 +65,29 @@ internal sealed class LocationsImport(
             new ImportColumn("type", "Тип", false, ColumnKinds.Choice, "склад",
                 "Тип локації зі списку. Якщо не вказано, буде «склад».",
                 (await locationTypes.GetAllAsync(cancellationToken)).Select(t => t.Title).Titles()),
-            new ImportColumn("address", "Адреса", false, ColumnKinds.Text, "Київ, вул. Богатирська, 1", "Необов'язково."),
-            new ImportColumn("latitude", "Широта", true, ColumnKinds.Number, "50.5012",
-                "Градуси від -90 до 90, крапка або кома як роздільник."),
-            new ImportColumn("longitude", "Довгота", true, ColumnKinds.Number, "30.4651",
-                "Градуси від -180 до 180."),
+            new ImportColumn("address", "Адреса", false, ColumnKinds.Text, "Київ, вул. Богатирська, 1",
+                "Необов'язково, якщо вказано координати. Без координат панель сама визначить їх за адресою."),
+            new ImportColumn("latitude", "Широта", false, ColumnKinds.Number, "50.5012",
+                "Необов'язково, якщо є адреса. Градуси від -90 до 90, крапка або кома як роздільник."),
+            new ImportColumn("longitude", "Довгота", false, ColumnKinds.Number, "30.4651",
+                "Необов'язково, якщо є адреса. Градуси від -180 до 180."),
             new ImportColumn("active", "Активна", false, ColumnKinds.Bool, "так", "«так» (типово) або «ні».")
         ]);
+
+    // Панель сама підставляє координати за адресою; якщо їх усе ж немає, адреса не знайдена.
+    private static string NoCoordinates(string? address) => address is null
+        ? "Вкажіть широту й довготу або адресу, за якою їх можна визначити."
+        : "Координати не визначено: вкажіть широту й довготу або уточніть адресу.";
 
     public async Task<RowOutcome> ApplyAsync(ImportRow row, ImportMode mode, CancellationToken cancellationToken)
     {
         var name = ImportCells.RequiredText(row, "name", "Назва");
         var typeTitle = ImportCells.Text(row, "type") ?? "склад";
+        var address = ImportCells.Text(row, "address");
         var latitude = ImportCells.Number(row, "latitude", "Широта")
-                       ?? throw new ImportException("Не заповнено «Широта».", "latitude");
+                       ?? throw new ImportException(NoCoordinates(address), "latitude");
         var longitude = ImportCells.Number(row, "longitude", "Довгота")
-                        ?? throw new ImportException("Не заповнено «Довгота».", "longitude");
+                        ?? throw new ImportException(NoCoordinates(address), "longitude");
         if (latitude is < -90 or > 90) throw new ImportException("«Широта» має бути від -90 до 90.", "latitude");
         if (longitude is < -180 or > 180) throw new ImportException("«Довгота» має бути від -180 до 180.", "longitude");
         var active = ImportCells.Flag(row, "active", "Активна");
@@ -88,7 +95,6 @@ internal sealed class LocationsImport(
         var type = (await locationTypes.GetByTitleAsync(typeTitle.Lower(), cancellationToken))
             .MatchUnsafe(t => t, () => null)
             ?? throw new ImportException($"Типу локації «{typeTitle}» немає в довіднику.", "type");
-        var address = ImportCells.Text(row, "address");
 
         var existing = (await locations.GetByTitleAsync(name, cancellationToken)).MatchUnsafe(l => l, () => null);
         if (existing is null)

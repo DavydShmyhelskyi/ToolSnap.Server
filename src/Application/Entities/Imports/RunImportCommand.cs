@@ -29,6 +29,12 @@ public record RunImportCommand : IRequest<Either<ImportRequestException, ImportR
     public ImportMode Mode { get; init; } = ImportMode.Skip;
     public bool Commit { get; init; }
 
+    /// <summary>
+    /// Імпортувати лише коректні рядки: помилкові пропускаються й повертаються в звіті.
+    /// Типово (false) будь-яка помилка скасовує весь імпорт.
+    /// </summary>
+    public bool SkipInvalid { get; init; }
+
     /// <summary>SHA-256 файлу (hex): за ним повторний імпорт того самого файлу розпізнається.</summary>
     public string? FileHash { get; init; }
 }
@@ -126,7 +132,10 @@ public class RunImportCommandHandler(
             if (outcome.Note is not null) notes.Add(outcome.Note);
         }
 
-        if (!request.Commit || errors.Count > 0)
+        // Режим «лише коректні рядки» зберігає придатні рядки навіть за наявності помилок,
+        // але якщо придатних немає зовсім, зберігати нічого.
+        var nothingToSave = created + updated + skipped == 0;
+        if (!request.Commit || (errors.Count > 0 && (!request.SkipInvalid || nothingToSave)))
         {
             outer.Rollback();
             dbContext.ClearTracked();
@@ -138,7 +147,7 @@ public class RunImportCommandHandler(
             ImportBatch.New(userId.Value, request.Type, hash!, request.Mode.ToString(), created, updated, skipped),
             cancellationToken);
         outer.Commit();
-        return new ImportResult(true, false, created, updated, skipped, [], notes);
+        return new ImportResult(true, false, created, updated, skipped, errors, notes);
     }
 }
 

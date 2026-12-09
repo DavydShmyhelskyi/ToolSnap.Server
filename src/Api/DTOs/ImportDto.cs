@@ -6,7 +6,12 @@ namespace Api.DTOs
 
     /// <param name="Mode"><c>skip</c> (типово) або <c>update</c>.</param>
     /// <param name="FileHash">SHA-256 файлу (hex): потрібен для справжнього імпорту.</param>
-    public record ImportRequestDto(string? Mode, string? FileHash, IReadOnlyList<ImportRowDto>? Rows);
+    /// <param name="SkipInvalid">
+    /// <c>true</c> — імпортувати лише коректні рядки, а помилкові пропустити й повернути в звіті.
+    /// Типово (<c>false</c>) будь-яка помилка скасовує весь імпорт.
+    /// </param>
+    public record ImportRequestDto(
+        string? Mode, string? FileHash, IReadOnlyList<ImportRowDto>? Rows, bool SkipInvalid = false);
 
     public record ImportColumnDto(
         string Key, string Title, bool Required, string Kind, string Example, string Help, IReadOnlyList<string>? Choices,

@@ -67,6 +67,7 @@ namespace Api.Controllers
                 Rows = request.Rows.Select(r => new ImportRow(r.Row, r.Cells!)).ToList(),
                 Mode = mode.Value,
                 Commit = commit,
+                SkipInvalid = request.SkipInvalid,
                 FileHash = request.FileHash
             }, cancellationToken);
 
