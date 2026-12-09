@@ -1,67 +1,61 @@
-# ToolSnap — Backend API
+# ToolSnap — серверна частина (API)
 
-ToolSnap is a backend service designed for managing, issuing, and returning tools within an enterprise.  
-The system is built using **ASP.NET Core**, **Entity Framework Core**, **JWT authentication**, and follows clean, maintainable architectural principles.
+ToolSnap — система обліку інструментів і техніки для підприємства: видача й повернення
+інструменту з фотофіксацією, розпізнавання за фото (Google Gemini), історія дій, геолокація,
+облік автопарку (техніка, причепи, пальне, обслуговування), кілька компаній в одній системі,
+синхронізація для роботи без зв'язку.
 
----
+Це серверний репозиторій. Клієнти:
 
-## 🚀 Features
-- User authentication (JWT)
-- Tool issuing and returning workflows
-- Photo documentation for tool operations
-- Geolocation tracking linked to user actions
-- Tool dictionary management (types, brands, models)
-- Operation history and auditing
-- REST API with Swagger/OpenAPI documentation
+- веб-панель адміністратора — репозиторій `ToolSnap.AdminReact`;
+- мобільний застосунок на Flutter — репозиторій `ToolSnap.Flutter`.
 
----
+## Скріншоти
 
-## 🛠 Tech Stack
-- **ASP.NET Core 8 Web API**
-- **Entity Framework Core**
-- **MediatR**
-- **FluentValidation**
-- **JWT Authentication**
-- **Swagger / OpenAPI**
+> Додайте знімки екрана в `docs/screenshots/` і підключіть їх тут.
 
-### 🗄 Database
-- **PostgreSQL**
-- Runs inside **Docker** to ensure consistent development environments.
+| Огляд (панель) | Імпорт з Excel | Застосунок: видача інструменту |
+|---|---|---|
+| _скріншот_ | _скріншот_ | _скріншот_ |
 
----
+## Можливості
 
-## 🐳 Docker + PostgreSQL
+- вхід за email, телефоном чи іменем; окремі сесії для кожного пристрою; вхід у панель за кодом із телефону;
+- ролі (власник, адміністратор, працівник, розробник застосунку) та ізоляція даних між компаніями;
+- підписка компанії з обмеженим режимом після завершення;
+- видача, повернення, передача інструменту, пошкодження, відповідальність, оцінка вартості;
+- розпізнавання інструменту на фото (Gemini);
+- модуль техніки: автомобілі, спецтехніка, причепи, пальне, обслуговування, документи;
+- статистика в «Огляді», імпорт даних з Excel;
+- push-сповіщення (Firebase), синхронізація для роботи без зв'язку.
 
-The backend uses PostgreSQL running inside a Docker container.
+## Технології
 
-Example command to start a local database instance:
+ASP.NET Core 10, Clean Architecture + CQRS (MediatR), FluentValidation, Entity Framework Core 10,
+PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admin SDK.
+
+## Швидкий старт
+
+1. Встановіть .NET SDK 10 і Docker.
+2. Запустіть PostgreSQL:
 
 ```bash
 docker run --name toolsnap-db \
-  -e POSTGRES_PASSWORD=yourpassword \
+  -e POSTGRES_PASSWORD=<ваш пароль> \
   -e POSTGRES_USER=postgres \
   -e POSTGRES_DB=toolsnap-db \
   -p 5432:5432 \
-  -d postgres:latest
+  -d postgres:17
 ```
 
-> Replace `yourpassword` with your local database password.  
-> Real secrets should be stored via environment variables or Secret Manager, not inside source code.
-
----
-
-## ▶️ Run the Project
+3. Задайте секрети розробки (розділ нижче) і запустіть API:
 
 ```bash
 dotnet restore
-dotnet ef database update
-dotnet run
+dotnet run --project src/Api --launch-profile https
 ```
 
-Swagger UI:  
-➡ **https://localhost:7062/swagger**
-
----
+Міграції застосовуються самі під час старту. Swagger UI: https://localhost:7062/swagger
 
 ## 🔐 Секрети для розробки
 
@@ -121,13 +115,15 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Po
 У продакшні ті самі ключі задаються змінними середовища з подвійним підкресленням,
 наприклад `ConnectionStrings__DefaultConnection`, `Jwt__Secret`, `GeminiSettings__ApiKey`.
 
-## 📁 Project Structure
-- `Api/` — Controllers, DTOs, application configuration  
-- `Application/` — CQRS logic, business processes, validation  
-- `Domain/` — Domain entities and core rules  
-- `Infrastructure/` — PostgreSQL context, EF Core migrations, repositories  
+## Структура
 
----
+- `src/Api/` — контролери, DTO, налаштування застосунку, фільтри безпеки;
+- `src/Application/` — CQRS-команди й запити, валідація, правила;
+- `src/Domain/` — сутності та їхні правила;
+- `src/Infrastructure/` — PostgreSQL, міграції EF Core, репозиторії, фонові завдання, Firebase;
+- `tests/` — інтеграційні тести;
+- `docs/` — безпека, офлайн-режим, Firebase, iOS, проєктування модулів.
 
-## 📄 License
-This project is intended for learning, research, and demonstration purposes.
+## Ліцензія
+
+MIT — див. файл [LICENSE](LICENSE).
