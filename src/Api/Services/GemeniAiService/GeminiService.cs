@@ -152,10 +152,6 @@ public class GeminiService
                 MimeType = GetMimeType(p.FileName),
                 FileName = p.FileName
             })
-            .Select(image => DetectionImageOptimizer.Optimize(
-                image,
-                _settings.MaxImageDimension,
-                _settings.ImageJpegQuality))
             .ToList();
 
         var request = new ChatWithImagesRequest

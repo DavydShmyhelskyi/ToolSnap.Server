@@ -284,6 +284,7 @@ namespace Api.Controllers
 
         /// <summary>Додає фото пошкодження до повернення, оформленого як пошкоджене.</summary>
         [HttpPost("{id:guid}/damage-photo")]
+        [ImageUpload]
         [AllowWhenRestricted]
         [Authorize]
         [Consumes("multipart/form-data")]

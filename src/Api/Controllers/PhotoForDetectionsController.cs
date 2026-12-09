@@ -1,3 +1,4 @@
+using Api.Security;
 ﻿using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
@@ -85,6 +86,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
+        [ImageUpload]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(PhotoForDetectionDto), StatusCodes.Status201Created)]

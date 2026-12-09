@@ -242,6 +242,7 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
         [HttpPost("with-assignment")]
+        [ImageUpload]
         [RequireSelf(Body = "UserId")]
         [Authorize]
         [Consumes("multipart/form-data")]

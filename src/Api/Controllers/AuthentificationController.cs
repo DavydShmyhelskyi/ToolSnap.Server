@@ -236,6 +236,7 @@ namespace Api.Controllers
 
         /// <summary>Завантажити або замінити фото профілю.</summary>
         [HttpPost("profile/photo")]
+        [ImageUpload]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(StatusCodes.Status200OK)]

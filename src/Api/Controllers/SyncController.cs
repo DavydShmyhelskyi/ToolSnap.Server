@@ -149,6 +149,16 @@ namespace Api.Controllers
             try
             {
                 result = source.Select(a => a.ToAction()).ToList();
+                foreach (var file in result.SelectMany(a => a.Files))
+                {
+                    if (ImageFiles.Check(file.Content.AsSpan(0, Math.Min(12, file.Content.Length)), file.Content.Length)
+                        is { } fileProblem)
+                    {
+                        problem = fileProblem;
+                        return false;
+                    }
+                }
+
                 return true;
             }
             catch (Exception ex) when (ex is FormatException or ArgumentNullException)
