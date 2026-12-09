@@ -388,3 +388,6 @@ backups/
 
 # Локальні налаштування Claude Code
 .claude/settings.local.json
+
+# Журнал локального запуску API
+api-run.log
