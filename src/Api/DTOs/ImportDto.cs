@@ -9,10 +9,11 @@ namespace Api.DTOs
     public record ImportRequestDto(string? Mode, string? FileHash, IReadOnlyList<ImportRowDto>? Rows);
 
     public record ImportColumnDto(
-        string Key, string Title, bool Required, string Kind, string Example, string Help, IReadOnlyList<string>? Choices)
+        string Key, string Title, bool Required, string Kind, string Example, string Help, IReadOnlyList<string>? Choices,
+        bool AllowNew)
     {
         public static ImportColumnDto From(ImportColumn c) =>
-            new(c.Key, c.Title, c.Required, c.Kind, c.Example, c.Help, c.Choices);
+            new(c.Key, c.Title, c.Required, c.Kind, c.Example, c.Help, c.Choices, c.AllowNew);
     }
 
     public record ImportSchemaDto(

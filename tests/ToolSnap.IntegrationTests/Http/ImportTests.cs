@@ -26,6 +26,10 @@ public class ImportTests(ApiFactory factory)
     private static async Task<ImportResultDto> ResultAsync(HttpResponseMessage response) =>
         await response.ReadAsync<ImportResultDto>();
 
+    // Мінімальний рядок інструмента: з унікальним серійним номером.
+    private static ImportRowDto ToolRow(int number, string? serial = null, params (string Key, string? Value)[] more) =>
+        Row(number, [("toolType", "дриль"), ("status", "доступний"), ("serialNumber", serial ?? Unique("sn")), .. more]);
+
     private static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..18];
 
     [Fact]
@@ -37,7 +41,7 @@ public class ImportTests(ApiFactory factory)
 
         var schemas = await (await company.Client.GetAsync("import/schemas")).ReadAsync<ImportSchemasDto>();
 
-        Assert.Equal(["tools", "locations", "workers", "brands", "tool-types", "models"],
+        Assert.Equal(["tools", "locations", "workers"],
             schemas.Types.Select(t => t.Type).ToArray());
         Assert.True(schemas.MaxRows > 0 && schemas.MaxFileMegabytes > 0);
         Assert.All(schemas.Types, t =>
@@ -56,24 +60,19 @@ public class ImportTests(ApiFactory factory)
     {
         var company = await TestCompany.RegisterAsync(factory);
         var client = company.Client;
-        var rows = new[]
-        {
-            Row(2, ("title", Unique("brand-a"))),
-            Row(3, ("title", Unique("brand-b")))
-        };
+        var rows = new[] { ToolRow(2), ToolRow(3) };
 
-        var preview = await ResultAsync(await PostAsync(client, "brands", "preview", null, null, rows));
-        var after = await (await client.GetAsync("brands")).ReadAsync<List<BrandDto>>();
-        var hash = Hash();
-        var committed = await ResultAsync(await PostAsync(client, "brands", "commit", null, hash, rows));
-        var saved = await (await client.GetAsync("brands")).ReadAsync<List<BrandDto>>();
+        var preview = await ResultAsync(await PostAsync(client, "tools", "preview", null, null, rows));
+        var before = await (await client.GetAsync("tools")).ReadAsync<List<ToolDto>>();
+        var committed = await ResultAsync(await PostAsync(client, "tools", "commit", null, Hash(), rows));
+        var saved = await (await client.GetAsync("tools")).ReadAsync<List<ToolDto>>();
 
         Assert.False(preview.Applied);
         Assert.Equal(2, preview.Created);
-        Assert.DoesNotContain(after, b => rows.Any(r => r.Cells!["title"] == b.Title));
+        Assert.Empty(before);
         Assert.True(committed.Applied);
         Assert.Equal((2, 0, 0), (committed.Created, committed.Updated, committed.Skipped));
-        Assert.All(rows, r => Assert.Contains(saved, b => b.Title == r.Cells!["title"]!.ToLowerInvariant()));
+        Assert.All(rows, r => Assert.Contains(saved, t => t.SerialNumber == r.Cells!["serialNumber"]));
     }
 
     [Fact]
@@ -146,24 +145,31 @@ public class ImportTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Models_and_tools_resolve_brand_and_model_from_the_dictionaries()
+    public async Task Missing_type_brand_and_model_are_created_together_with_the_tool()
     {
         var company = await TestCompany.RegisterAsync(factory);
         var client = company.Client;
+        var type = Unique("type");
         var brand = Unique("brand");
-        (await PostAsync(client, "brands", "commit", null, Hash(), Row(2, ("title", brand)))).EnsureSuccessStatusCode();
         var model = Unique("model");
 
-        var models = await ResultAsync(await PostAsync(client, "models", "commit", null, Hash(),
-            Row(2, ("title", model), ("brand", brand), ("toolType", "дриль"))));
-        var tools = await ResultAsync(await PostAsync(client, "tools", "preview", null, null,
-            Row(2, ("toolType", "дриль"), ("brand", brand), ("model", model), ("status", "доступний"), ("serialNumber", Unique("sn"))),
-            Row(3, ("toolType", "дриль"), ("brand", brand), ("model", "немає такої"), ("status", "доступний")),
-            Row(4, ("toolType", "дриль"), ("model", model), ("status", "доступний"))));
+        var preview = await ResultAsync(await PostAsync(client, "tools", "preview", null, null,
+            Row(2, ("toolType", type), ("brand", brand), ("model", model), ("status", "доступний"))));
+        var brandsBefore = await (await client.GetAsync("brands")).ReadAsync<List<BrandDto>>();
+        var committed = await ResultAsync(await PostAsync(client, "tools", "commit", null, Hash(),
+            Row(2, ("toolType", type), ("brand", brand), ("model", model), ("status", "доступний")),
+            Row(3, ("toolType", type), ("brand", brand), ("model", model), ("status", "доступний"))));
+        var brands = await (await client.GetAsync("brands")).ReadAsync<List<BrandDto>>();
+        var models = await (await client.GetAsync("models")).ReadAsync<List<ModelDto>>();
+        var noBrand = await ResultAsync(await PostAsync(client, "tools", "preview", null, null,
+            Row(2, ("toolType", type), ("model", model), ("status", "доступний"))));
 
-        Assert.Equal(1, models.Created);
-        Assert.Equal(1, tools.Created);
-        Assert.Equal([3, 4], tools.Errors.Select(e => e.Row).ToArray());
+        Assert.Equal(1, preview.Created);
+        Assert.DoesNotContain(brandsBefore, b => b.Title == brand.ToLowerInvariant());
+        Assert.Equal(2, committed.Created);
+        Assert.Single(brands.Where(b => b.Title == brand.ToLowerInvariant()));
+        Assert.Single(models.Where(m => m.Title == model.ToLowerInvariant()));
+        Assert.Equal("brand", Assert.Single(noBrand.Errors).Column);
     }
 
     [Fact]
@@ -174,9 +180,9 @@ public class ImportTests(ApiFactory factory)
         var username = Unique("worker");
 
         var preview = await ResultAsync(await PostAsync(client, "workers", "preview", null, null,
-            Row(2, ("fullName", "Петро Іваненко"), ("username", username), ("role", "worker"))));
+            Row(2, ("fullName", "Петро Іваненко"), ("username", username))));
         var result = await ResultAsync(await PostAsync(client, "workers", "commit", null, Hash(),
-            Row(2, ("fullName", "Петро Іваненко"), ("username", username), ("role", "worker"), ("phone", $"050{Random.Shared.Next(1000000, 9999999)}"))));
+            Row(2, ("fullName", "Петро Іваненко"), ("username", username), ("role", "працівник"), ("phone", $"050{Random.Shared.Next(1000000, 9999999)}"))));
 
         Assert.True(result.Applied, string.Join("; ", result.Errors.Select(e => $"{e.Row}/{e.Column}: {e.Message}")));
         var note = Assert.Single(result.Notes);
@@ -193,7 +199,7 @@ public class ImportTests(ApiFactory factory)
     {
         var company = await TestCompany.RegisterAsync(factory);
         var (_, admin) = await company.AddUserAsync("admin");
-        var row = Row(2, ("fullName", "Нова Адмінка"), ("username", Unique("adm")), ("role", "admin"));
+        var row = Row(2, ("fullName", "Нова Адмінка"), ("username", Unique("adm")), ("role", "адміністратор"));
 
         var byAdmin = await ResultAsync(await PostAsync(admin, "workers", "preview", null, null, row));
         var byOwner = await ResultAsync(await PostAsync(company.Client, "workers", "preview", null, null, row));
@@ -208,17 +214,16 @@ public class ImportTests(ApiFactory factory)
         var company = await TestCompany.RegisterAsync(factory);
         var client = company.Client;
         var hash = Hash();
-        var rows = new[] { Row(2, ("title", Unique("brand"))) };
+        var rows = new[] { ToolRow(2) };
 
-        var first = await ResultAsync(await PostAsync(client, "brands", "commit", null, hash, rows));
-        var second = await ResultAsync(await PostAsync(client, "brands", "commit", null, hash, rows));
+        var first = await ResultAsync(await PostAsync(client, "tools", "commit", null, hash, rows));
+        var second = await ResultAsync(await PostAsync(client, "tools", "commit", null, hash, rows));
 
         Assert.True(first.Applied);
         Assert.False(second.Applied);
         Assert.True(second.AlreadyImported);
         Assert.Equal(1, second.Created);
-        Assert.Single((await (await client.GetAsync("brands")).ReadAsync<List<BrandDto>>())
-            .Where(b => b.Title == rows[0].Cells!["title"]!.ToLowerInvariant()));
+        Assert.Single(await (await client.GetAsync("tools")).ReadAsync<List<ToolDto>>());
     }
 
     [Fact]
@@ -227,14 +232,14 @@ public class ImportTests(ApiFactory factory)
         var company = await TestCompany.RegisterAsync(factory);
         var client = company.Client;
 
-        var result = await ResultAsync(await PostAsync(client, "brands", "preview", null, null,
-            Row(2, ("title", "=HYPERLINK(\"http://evil\")")),
-            Row(3, ("title", "+cmd|' /C calc'!A0")),
-            Row(4, ("title", "@SUM(1+1)")),
-            Row(5, ("title", "-2+3")),
-            Row(6, ("title", new string('a', 600))),
-            Row(7, ("title", "Нормальний")),
-            Row(8, ("title", "bad\u0007bell"))));
+        var result = await ResultAsync(await PostAsync(client, "tools", "preview", null, null,
+            Row(2, ("toolType", "=HYPERLINK(\"http://evil\")"), ("status", "доступний")),
+            Row(3, ("toolType", "+cmd|' /C calc'!A0"), ("status", "доступний")),
+            Row(4, ("toolType", "@SUM(1+1)"), ("status", "доступний")),
+            Row(5, ("toolType", "-2+3"), ("status", "доступний")),
+            Row(6, ("toolType", new string('a', 600)), ("status", "доступний")),
+            Row(7, ("toolType", "Нормальний"), ("status", "доступний")),
+            Row(8, ("toolType", "bad\u0007bell"), ("status", "доступний"))));
         var location = await ResultAsync(await PostAsync(client, "locations", "preview", null, null,
             Row(2, ("name", Unique("south")), ("type", "склад"), ("latitude", "-33.86"), ("longitude", "-70.6"))));
 
@@ -251,12 +256,12 @@ public class ImportTests(ApiFactory factory)
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = company.Client.DefaultRequestHeaders.Authorization;
 
-        var tooMany = await PostAsync(client, "brands", "preview", null, null,
-            Enumerable.Range(2, 4).Select(i => Row(i, ("title", $"b{i}"))).ToArray());
-        var empty = await PostAsync(company.Client, "brands", "preview", null, null);
-        var unknown = await PostAsync(company.Client, "nothing", "preview", null, null, Row(2, ("title", "x")));
-        var noHash = await PostAsync(company.Client, "brands", "commit", null, null, Row(2, ("title", "x")));
-        var badMode = await PostAsync(company.Client, "brands", "preview", "overwrite", null, Row(2, ("title", "x")));
+        var tooMany = await PostAsync(client, "tools", "preview", null, null,
+            Enumerable.Range(2, 4).Select(i => ToolRow(i)).ToArray());
+        var empty = await PostAsync(company.Client, "tools", "preview", null, null);
+        var unknown = await PostAsync(company.Client, "brands", "preview", null, null, ToolRow(2));
+        var noHash = await PostAsync(company.Client, "tools", "commit", null, null, ToolRow(2));
+        var badMode = await PostAsync(company.Client, "tools", "preview", "overwrite", null, ToolRow(2));
 
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
@@ -300,17 +305,15 @@ public class ImportTests(ApiFactory factory)
             .ReadAsync<AuthenticationResponseDto>();
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", owner.AccessToken);
-        var row = Row(2, ("title", Unique("brand")));
-
-        var demo = await PostAsync(client, "brands", "commit", null, Hash(), row);
+        var demo = await PostAsync(client, "tools", "commit", null, Hash(), ToolRow(2));
         (await client.PostAsJsonAsync("subscription/pay", new PayDto("month"))).EnsureSuccessStatusCode();
-        var paid = await PostAsync(client, "brands", "commit", null, Hash(), row);
+        var paid = await PostAsync(client, "tools", "commit", null, Hash(), ToolRow(2));
 
         using (var scope = host.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Subscriptions.IgnoreQueryFilters()
                 .Where(s => s.CompanyId == owner.CompanyId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveUntil, DateTime.UtcNow.AddDays(-60)));
-        var restricted = await PostAsync(client, "brands", "commit", null, Hash(), Row(2, ("title", Unique("brand"))));
+        var restricted = await PostAsync(client, "tools", "commit", null, Hash(), ToolRow(2));
 
         Assert.Equal(HttpStatusCode.PaymentRequired, demo.StatusCode);
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);

@@ -40,112 +40,9 @@ internal static class ImportTypeExtensions
 
 public static class ImportTypeKeys
 {
-    public const string ToolTypes = "tool-types";
-    public const string Brands = "brands";
-    public const string Models = "models";
     public const string Locations = "locations";
     public const string Workers = "workers";
     public const string Tools = "tools";
-}
-
-/// <summary>Довідник із однією колонкою «Назва» (типи інструментів, бренди).</summary>
-internal abstract class TitleOnlyImport(string key, string title) : IImportType
-{
-    public string Key => key;
-
-    public Task<ImportSchema> SchemaAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new ImportSchema(key, title, "title", false,
-        [
-            new ImportColumn("title", "Назва", true, ColumnKinds.Text, Example, Help)
-        ]));
-
-    protected abstract string Example { get; }
-    protected abstract string Help { get; }
-    protected abstract Task<bool> ExistsAsync(string title, CancellationToken cancellationToken);
-    protected abstract Task CreateAsync(string title, CancellationToken cancellationToken);
-
-    public async Task<RowOutcome> ApplyAsync(ImportRow row, ImportMode mode, CancellationToken cancellationToken)
-    {
-        var name = ImportCells.RequiredText(row, "title", "Назва");
-        if (await ExistsAsync(name.Lower(), cancellationToken))
-            return RowOutcome.Skipped();
-
-        await CreateAsync(name, cancellationToken);
-        return RowOutcome.Created();
-    }
-}
-
-internal sealed class ToolTypesImport(ISender sender, IToolTypeQueries queries)
-    : TitleOnlyImport(ImportTypeKeys.ToolTypes, "Типи інструментів")
-{
-    protected override string Example => "Шуруповерт";
-    protected override string Help => "Назва типу інструмента. Однакові назви не дублюються.";
-
-    protected override async Task<bool> ExistsAsync(string title, CancellationToken cancellationToken) =>
-        (await queries.GetByTitleAsync(title, cancellationToken)).IsSome;
-
-    protected override async Task CreateAsync(string title, CancellationToken cancellationToken) =>
-        (await sender.Send(new CreateToolTypeCommand { Title = title }, cancellationToken)).Unwrap();
-}
-
-internal sealed class BrandsImport(ISender sender, IBrandQueries queries)
-    : TitleOnlyImport(ImportTypeKeys.Brands, "Бренди")
-{
-    protected override string Example => "Bosch";
-    protected override string Help => "Назва бренда. Однакові назви не дублюються.";
-
-    protected override async Task<bool> ExistsAsync(string title, CancellationToken cancellationToken) =>
-        (await queries.GetByTitleAsync(title, cancellationToken)).IsSome;
-
-    protected override async Task CreateAsync(string title, CancellationToken cancellationToken) =>
-        (await sender.Send(new CreateBrandCommand { Title = title }, cancellationToken)).Unwrap();
-}
-
-internal sealed class ModelsImport(
-    ISender sender,
-    IModelQueries models,
-    IBrandQueries brands,
-    IToolTypeQueries toolTypes) : IImportType
-{
-    public string Key => ImportTypeKeys.Models;
-
-    public async Task<ImportSchema> SchemaAsync(CancellationToken cancellationToken) =>
-        new(Key, "Моделі", "title", false,
-        [
-            new ImportColumn("title", "Назва моделі", true, ColumnKinds.Text, "GSR 120-LI",
-                "Назва моделі в межах бренда й типу."),
-            new ImportColumn("brand", "Бренд", true, ColumnKinds.Choice, "Bosch",
-                "Бренд має вже бути в довіднику (вкладка «Бренди»).",
-                (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles()),
-            new ImportColumn("toolType", "Тип інструмента", true, ColumnKinds.Choice, "Шуруповерт",
-                "Тип має вже бути в довіднику (вкладка «Типи інструментів»).",
-                (await toolTypes.GetAllAsync(cancellationToken)).Select(t => t.Title).Titles())
-        ]);
-
-    public async Task<RowOutcome> ApplyAsync(ImportRow row, ImportMode mode, CancellationToken cancellationToken)
-    {
-        var title = ImportCells.RequiredText(row, "title", "Назва моделі");
-        var brandTitle = ImportCells.RequiredText(row, "brand", "Бренд");
-        var typeTitle = ImportCells.RequiredText(row, "toolType", "Тип інструмента");
-
-        var brand = (await brands.GetByTitleAsync(brandTitle.Lower(), cancellationToken))
-            .MatchUnsafe(b => b, () => null)
-            ?? throw new ImportException($"Бренда «{brandTitle}» немає в довіднику.", "brand");
-        var type = (await toolTypes.GetByTitleAsync(typeTitle.Lower(), cancellationToken))
-            .MatchUnsafe(t => t, () => null)
-            ?? throw new ImportException($"Типу «{typeTitle}» немає в довіднику.", "toolType");
-
-        if ((await models.GetByBrandTypeTitleAsync(brand.Id, type.Id, title.Lower(), cancellationToken)).IsSome)
-            return RowOutcome.Skipped();
-
-        (await sender.Send(new CreateModelCommand
-        {
-            Title = title,
-            BrandId = brand.Id.Value,
-            ToolTypeId = type.Id.Value
-        }, cancellationToken)).Unwrap();
-        return RowOutcome.Created();
-    }
 }
 
 internal sealed class LocationsImport(
@@ -159,7 +56,8 @@ internal sealed class LocationsImport(
         new(Key, "Локації (об'єкти й склади)", "name", true,
         [
             new ImportColumn("name", "Назва", true, ColumnKinds.Text, "Склад на Оболоні", "Унікальна назва локації."),
-            new ImportColumn("type", "Тип", true, ColumnKinds.Choice, "склад", "Тип локації з довідника.",
+            new ImportColumn("type", "Тип", false, ColumnKinds.Choice, "склад",
+                "Тип локації зі списку. Якщо не вказано, буде «склад».",
                 (await locationTypes.GetAllAsync(cancellationToken)).Select(t => t.Title).Titles()),
             new ImportColumn("address", "Адреса", false, ColumnKinds.Text, "Київ, вул. Богатирська, 1", "Необов'язково."),
             new ImportColumn("latitude", "Широта", true, ColumnKinds.Number, "50.5012",
@@ -172,7 +70,7 @@ internal sealed class LocationsImport(
     public async Task<RowOutcome> ApplyAsync(ImportRow row, ImportMode mode, CancellationToken cancellationToken)
     {
         var name = ImportCells.RequiredText(row, "name", "Назва");
-        var typeTitle = ImportCells.RequiredText(row, "type", "Тип");
+        var typeTitle = ImportCells.Text(row, "type") ?? "склад";
         var latitude = ImportCells.Number(row, "latitude", "Широта")
                        ?? throw new ImportException("Не заповнено «Широта».", "latitude");
         var longitude = ImportCells.Number(row, "longitude", "Довгота")
@@ -224,15 +122,18 @@ internal sealed class WorkersImport(
 {
     public string Key => ImportTypeKeys.Workers;
 
+    private const string WorkerRole = "працівник";
+    private const string AdminRole = "адміністратор";
+
     public Task<ImportSchema> SchemaAsync(CancellationToken cancellationToken) =>
         Task.FromResult(new ImportSchema(Key, "Працівники", "username", true,
         [
             new ImportColumn("fullName", "ПІБ", true, ColumnKinds.Text, "Іваненко Петро Олексійович", "Повне ім'я."),
             new ImportColumn("username", "Логін", true, ColumnKinds.Text, "ivanenko.p",
                 "Унікальний у всій системі: латиниця, цифри, крапка, дефіс, підкреслення; від 3 до 32 символів."),
-            new ImportColumn("role", "Роль", true, ColumnKinds.Choice, RoleNames.Worker,
-                "«worker» — працівник, «admin» — адміністратор (адміністратора призначає лише замовник).",
-                [RoleNames.Admin, RoleNames.Worker]),
+            new ImportColumn("role", "Роль", false, ColumnKinds.Choice, WorkerRole,
+                "«працівник» (якщо не вказано) або «адміністратор» (його призначає лише замовник).",
+                [WorkerRole, AdminRole]),
             new ImportColumn("phone", "Телефон", false, ColumnKinds.Text, "+380501234567", "У форматі +380… або 0…"),
             new ImportColumn("email", "Пошта", false, ColumnKinds.Text, "ivanenko@example.com", "Необов'язково."),
             new ImportColumn("active", "Активний", false, ColumnKinds.Bool, "так", "«так» (типово) або «ні».")
@@ -242,14 +143,20 @@ internal sealed class WorkersImport(
     {
         var fullName = ImportCells.RequiredText(row, "fullName", "ПІБ");
         var username = ImportCells.RequiredText(row, "username", "Логін");
-        var roleTitle = ImportCells.RequiredText(row, "role", "Роль");
+        // Українські назви ролей; англійські й літери «п»/«а» теж розуміємо.
+        var roleTitle = (ImportCells.Text(row, "role") ?? WorkerRole).Lower() switch
+        {
+            "працівник" or "п" or "worker" or "w" => RoleNames.Worker,
+            "адміністратор" or "адмін" or "а" or "admin" or "a" => RoleNames.Admin,
+            var other => throw new ImportException($"«Роль»: допустимо «{WorkerRole}» або «{AdminRole}», а не «{other}».", "role")
+        };
         var phone = ImportCells.Text(row, "phone");
         var email = ImportCells.Text(row, "email");
         var active = ImportCells.Flag(row, "active", "Активний");
 
         var role = (await roles.GetByTitleAsync(roleTitle.Lower(), cancellationToken)).MatchUnsafe(r => r, () => null);
         if (role is null || role.Title is not (RoleNames.Admin or RoleNames.Worker))
-            throw new ImportException("«Роль»: допустимо «worker» або «admin».", "role");
+            throw new ImportException("«Роль» не знайдено.", "role");
 
         var existing = (await users.GetByLoginAsync(Domain.Models.Users.Logins.NormalizeUsername(username), cancellationToken))
             .MatchUnsafe(u => u, () => null);
@@ -295,12 +202,14 @@ internal sealed class ToolsImport(
     public async Task<ImportSchema> SchemaAsync(CancellationToken cancellationToken) =>
         new(Key, "Інструменти", "serialNumber", true,
         [
-            new ImportColumn("toolType", "Тип", true, ColumnKinds.Choice, "Шуруповерт", "Тип з довідника.",
-                (await toolTypes.GetAllAsync(cancellationToken)).Select(t => t.Title).Titles()),
-            new ImportColumn("brand", "Бренд", false, ColumnKinds.Choice, "Bosch", "Бренд з довідника.",
-                (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles()),
+            new ImportColumn("toolType", "Тип", true, ColumnKinds.Choice, "Шуруповерт",
+                "Оберіть зі списку або впишіть свій: нового типу в довіднику ще немає, він з'явиться сам.",
+                (await toolTypes.GetAllAsync(cancellationToken)).Select(t => t.Title).Titles(), AllowNew: true),
+            new ImportColumn("brand", "Бренд", false, ColumnKinds.Choice, "Bosch",
+                "Оберіть зі списку або впишіть свій: нового бренда в довіднику ще немає, він з'явиться сам.",
+                (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles(), AllowNew: true),
             new ImportColumn("model", "Модель", false, ColumnKinds.Text, "GSR 120-LI",
-                "Потрібен і бренд; модель має бути в довіднику (вкладка «Моделі»)."),
+                "Потрібен і бренд. Нова модель додасться в довідник сама."),
             new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "доступний", "Статус з довідника.",
                 (await statuses.GetAllAsync(cancellationToken)).Select(s => s.Title).Titles()),
             new ImportColumn("serialNumber", "Серійний номер", false, ColumnKinds.Text, "SN-000123",
@@ -321,22 +230,27 @@ internal sealed class ToolsImport(
         if (modelTitle is not null && brandTitle is null)
             throw new ImportException("Для моделі потрібно вказати й бренд.", "brand");
 
+        // Типи, бренди й моделі, яких ще немає в довіднику, створюються разом з інструментом.
         var type = (await toolTypes.GetByTitleAsync(typeTitle.Lower(), cancellationToken)).MatchUnsafe(t => t, () => null)
-                   ?? throw new ImportException($"Типу «{typeTitle}» немає в довіднику.", "toolType");
+                   ?? (await sender.Send(new CreateToolTypeCommand { Title = typeTitle }, cancellationToken)).Unwrap();
         var status = (await statuses.GetByTitleAsync(statusTitle.Lower(), cancellationToken)).MatchUnsafe(s => s, () => null)
                      ?? throw new ImportException($"Статусу «{statusTitle}» немає в довіднику.", "status");
 
         Brand? brand = null;
         if (brandTitle is not null)
             brand = (await brands.GetByTitleAsync(brandTitle.Lower(), cancellationToken)).MatchUnsafe(b => b, () => null)
-                    ?? throw new ImportException($"Бренда «{brandTitle}» немає в довіднику.", "brand");
+                    ?? (await sender.Send(new CreateBrandCommand { Title = brandTitle }, cancellationToken)).Unwrap();
 
         Model? model = null;
         if (modelTitle is not null && brand is not null)
             model = (await models.GetByBrandTypeTitleAsync(brand.Id, type.Id, modelTitle.Lower(), cancellationToken))
                     .MatchUnsafe(m => m, () => null)
-                    ?? throw new ImportException(
-                        $"Моделі «{modelTitle}» (бренд «{brandTitle}», тип «{typeTitle}») немає в довіднику.", "model");
+                    ?? (await sender.Send(new CreateModelCommand
+                    {
+                        Title = modelTitle,
+                        BrandId = brand.Id.Value,
+                        ToolTypeId = type.Id.Value
+                    }, cancellationToken)).Unwrap();
 
         var existing = serial is null
             ? null

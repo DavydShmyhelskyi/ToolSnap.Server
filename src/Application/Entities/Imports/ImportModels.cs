@@ -17,6 +17,7 @@ public static class ColumnKinds
     public const string Bool = "bool";
 }
 
+/// <param name="AllowNew">Для списку: можна вписати й нове значення, воно створиться в довіднику.</param>
 /// <param name="Choices">Для <see cref="ColumnKinds.Choice"/>: допустимі значення (з довідників компанії).</param>
 public record ImportColumn(
     string Key,
@@ -25,7 +26,8 @@ public record ImportColumn(
     string Kind,
     string Example,
     string Help,
-    IReadOnlyList<string>? Choices = null);
+    IReadOnlyList<string>? Choices = null,
+    bool AllowNew = false);
 
 /// <param name="KeyColumn">За яким полем шукаємо наявний запис.</param>
 public record ImportSchema(
