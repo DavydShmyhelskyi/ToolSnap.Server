@@ -5,6 +5,11 @@ using Application.Entities.Models.Commands;
 using Application.Entities.ToolTypes.Commands;
 using Application.Entities.Tools.Commands;
 using Application.Entities.Users.Commands;
+using Application.Entities.VehicleBrands.Commands;
+using Application.Entities.VehicleCategories.Commands;
+using Application.Entities.VehicleModels.Commands;
+using Application.Entities.Vehicles.Commands;
+using Domain.Models.Vehicles;
 using Domain.Models.Roles;
 using Domain.Models.ToolInfo;
 using Domain.Models.Users;
@@ -43,6 +48,7 @@ public static class ImportTypeKeys
     public const string Locations = "locations";
     public const string Workers = "workers";
     public const string Tools = "tools";
+    public const string Vehicles = "vehicles";
 }
 
 internal sealed class LocationsImport(
@@ -281,6 +287,130 @@ internal sealed class ToolsImport(
             SerialNumber = serial,
             Price = price is null ? null : (decimal)price.Value,
             ToolStatusId = status.Id.Value
+        }, cancellationToken)).Unwrap();
+        return RowOutcome.Updated();
+    }
+}
+
+/// <summary>
+/// Техніка й машини (вантажівки, автокрани, екскаватори, причепи): окремі фізичні одиниці.
+/// Категорія, бренд і модель, яких ще немає, створюються разом із технікою.
+/// </summary>
+internal sealed class VehiclesImport(
+    ISender sender,
+    IVehicleQueries vehicles,
+    IVehicleCategoryQueries categories,
+    IVehicleBrandQueries brands,
+    IVehicleModelQueries models,
+    IVehicleStatusQueries statuses) : IImportType
+{
+    public string Key => ImportTypeKeys.Vehicles;
+
+    private const string Kilometers = "км";
+    private const string EngineHours = "мотогодини";
+    private const string NoUnit = "не міряється";
+
+    public async Task<ImportSchema> SchemaAsync(CancellationToken cancellationToken) =>
+        new(Key, "Техніка й машини", "plateNumber", true,
+        [
+            new ImportColumn("category", "Вид", true, ColumnKinds.Choice, "самоскид",
+                "Вид техніки зі списку або свій: нового виду в довіднику ще немає, він з'явиться сам.",
+                (await categories.GetAllAsync(cancellationToken)).Select(c => c.Title).Titles(), AllowNew: true),
+            new ImportColumn("brand", "Марка", false, ColumnKinds.Choice, "MAN",
+                "Марка зі списку або своя: нова з'явиться в довіднику сама.",
+                (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles(), AllowNew: true),
+            new ImportColumn("model", "Модель", false, ColumnKinds.Text, "TGS 33.400",
+                "Потрібна й марка. Нова модель додасться в довідник сама."),
+            new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "доступний", "Статус зі списку.",
+                (await statuses.GetAllAsync(cancellationToken)).Select(s => s.Title).Titles()),
+            new ImportColumn("plateNumber", "Держномер", false, ColumnKinds.Text, "AA1234BB",
+                "За ним знаходимо наявну одиницю. Без номера потрібен VIN."),
+            new ImportColumn("vin", "VIN", false, ColumnKinds.Text, "WMAN0000000000001", "Якщо немає держномера."),
+            new ImportColumn("year", "Рік випуску", false, ColumnKinds.Number, "2019", "Чотири цифри."),
+            new ImportColumn("price", "Вартість, ₴", false, ColumnKinds.Number, "2500000", "Лише число; типово 0."),
+            new ImportColumn("unit", "Облік напрацювання", false, ColumnKinds.Choice, Kilometers,
+                "Лише для нового виду: «км» (типово), «мотогодини» або «не міряється».",
+                [Kilometers, EngineHours, NoUnit])
+        ]);
+
+    public async Task<RowOutcome> ApplyAsync(ImportRow row, ImportMode mode, CancellationToken cancellationToken)
+    {
+        var categoryTitle = ImportCells.RequiredText(row, "category", "Вид");
+        var statusTitle = ImportCells.RequiredText(row, "status", "Статус");
+        var brandTitle = ImportCells.Text(row, "brand");
+        var modelTitle = ImportCells.Text(row, "model");
+        var plate = ImportCells.Text(row, "plateNumber");
+        var vin = ImportCells.Text(row, "vin");
+        var year = ImportCells.Number(row, "year", "Рік випуску");
+        var price = ImportCells.Number(row, "price", "Вартість");
+        if (plate is null && vin is null)
+            throw new ImportException("Вкажіть держномер або VIN.", "plateNumber");
+        if (modelTitle is not null && brandTitle is null)
+            throw new ImportException("Для моделі потрібно вказати й марку.", "brand");
+        if (year is not null && (year != Math.Floor(year.Value) || year is < 1900 or > 2100))
+            throw new ImportException("«Рік випуску» має бути роком, наприклад 2019.", "year");
+        if (price is < 0) throw new ImportException("«Вартість» не може бути від'ємною.", "price");
+
+        var unit = (ImportCells.Text(row, "unit") ?? Kilometers).Lower() switch
+        {
+            Kilometers => VehicleUsageUnit.Kilometers,
+            EngineHours => VehicleUsageUnit.EngineHours,
+            "не міряється" => VehicleUsageUnit.None,
+            var other => throw new ImportException($"«Облік напрацювання»: «{other}» не підходить.", "unit")
+        };
+
+        var status = (await statuses.GetByTitleAsync(statusTitle.Lower(), cancellationToken)).MatchUnsafe(s => s, () => null)
+                     ?? throw new ImportException($"Статусу «{statusTitle}» немає в довіднику.", "status");
+        var category = (await categories.GetByTitleAsync(categoryTitle.Lower(), cancellationToken)).MatchUnsafe(c => c, () => null)
+                       ?? (await sender.Send(
+                           new CreateVehicleCategoryCommand { Title = categoryTitle, UsageUnit = unit },
+                           cancellationToken)).Unwrap();
+
+        VehicleBrand? brand = null;
+        if (brandTitle is not null)
+            brand = (await brands.GetByTitleAsync(brandTitle.Lower(), cancellationToken)).MatchUnsafe(b => b, () => null)
+                    ?? (await sender.Send(new CreateVehicleBrandCommand { Title = brandTitle }, cancellationToken)).Unwrap();
+
+        VehicleModel? model = null;
+        if (modelTitle is not null && brand is not null)
+            model = (await models.GetByKeyAsync(brand.Id, category.Id, modelTitle.Lower(), cancellationToken))
+                    .MatchUnsafe(m => m, () => null)
+                    ?? (await sender.Send(new CreateVehicleModelCommand
+                    {
+                        Title = modelTitle,
+                        VehicleBrandId = brand.Id.Value,
+                        VehicleCategoryId = category.Id.Value
+                    }, cancellationToken)).Unwrap();
+
+        var existing = (await vehicles.GetByPlateOrVinAsync(plate ?? vin!, cancellationToken)).MatchUnsafe(v => v, () => null);
+        if (existing is null)
+        {
+            (await sender.Send(new CreateVehicleCommand
+            {
+                VehicleCategoryId = category.Id.Value,
+                VehicleBrandId = brand?.Id.Value,
+                VehicleModelId = model?.Id.Value,
+                VehicleStatusId = status.Id.Value,
+                PlateNumber = plate,
+                Vin = vin,
+                YearMade = year is null ? null : (int)year.Value,
+                Price = (decimal)(price ?? 0)
+            }, cancellationToken)).Unwrap();
+            return RowOutcome.Created();
+        }
+
+        if (mode == ImportMode.Skip) return RowOutcome.Skipped();
+
+        (await sender.Send(new UpdateVehicleCommand
+        {
+            Id = existing.Id.Value,
+            VehicleCategoryId = category.Id.Value,
+            VehicleBrandId = brand?.Id.Value,
+            VehicleModelId = model?.Id.Value,
+            PlateNumber = plate,
+            Vin = vin,
+            YearMade = year is null ? null : (int)year.Value,
+            Price = price is null ? null : (decimal)price.Value
         }, cancellationToken)).Unwrap();
         return RowOutcome.Updated();
     }

@@ -10,6 +10,9 @@ namespace Application.Common.Interfaces.Queries
         Task<int> CountAsync(CancellationToken cancellationToken);
         Task<Option<Vehicle>> GetByIdAsync(VehicleId id, CancellationToken cancellationToken);
 
+        /// <summary>Техніка компанії за точним держномером або VIN (без пробілів і регістру).</summary>
+        Task<Option<Vehicle>> GetByPlateOrVinAsync(string key, CancellationToken cancellationToken);
+
         /// <summary>
         /// Пошук за частиною держномера або VIN: ILIKE '%запит%'. Саме так
         /// водій обирає авто - вписує кілька цифр і тицяє на фото.

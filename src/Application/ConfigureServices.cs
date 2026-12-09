@@ -19,6 +19,7 @@ namespace Application
             services.AddScoped<Entities.Imports.IImportType, Entities.Imports.ToolsImport>();
             services.AddScoped<Entities.Imports.IImportType, Entities.Imports.LocationsImport>();
             services.AddScoped<Entities.Imports.IImportType, Entities.Imports.WorkersImport>();
+            services.AddScoped<Entities.Imports.IImportType, Entities.Imports.VehiclesImport>();
         }
     }
 }

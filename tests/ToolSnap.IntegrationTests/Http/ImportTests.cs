@@ -41,7 +41,7 @@ public class ImportTests(ApiFactory factory)
 
         var schemas = await (await company.Client.GetAsync("import/schemas")).ReadAsync<ImportSchemasDto>();
 
-        Assert.Equal(["tools", "locations", "workers"],
+        Assert.Equal(["tools", "locations", "workers", "vehicles"],
             schemas.Types.Select(t => t.Type).ToArray());
         Assert.True(schemas.MaxRows > 0 && schemas.MaxFileMegabytes > 0);
         Assert.All(schemas.Types, t =>
@@ -318,5 +318,51 @@ public class ImportTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.PaymentRequired, demo.StatusCode);
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
         Assert.Equal(HttpStatusCode.PaymentRequired, restricted.StatusCode);
+    }
+
+    [Fact]
+    public async Task Vehicles_are_matched_by_plate_and_create_their_category_brand_and_model()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var plate = $"AA{Random.Shared.Next(1000, 9999)}{(char)('A' + Random.Shared.Next(26))}{(char)('A' + Random.Shared.Next(26))}";
+        var category = Unique("kind");
+        var brand = Unique("make");
+        var model = Unique("model");
+        var row = Row(2, ("category", category), ("brand", brand), ("model", model), ("status", "простій"),
+            ("plateNumber", plate.ToLowerInvariant()), ("year", "2019"), ("price", "2 500 000"), ("unit", "мотогодини"));
+
+        var preview = await ResultAsync(await PostAsync(client, "vehicles", "preview", null, null, row));
+        var before = await (await client.GetAsync("vehicles")).ReadAsync<List<VehicleDto>>();
+        var created = await ResultAsync(await PostAsync(client, "vehicles", "commit", null, Hash(), row));
+        var again = await ResultAsync(await PostAsync(client, "vehicles", "commit", null, Hash(), row));
+        var repriced = await ResultAsync(await PostAsync(client, "vehicles", "commit", "update", Hash(),
+            Row(2, ("category", category), ("brand", brand), ("model", model), ("status", "простій"),
+                ("plateNumber", plate), ("price", "3000000"))));
+        var saved = (await (await client.GetAsync("vehicles")).ReadAsync<List<VehicleDto>>()).Single(v => v.PlateNumber == plate);
+
+        Assert.Equal(1, preview.Created);
+        Assert.Empty(before);
+        Assert.Equal(1, created.Created);
+        Assert.Equal((0, 1), (again.Created, again.Skipped));
+        Assert.Equal(1, repriced.Updated);
+        Assert.Equal(3000000m, saved.Price);
+    }
+
+    [Fact]
+    public async Task Vehicle_rows_need_a_plate_or_vin_and_a_sensible_year()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+
+        var result = await ResultAsync(await PostAsync(company.Client, "vehicles", "preview", null, null,
+            Row(2, ("category", "самоскид"), ("status", "простій")),
+            Row(3, ("category", "самоскид"), ("status", "простій"), ("vin", Unique("vin")), ("year", "1850")),
+            Row(4, ("category", "самоскид"), ("status", "простій"), ("vin", Unique("vin2")), ("unit", "літри")),
+            Row(5, ("category", "самоскид"), ("status", "простій"), ("vin", Unique("vin3")), ("year", "2020"))));
+
+        Assert.Equal([2, 3, 4], result.Errors.Select(e => e.Row).Order().ToArray());
+        Assert.Equal("plateNumber", result.Errors.Single(e => e.Row == 2).Column);
+        Assert.Equal("year", result.Errors.Single(e => e.Row == 3).Column);
+        Assert.Equal("unit", result.Errors.Single(e => e.Row == 4).Column);
     }
 }

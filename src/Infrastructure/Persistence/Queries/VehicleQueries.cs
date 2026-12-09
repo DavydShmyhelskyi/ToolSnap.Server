@@ -29,6 +29,14 @@ namespace Infrastructure.Persistence.Queries
         public async Task<int> CountAsync(CancellationToken cancellationToken)
             => await context.Vehicles.CountAsync(cancellationToken);
 
+        public async Task<Option<Vehicle>> GetByPlateOrVinAsync(string key, CancellationToken cancellationToken)
+        {
+            var normalized = key.Trim().Replace(" ", string.Empty).ToUpper();
+            var vehicle = await Vehicles.FirstOrDefaultAsync(
+                v => v.PlateNumber == normalized || v.Vin == normalized, cancellationToken);
+            return vehicle is null ? Option<Vehicle>.None : Option<Vehicle>.Some(vehicle);
+        }
+
         public async Task<Option<Vehicle>> GetByIdAsync(VehicleId id, CancellationToken cancellationToken)
         {
             var vehicle = await Vehicles.FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
