@@ -14,6 +14,9 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<Tool>> GetByIdsAsync(IReadOnlyCollection<ToolId> ids, CancellationToken cancellationToken);
         Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken);
         Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken);
+
+        /// <summary>Інструмент компанії за серійним номером (без урахування регістру).</summary>
+        Task<Option<Tool>> GetBySerialAsync(string serialNumber, CancellationToken cancellationToken);
         Task<IReadOnlyList<Tool>> GetAllByStatusIdAsync(ToolStatusId toolStatusId, CancellationToken cancellationToken);
         Task<Option<Tool>> GetByTypeAsync(ToolTypeId toolTypeId, CancellationToken cancellationToken);
         Task<Option<Tool>> GetByBrandAsync(BrandId brandId, CancellationToken cancellationToken);

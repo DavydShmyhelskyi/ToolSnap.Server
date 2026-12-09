@@ -61,6 +61,14 @@ namespace Infrastructure.Persistence.Queries
             return await Tools.Where(t => t.ToolStatusId == toolStatusId).ToListAsync(cancellationToken);
         }
 
+        public async Task<Option<Tool>> GetBySerialAsync(string serialNumber, CancellationToken cancellationToken)
+        {
+            var serial = serialNumber.Trim().ToLower();
+            var tool = await Tools.FirstOrDefaultAsync(
+                t => t.SerialNumber != null && t.SerialNumber.ToLower() == serial, cancellationToken);
+            return tool != null ? Option<Tool>.Some(tool) : Option<Tool>.None;
+        }
+
         public async Task<Option<Tool>> GetByTypeAsync(ToolTypeId toolTypeId, CancellationToken cancellationToken)
         {
             var tool = await Tools.FirstOrDefaultAsync(t => t.Model!.ToolTypeId == toolTypeId, cancellationToken);

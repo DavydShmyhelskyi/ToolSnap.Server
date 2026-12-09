@@ -33,6 +33,8 @@ public static class ConfigureInfrastructureServices
         services.AddSingleton(configuration.GetSection(FirebaseSettings.SectionName).Get<FirebaseSettings>()
                               ?? new FirebaseSettings());
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddSingleton(configuration.GetSection(ImportSettings.SectionName).Get<ImportSettings>()
+                              ?? new ImportSettings());
         services.AddSingleton(configuration.GetSection(SyncSettings.SectionName).Get<SyncSettings>()
                               ?? new SyncSettings());
         services.AddSingleton(configuration.GetSection(SubscriptionSettings.SectionName).Get<SubscriptionSettings>()

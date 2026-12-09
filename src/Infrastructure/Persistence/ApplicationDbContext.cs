@@ -95,6 +95,7 @@ public partial class ApplicationDbContext(
     public DbSet<User> Users { get; set; }
     public DbSet<UserSession> UserSessions { get; set; }
     public DbSet<UserDevice> UserDevices { get; set; }
+    public DbSet<Domain.Models.Imports.ImportBatch> ImportBatches { get; set; }
     public DbSet<Tool> Tools { get; set; }
     public DbSet<ToolStatus> ToolStatuses { get; set; }
     public DbSet<ToolAssignment> ToolAssignments { get; set; }

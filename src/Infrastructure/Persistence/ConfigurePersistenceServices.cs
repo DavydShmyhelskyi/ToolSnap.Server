@@ -165,6 +165,7 @@ public static class ConfigurePersistenceServices
         // Users
         services.AddScoped<IUserDevicesRepository, UserDevicesRepository>();
         services.AddScoped<ISyncJournal, SyncJournal>();
+        services.AddScoped<IImportBatchRepository, ImportBatchRepository>();
         services.AddScoped<UsersRepository>();
         services.AddScoped<IUsersRepository>(provider => provider.GetRequiredService<UsersRepository>());
         services.AddScoped<UsersQueries>();

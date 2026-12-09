@@ -141,6 +141,64 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("files", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Imports.ImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("integer")
+                        .HasColumnName("created");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileHash")
+                        .IsRequired()
+                        .HasColumnType("char(64)")
+                        .HasColumnName("file_hash");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("mode");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("type");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_batches");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_import_batches_company_id");
+
+                    b.HasIndex("CompanyId", "Type", "FileHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_import_batches_company_id_type_file_hash");
+
+                    b.ToTable("import_batches", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2112,6 +2170,16 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
+                });
+
+            modelBuilder.Entity("Domain.Models.Imports.ImportBatch", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_import_batches_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
