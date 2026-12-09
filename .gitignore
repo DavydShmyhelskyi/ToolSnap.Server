@@ -380,3 +380,11 @@ google-services.json
 GoogleService-Info.plist
 *firebase-adminsdk*.json
 serviceAccount*.json
+
+# Дампи БД і резервні копії (можуть містити персональні дані)
+*.dump
+*.bak
+backups/
+
+# Локальні налаштування Claude Code
+.claude/settings.local.json
