@@ -322,6 +322,10 @@ public class ApplicationDbContextInitialiser(
         await dbContext.Companies.AddAsync(company);
         await dbContext.SaveChangesAsync();
 
+        // Компанія, створена налаштуванням сервера, одразу має оплачений рік.
+        await dbContext.Subscriptions.AddAsync(
+            Domain.Models.Subscriptions.Subscription.New(company.Id, DateTime.UtcNow.AddYears(1)));
+
         var admin = User.New(fullName, email, adminRole.Id, password, isActive: true);
         admin.CompanyId = company.Id;
         await dbContext.Users.AddAsync(admin);

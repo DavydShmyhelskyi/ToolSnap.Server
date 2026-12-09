@@ -1,5 +1,7 @@
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
+using Application.Common.Settings;
 using Application.Common.Persistence;
 using Domain.Models.Sync;
 using Domain.Models.Users;
@@ -22,6 +24,9 @@ public class ApplySyncActionCommandHandler(
     IApplicationDbContext dbContext,
     ICurrentUser currentUser,
     SyncActionExecutor executor,
+    ISubscriptionAccess subscription,
+    ICurrentTenant tenant,
+    SubscriptionSettings subscriptionSettings,
     ILogger<ApplySyncActionCommandHandler> logger)
     : IRequestHandler<ApplySyncActionCommand, SyncActionResult>
 {
@@ -46,6 +51,7 @@ public class ApplySyncActionCommandHandler(
 
         SyncOutcome outcome;
         SyncAction? dependency = null;
+        var blocked = await BlockedBySubscriptionAsync(action, occurredAt, now, cancellationToken);
         if (action.DependsOn is { } dependsOn)
         {
             dependency = await actions.FindAsync(dependsOn, cancellationToken);
@@ -54,7 +60,11 @@ public class ApplySyncActionCommandHandler(
                 return new SyncActionResult(action.Id, SyncStatuses.Retry);
         }
 
-        if (dependency is not null && dependency.Status != SyncStatuses.Applied)
+        if (blocked is not null)
+        {
+            outcome = SyncOutcome.Rejected(blocked);
+        }
+        else if (dependency is not null && dependency.Status != SyncStatuses.Applied)
         {
             outcome = SyncOutcome.Rejected("Не пройшла попередня дія, від якої залежить ця.");
         }
@@ -111,6 +121,36 @@ public class ApplySyncActionCommandHandler(
         return new SyncActionResult(
             action.Id, SyncStatuses.Rejected, outcome.Error, outcome.HolderName, outcome.HolderSince);
     }
+
+    /// <summary>
+    /// Після обмеження доступу лишаються повернення, відхилення й скасування передач,
+    /// заправки та квитанції. Те, що зроблено до обмеження, але дійшло пізніше, приймається.
+    /// </summary>
+    private async Task<string?> BlockedBySubscriptionAsync(
+        PhoneAction action, DateTime occurredAt, DateTime now, CancellationToken cancellationToken)
+    {
+        var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
+        switch (status.State)
+        {
+            case SubscriptionState.Active or SubscriptionState.Grace:
+                return null;
+            case SubscriptionState.Restricted when Allowed.Contains(action.Type)
+                                                   || status.AcceptsLateAction(subscriptionSettings, occurredAt, now):
+                return null;
+            case SubscriptionState.Demo:
+                return "Дані компанії доступні після оплати підписки.";
+            default:
+                return "Підписка закінчилась: нові видачі й передачі недоступні. Оплатіть, щоб продовжити.";
+        }
+    }
+
+    private static readonly HashSet<string> Allowed =
+    [
+        SyncActionTypes.ToolReturn, SyncActionTypes.VehicleReturn,
+        SyncActionTypes.TransferReject, SyncActionTypes.TransferCancel,
+        SyncActionTypes.VehicleTransferReject, SyncActionTypes.VehicleTransferCancel,
+        SyncActionTypes.FuelAdd, SyncActionTypes.LiabilityClaim
+    ];
 
     private async Task RecordAsync(
         PhoneAction action,

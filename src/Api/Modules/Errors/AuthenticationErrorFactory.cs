@@ -15,6 +15,7 @@ public static class AuthenticationErrorFactory
                 UserNotActiveException => StatusCodes.Status403Forbidden,
                 AdminPanelForbiddenException => StatusCodes.Status403Forbidden,
                 SessionDisabledException => StatusCodes.Status403Forbidden,
+                SubscriptionRequiredException => StatusCodes.Status402PaymentRequired,
                 RoleNotFoundForAuthenticationException => StatusCodes.Status404NotFound,
                 DefaultRoleNotFoundException => StatusCodes.Status500InternalServerError,
                 InvalidRefreshTokenException => StatusCodes.Status401Unauthorized,

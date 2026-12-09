@@ -161,6 +161,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/reject")]
+        [AllowWhenRestricted]
         [RequireSelf(Body = "ResponderUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status200OK)]
@@ -186,6 +187,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/cancel")]
+        [AllowWhenRestricted]
         [RequireSelf(Body = "InitiatorUserId")]
         [Authorize]
         [ProducesResponseType(typeof(ToolTransferDto), StatusCodes.Status200OK)]

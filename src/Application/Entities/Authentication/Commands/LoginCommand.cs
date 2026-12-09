@@ -28,7 +28,8 @@ namespace Application.Entities.Authentication.Commands
     public class LoginCommandHandler(
         IUsersQueries usersQueries,
         IRolesQueries rolesQueries,
-        SessionIssuer sessionIssuer)
+        SessionIssuer sessionIssuer,
+        ISubscriptionAccess subscription)
         : IRequestHandler<LoginCommand, Either<AuthenticationException, AuthenticationResult>>
     {
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
@@ -59,6 +60,11 @@ namespace Application.Entities.Authentication.Commands
             if (request.Client == SessionClients.Admin
                 && roleName is not (RoleNames.Owner or RoleNames.Admin))
                 return new AdminPanelForbiddenException();
+
+            // До першої оплати панель закрита: замовник лише в демо на телефоні.
+            if (request.Client == SessionClients.Admin
+                && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
+                return new SubscriptionRequiredException();
 
             return await sessionIssuer.StartAsync(
                 user, roleName, request.Client, request.DeviceName, cancellationToken);

@@ -9,6 +9,9 @@ namespace Api.Security
         /// <summary>Керування компанією: замовник або адміністратор.</summary>
         public const string CompanyAdmin = nameof(CompanyAdmin);
 
+        /// <summary>Лише замовник (оплата підписки).</summary>
+        public const string CompanyOwner = nameof(CompanyOwner);
+
         /// <summary>
         /// Довідники, у яких є і системні, і власні записи компаній. Чий саме
         /// запис можна змінити, перевіряється під час збереження.
@@ -22,6 +25,8 @@ namespace Api.Security
         {
             options.AddPolicy(CompanyAdmin, policy =>
                 policy.RequireRole(RoleNames.Owner, RoleNames.Admin));
+            options.AddPolicy(CompanyOwner, policy =>
+                policy.RequireRole(RoleNames.Owner));
             options.AddPolicy(DictionaryEditor, policy =>
                 policy.RequireRole(RoleNames.Owner, RoleNames.Admin, RoleNames.AppDeveloper));
             options.AddPolicy(AppDeveloper, policy =>

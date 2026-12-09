@@ -20,6 +20,8 @@ public partial class ApplicationDbContext
     public DbSet<SyncChange> SyncChanges { get; set; }
     public DbSet<SyncAction> SyncActions { get; set; }
     public DbSet<Domain.Models.Notifications.NotificationOutboxItem> NotificationOutbox { get; set; }
+    public DbSet<Domain.Models.Subscriptions.Subscription> Subscriptions { get; set; }
+    public DbSet<Domain.Models.Subscriptions.Payment> Payments { get; set; }
 
     private void RecordSyncChanges()
     {

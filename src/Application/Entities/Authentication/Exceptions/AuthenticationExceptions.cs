@@ -27,6 +27,9 @@ namespace Application.Entities.Authentication.Exceptions
     public class RefreshTokenExpiredException()
         : AuthenticationException("Refresh token has expired.");
 
+    public class SubscriptionRequiredException()
+        : AuthenticationException("Панель адміністратора відкривається після оплати підписки.");
+
     public class SessionDisabledException()
         : AuthenticationException("Цей пристрій вимкнено.");
 

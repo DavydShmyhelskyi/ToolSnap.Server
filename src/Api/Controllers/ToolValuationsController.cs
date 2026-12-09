@@ -154,6 +154,7 @@ namespace Api.Controllers
         // --- Заявки про відшкодування --------------------------------------
 
         [HttpPost("liabilities/{id:guid}/claim")]
+        [AllowWhenRestricted]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ToolLiabilityDto), StatusCodes.Status200OK)]

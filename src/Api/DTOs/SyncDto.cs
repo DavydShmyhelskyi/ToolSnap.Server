@@ -83,7 +83,8 @@ namespace Api.DTOs
         bool Full,
         IReadOnlyList<SyncActionResult> Results,
         SyncSectionsDto Changed,
-        IReadOnlyDictionary<string, IReadOnlyList<Guid>> Deleted);
+        IReadOnlyDictionary<string, IReadOnlyList<Guid>> Deleted,
+        SubscriptionDto? Subscription = null);
 
     public record SyncProblemDto(
         Guid Id,

@@ -17,6 +17,7 @@ namespace Api.Controllers
 {
     [ApiController]
     [Route("auth")]
+    [AllowWithoutSubscription]
     public class AuthentificationController(
         ISender sender,
         IUsersQueries usersQueries,

@@ -4,6 +4,8 @@ using Api.Services;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
+using Application.Common.Settings;
 using Application.Entities.Sync;
 using Application.Entities.Sync.Commands;
 using Domain.Models.Users;
@@ -26,13 +28,16 @@ namespace Api.Controllers
         ISyncActionRepository actions,
         IFileStorage fileStorage,
         SyncSnapshotBuilder snapshot,
-        ICurrentTenant tenant) : ControllerBase
+        ICurrentTenant tenant,
+        ISubscriptionAccess subscription,
+        SubscriptionSettings subscriptionSettings) : ControllerBase
     {
         private const int MaxActions = 50;
         private const long MaxBody = 40 * 1024 * 1024;
 
         [HttpPost]
         [Authorize]
+        [AllowWhenRestricted]
         [RequestSizeLimit(MaxBody)]
         [ProducesResponseType(typeof(SyncResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -56,7 +61,9 @@ namespace Api.Controllers
             var (changed, deleted) = await snapshot.BuildAsync(
                 new UserId(User.GetUserId()!.Value), changes, cancellationToken);
 
-            return Ok(new SyncResponseDto(cursor, request.Cursor is null, results, changed, deleted));
+            var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
+            return Ok(new SyncResponseDto(cursor, request.Cursor is null, results, changed, deleted,
+                SubscriptionDto.From(status, subscriptionSettings)));
         }
 
         /// <summary>Черга вимкненого пристрою: приймається на перегляд, не виконується.</summary>

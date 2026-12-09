@@ -93,6 +93,7 @@ namespace Api.Controllers
 
         /// <summary>Водій вносить заправку разом із фото чека (multipart).</summary>
         [HttpPost]
+        [AllowWhenRestricted]
         [RequireSelf(Body = "UserId")]
         [Authorize]
         [Consumes("multipart/form-data")]

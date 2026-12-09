@@ -169,6 +169,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/return")]
+        [AllowWhenRestricted]
         [Authorize]
         [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -283,6 +284,7 @@ namespace Api.Controllers
 
         /// <summary>Додає фото пошкодження до повернення, оформленого як пошкоджене.</summary>
         [HttpPost("{id:guid}/damage-photo")]
+        [AllowWhenRestricted]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
@@ -340,6 +342,7 @@ namespace Api.Controllers
         }
 
         [HttpPost("batch/return")]
+        [AllowWhenRestricted]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<ToolAssignmentDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

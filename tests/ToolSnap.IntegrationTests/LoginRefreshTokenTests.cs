@@ -89,7 +89,9 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
     private LoginCommandHandler CreateHandler() => new(
         new UsersQueries(_context),
         new RolesQueries(_context),
-        new SessionIssuer(new UserSessionRepository(_context), new JwtTokenGenerator(Jwt), Sessions));
+        new SessionIssuer(new UserSessionRepository(_context), new JwtTokenGenerator(Jwt), Sessions),
+        new Infrastructure.Services.SubscriptionAccess(
+            new SubscriptionRepository(_context), new Application.Common.Settings.SubscriptionSettings { Enforce = false }));
 
     private RefreshTokenCommandHandler CreateRefreshHandler() => new(
         new UsersQueries(_context),

@@ -33,12 +33,17 @@ public static class ConfigureInfrastructureServices
         services.AddSingleton(configuration.GetSection(FirebaseSettings.SectionName).Get<FirebaseSettings>()
                               ?? new FirebaseSettings());
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddSingleton(configuration.GetSection(SubscriptionSettings.SectionName).Get<SubscriptionSettings>()
+                              ?? new SubscriptionSettings());
+        services.AddScoped<ISubscriptionAccess, SubscriptionAccess>();
+        services.AddScoped<IPaymentProvider, StubPaymentProvider>();
     }
 
     private static void AddBackgroundJobs(this IServiceCollection services)
     {
         services.AddHostedService<DeadlineCheckerJob>();
         services.AddHostedService<NotificationDispatcherJob>();
+        services.AddHostedService<SubscriptionReminderJob>();
     }
 
     private static void AddAuthenticationServices(this IServiceCollection services, IConfiguration configuration)

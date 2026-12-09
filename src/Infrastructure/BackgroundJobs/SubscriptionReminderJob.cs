@@ -1,0 +1,93 @@
+using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Repositories;
+using Application.Common.Settings;
+using Domain.Models.Roles;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Infrastructure.BackgroundJobs
+{
+    /// <summary>
+    /// Нагадує замовнику про кінець періоду: за 7 днів, далі кожні 3 дні, доки не оплачено
+    /// (і в додатковий місяць, і після нього). Ключ у черзі — номер «слота», тож після
+    /// перезапуску сервера те саме нагадування вдруге не з'являється.
+    /// </summary>
+    public class SubscriptionReminderJob(
+        IServiceScopeFactory scopeFactory,
+        ILogger<SubscriptionReminderJob> logger) : BackgroundService
+    {
+        private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await RunAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Unhandled error in subscription reminders.");
+                }
+
+                await Task.Delay(Interval, stoppingToken);
+            }
+        }
+
+        /// <returns>Скільки нових нагадувань поставлено в чергу.</returns>
+        public async Task<int> RunAsync(CancellationToken cancellationToken, DateTime? at = null)
+        {
+            using var scope = scopeFactory.CreateScope();
+            scope.ServiceProvider.GetRequiredService<ITenantControl>().DisableIsolation();
+
+            var settings = scope.ServiceProvider.GetRequiredService<SubscriptionSettings>();
+            if (!settings.Enforce) return 0;
+
+            var subscriptions = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var users = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
+            var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+
+            var now = at ?? DateTime.UtcNow;
+            var queued = 0;
+            foreach (var subscription in await subscriptions.AllAsync(cancellationToken))
+            {
+                var first = subscription.ActiveUntil.AddDays(-settings.ReminderDaysBefore);
+                if (now < first) continue;
+
+                var slot = (int)((now - first).TotalDays / Math.Max(settings.ReminderEveryDays, 1));
+                var (title, body) = Text(settings, subscription.ActiveUntil, now);
+
+                foreach (var owner in (await users.GetAllAsync(cancellationToken))
+                             .Where(u => u.CompanyId == subscription.CompanyId && u.IsActive
+                                         && u.Role?.Title == RoleNames.Owner))
+                {
+                    if (await outbox.EnqueueAsync(
+                            owner.Id, "subscription",
+                            $"subscription:{subscription.CompanyId:N}:{subscription.ActiveUntil:yyyyMMdd}:{slot}",
+                            null, title, body, "/subscription", cancellationToken))
+                        queued++;
+                }
+            }
+
+            if (queued > 0)
+                logger.LogInformation("Queued {Count} subscription reminder(s).", queued);
+            return queued;
+        }
+
+        private static (string Title, string Body) Text(SubscriptionSettings settings, DateTime until, DateTime now)
+        {
+            var graceEnds = until.AddDays(settings.GraceDays);
+            if (now <= until)
+                return ("Підписка скоро закінчується",
+                    $"Оплачено до {until:dd.MM.yyyy}. Продовжіть, щоб нічого не змінилось.");
+            if (now <= graceEnds)
+                return ("Підписка закінчилась",
+                    $"Ще місяць усе працює повністю — до {graceEnds:dd.MM.yyyy}. Потім доступ буде обмежено.");
+            return ("Доступ обмежено",
+                "Підписка не оплачена. Перегляд і повернення інструменту працюють, нові видачі — після оплати.");
+        }
+    }
+}

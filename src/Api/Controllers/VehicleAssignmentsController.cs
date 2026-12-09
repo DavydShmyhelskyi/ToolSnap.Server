@@ -104,6 +104,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/return")]
+        [AllowWhenRestricted]
         [Authorize]
         [ProducesResponseType(typeof(VehicleAssignmentDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleAssignmentDto>> Return(

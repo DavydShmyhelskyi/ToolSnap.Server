@@ -202,6 +202,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/change-password")]
+        [AllowWithoutSubscription]
         [AllowWithTemporaryPassword]
         [RequireSelf(Route = "id")]
         [Authorize]
@@ -228,6 +229,7 @@ namespace Api.Controllers
         }
 
         [HttpPatch("{id:guid}/fcm-token")]
+        [AllowWithoutSubscription]
         [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
