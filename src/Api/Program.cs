@@ -18,6 +18,11 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 // JWT Authentication Configuration
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>();
 
+// Порожній чи короткий секрет підпису токенів — це вразливість; краще не стартувати.
+if (string.IsNullOrWhiteSpace(jwtSettings?.Secret) || jwtSettings.Secret.Length < 32)
+    throw new InvalidOperationException(
+        "Не задано Jwt:Secret (не менше 32 символів). Див. README, розділ «Секрети для розробки».");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 .AddJwtBearer(options =>
 {
