@@ -19,7 +19,7 @@ public static class ConfigureInfrastructureServices
         services.AddPersistenceServices(configuration);
         services.AddFileStorageServices();
         services.AddAuthenticationServices(configuration);
-        services.AddNotificationServices();
+        services.AddNotificationServices(configuration);
         services.AddBackgroundJobs();
     }
 
@@ -28,14 +28,17 @@ public static class ConfigureInfrastructureServices
         services.AddScoped<IFileStorage, LocalFileStorage>();
     }
 
-    private static void AddNotificationServices(this IServiceCollection services)
+    private static void AddNotificationServices(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(configuration.GetSection(FirebaseSettings.SectionName).Get<FirebaseSettings>()
+                              ?? new FirebaseSettings());
         services.AddScoped<INotificationService, NotificationService>();
     }
 
     private static void AddBackgroundJobs(this IServiceCollection services)
     {
         services.AddHostedService<DeadlineCheckerJob>();
+        services.AddHostedService<NotificationDispatcherJob>();
     }
 
     private static void AddAuthenticationServices(this IServiceCollection services, IConfiguration configuration)

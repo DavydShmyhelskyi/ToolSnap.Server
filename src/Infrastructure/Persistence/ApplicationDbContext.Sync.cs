@@ -19,6 +19,7 @@ public partial class ApplicationDbContext
 {
     public DbSet<SyncChange> SyncChanges { get; set; }
     public DbSet<SyncAction> SyncActions { get; set; }
+    public DbSet<Domain.Models.Notifications.NotificationOutboxItem> NotificationOutbox { get; set; }
 
     private void RecordSyncChanges()
     {

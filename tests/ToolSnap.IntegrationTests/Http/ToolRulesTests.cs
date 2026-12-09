@@ -91,8 +91,9 @@ public class ToolRulesTests(ApiFactory factory)
     {
         public bool Online { get; set; }
 
-        public Task<bool> SendPushAsync(string? fcmToken, string title, string body, CancellationToken cancellationToken)
-            => Task.FromResult(Online && fcmToken == deliverableToken);
+        public Task<PushOutcome> SendPushAsync(string deviceId, PushMessage message, CancellationToken cancellationToken)
+            => Task.FromResult(!Online ? PushOutcome.Retry
+                : deviceId == deliverableToken ? PushOutcome.Delivered : PushOutcome.InvalidToken);
     }
 
     [Fact]
@@ -119,11 +120,16 @@ public class ToolRulesTests(ApiFactory factory)
             return Assert.Single(all).ReminderSentAt;
         }
 
+        var dispatcher = new NotificationDispatcherJob(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance);
+
+        // Нагадування ставиться в чергу, невдала відправка його не позначає.
         await job.RunAsync(CancellationToken.None);
+        await dispatcher.RunAsync(CancellationToken.None);
         var afterFailure = await SentAtAsync();
 
         push.Online = true;
-        await job.RunAsync(CancellationToken.None);
+        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddMinutes(5));
 
         Assert.Null(afterFailure);
         Assert.NotNull(await SentAtAsync());

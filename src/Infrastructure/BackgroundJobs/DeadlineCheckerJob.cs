@@ -1,6 +1,5 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
-using Application.Common.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -43,35 +42,30 @@ namespace Infrastructure.BackgroundJobs
                 .DisableIsolation();
 
             var assignmentQueries = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
-            var usersQueries = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
-            var repository = scope.ServiceProvider.GetRequiredService<IToolAssignmentsRepository>();
-            var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+            var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
 
             var threshold = DateTime.UtcNow.Add(ReminderLeadTime);
             var dueSoon = await assignmentQueries.GetDueSoonWithoutReminderAsync(threshold, cancellationToken);
 
+            // Нагадування лише ставимо в чергу: надсилає, повторює й позначає як надіслане
+            // розсилка. Унікальний ключ не дає поставити те саме вдруге, навіть після
+            // перезапуску сервера.
             var sent = 0;
             foreach (var assignment in dueSoon)
             {
-                // Невдача з одним нагадуванням не зупиняє решту; непозначене
-                // спробуємо ще раз на наступному проході.
                 try
                 {
-                    var userOpt = await usersQueries.GetByIdAsync(assignment.UserId, cancellationToken);
-                    var delivered = await userOpt.MatchAsync(
-                        user => notifications.SendPushAsync(
-                            user.FcmToken,
-                            "Tool return deadline approaching",
-                            $"Please return the tool assigned on {assignment.TakenAt:d}. " +
-                            $"Due in ~{(int)(assignment.DueAt!.Value - DateTime.UtcNow).TotalMinutes} minutes.",
-                            cancellationToken),
-                        () => Task.FromResult(false));
-
-                    if (!delivered) continue;
-
-                    assignment.MarkReminderSent();
-                    await repository.UpdateAsync(assignment, cancellationToken);
-                    sent++;
+                    var minutes = (int)(assignment.DueAt!.Value - DateTime.UtcNow).TotalMinutes;
+                    if (await outbox.EnqueueAsync(
+                            assignment.UserId,
+                            "deadline",
+                            $"deadline:{assignment.Id.Value}",
+                            assignment.Id.Value,
+                            "Час повертати інструмент",
+                            $"Видано {assignment.TakenAt:d}. Повернути протягом ~{minutes} хв.",
+                            "/tools",
+                            cancellationToken))
+                        sent++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -80,7 +74,7 @@ namespace Infrastructure.BackgroundJobs
             }
 
             if (sent > 0)
-                logger.LogInformation("Sent {Count} deadline reminder(s).", sent);
+                logger.LogInformation("Queued {Count} deadline reminder(s).", sent);
         }
     }
 }
