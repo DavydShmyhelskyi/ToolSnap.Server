@@ -17,6 +17,9 @@ namespace Infrastructure.Persistence.Queries
         public Task<long> CurrentCursorAsync(CancellationToken cancellationToken) =>
             context.CurrentSyncCursorAsync(cancellationToken);
 
+        public async Task<long> PurgedThroughAsync(CancellationToken cancellationToken) =>
+            await context.SyncHorizons.AsNoTracking().Select(h => h.PurgedThrough).FirstOrDefaultAsync(cancellationToken);
+
         public async Task<IReadOnlyList<ChangedEntity>> ChangesSinceAsync(
             long cursor, Guid companyId, CancellationToken cancellationToken)
             => await context.SyncChanges

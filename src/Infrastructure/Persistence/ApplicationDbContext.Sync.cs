@@ -18,6 +18,7 @@ namespace Infrastructure.Persistence;
 public partial class ApplicationDbContext
 {
     public DbSet<SyncChange> SyncChanges { get; set; }
+    public DbSet<SyncHorizon> SyncHorizons { get; set; }
     public DbSet<SyncAction> SyncActions { get; set; }
     public DbSet<Domain.Models.Notifications.NotificationOutboxItem> NotificationOutbox { get; set; }
     public DbSet<Domain.Models.Subscriptions.Subscription> Subscriptions { get; set; }

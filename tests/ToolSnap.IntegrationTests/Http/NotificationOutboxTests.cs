@@ -42,6 +42,13 @@ public class NotificationOutboxTests(ApiFactory factory)
     {
         // Свій ідентифікатор у кожного тесту: у спільній базі лежать і чужі пристрої.
         var device = withDevice ? $"fid-{Guid.NewGuid():N}" : null;
+        // Діспетчер бере по 50 найстаріших сповіщень на прохід, а спільна база тримає чужі,
+        // що лишились від інших тестів: прибираємо їх, щоб вони не заступали наші.
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+                .Where(x => x.Status == OutboxStatuses.Pending)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, OutboxStatuses.Skipped));
+
         var company = await TestCompany.RegisterAsync(factory);
         if (device is not null)
             (await company.Client.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",

@@ -25,6 +25,18 @@ public static class SyncSectionNames
 /// Рядок журналу змін: «цей запис змінився або зник». Телефон отримує лише те,
 /// що з'явилося в журналі після його позначки.
 /// </summary>
+/// <summary>
+/// Межа очищення журналу (один рядок): зміни з транзакцій до неї вже видалені. Телефон із
+/// позначкою не новішою за межу не може добрати зміни з журналу й отримує все заново.
+/// </summary>
+public class SyncHorizon
+{
+    public int Id { get; private set; } = 1;
+    public long PurgedThrough { get; private set; }
+
+    public void Advance(long transactionId) => PurgedThrough = Math.Max(PurgedThrough, transactionId);
+}
+
 public class SyncChange
 {
     public long Id { get; private set; }
@@ -40,6 +52,9 @@ public class SyncChange
     /// ще не завершена транзакція, тому зміни паралельних записів не губляться.
     /// </summary>
     public long TransactionId { get; private set; }
+
+    /// <summary>Коли записано (заповнює база); за цим часом журнал очищується.</summary>
+    public DateTime ChangedAt { get; private set; }
 
     private SyncChange(Guid? companyId, string section, Guid entityId)
     {

@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using Api.DTOs;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
@@ -51,6 +51,12 @@ public class UserDevicesTests(ApiFactory factory)
     {
         var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
             services => services.AddScoped<INotificationService>(_ => push)));
+        // Чужі сповіщення, що лишились у спільній базі, не мають заступати наші (ліміт 50 за прохід).
+        using (var cleanup = host.Services.CreateScope())
+            await cleanup.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+                .Where(x => x.Status == Domain.Models.Notifications.OutboxStatuses.Pending)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, Domain.Models.Notifications.OutboxStatuses.Skipped));
+
         using (var scope = host.Services.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>().DisableIsolation();

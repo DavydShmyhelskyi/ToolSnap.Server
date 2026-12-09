@@ -19,6 +19,9 @@ public record ChangedEntity(string Section, Guid Id);
 public interface ISyncQueries
 {
     Task<long> CurrentCursorAsync(CancellationToken cancellationToken);
+
+    /// <summary>Зміни з транзакцій до цієї межі з журналу вже видалені.</summary>
+    Task<long> PurgedThroughAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<ChangedEntity>> ChangesSinceAsync(
         long cursor, Guid companyId, CancellationToken cancellationToken);
 

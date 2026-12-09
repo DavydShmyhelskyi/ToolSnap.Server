@@ -590,6 +590,12 @@ namespace Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<Guid?>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -612,10 +618,36 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_sync_changes");
 
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_sync_changes_transaction_id");
+
                     b.HasIndex("CompanyId", "TransactionId")
                         .HasDatabaseName("ix_sync_changes_company_id_transaction_id");
 
                     b.ToTable("sync_changes", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Sync.SyncHorizon", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<long>("PurgedThrough")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purged_through");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sync_horizon");
+
+                    b.ToTable("sync_horizon", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            PurgedThrough = 0L
+                        });
                 });
 
             modelBuilder.Entity("Domain.Models.ToolAssignments.ToolAssignment", b =>

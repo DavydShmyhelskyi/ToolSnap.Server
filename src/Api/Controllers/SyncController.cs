@@ -54,15 +54,19 @@ namespace Api.Controllers
 
             // Позначку беремо до читання: те, що зміниться під час нього, прийде ще раз.
             var cursor = await queries.CurrentCursorAsync(cancellationToken);
-            var changes = request.Cursor is { } since
-                ? await queries.ChangesSinceAsync(since, tenant.CompanyId, cancellationToken)
+            // Позначка старша за межу очищення журналу: змін уже не добрати, шлемо все.
+            var since = request.Cursor is { } given && given > await queries.PurgedThroughAsync(cancellationToken)
+                ? given
+                : (long?)null;
+            var changes = since is { } from
+                ? await queries.ChangesSinceAsync(from, tenant.CompanyId, cancellationToken)
                 : null;
 
             var (changed, deleted) = await snapshot.BuildAsync(
                 new UserId(User.GetUserId()!.Value), changes, cancellationToken);
 
             var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
-            return Ok(new SyncResponseDto(cursor, request.Cursor is null, results, changed, deleted,
+            return Ok(new SyncResponseDto(cursor, since is null, results, changed, deleted,
                 SubscriptionDto.From(status, subscriptionSettings)));
         }
 

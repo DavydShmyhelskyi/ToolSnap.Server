@@ -21,7 +21,24 @@ public class SyncChangeConfiguration : IEntityTypeConfiguration<SyncChange>
             .HasDefaultValueSql("(pg_current_xact_id()::text)::bigint")
             .ValueGeneratedOnAdd();
 
+        builder.Property(x => x.ChangedAt)
+            .HasDefaultValueSql("now()")
+            .ValueGeneratedOnAdd()
+            .HasConversion(new DateTimeUtcConverter());
+
         builder.HasIndex(x => new { x.CompanyId, x.TransactionId });
+        builder.HasIndex(x => x.TransactionId);
+    }
+}
+
+public class SyncHorizonConfiguration : IEntityTypeConfiguration<SyncHorizon>
+{
+    public void Configure(EntityTypeBuilder<SyncHorizon> builder)
+    {
+        builder.ToTable("sync_horizon");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.HasData(new { Id = 1, PurgedThrough = 0L });
     }
 }
 
