@@ -1,4 +1,4 @@
-﻿using Domain.Models.Roles;
+using Domain.Models.Roles;
 using Domain.Models.Users;
 
 namespace Application.Entities.Users.Exceptions
@@ -28,6 +28,11 @@ namespace Application.Entities.Users.Exceptions
 
     public class UserSessionNotFoundException()
         : UserException(UserId.Empty(), "Такої сесії немає.");
+
+    /// <summary>Користувача не можна видалити: на нього посилаються видачі, передачі чи інші записи.</summary>
+    public class UserInUseException(UserId id)
+        : UserException(id,
+            "Користувач використовується в історії (видачі, передачі, заправки тощо), тому видалити його не можна. Деактивуйте його.");
 
     public class UserActionForbiddenException(string reason)
         : UserException(UserId.Empty(), reason);

@@ -1,6 +1,7 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Persistence;
 using Application.Entities.Users.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -43,6 +44,10 @@ namespace Application.Entities.Users.Commands
             try
             {
                 return await repository.DeleteAsync(entity, cancellationToken);
+            }
+            catch (Exception ex) when (ForeignKeyViolation.Is(ex))
+            {
+                return new UserInUseException(entity.Id);
             }
             catch (Exception ex)
             {

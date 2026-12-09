@@ -1,4 +1,4 @@
-﻿using Application.Entities.Users.Exceptions;
+using Application.Entities.Users.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Modules.Errors;
@@ -12,6 +12,7 @@ public static class UserErrorFactory
             {
                 UserAlreadyExistsException => StatusCodes.Status409Conflict,
                 LoginTakenException => StatusCodes.Status409Conflict,
+                UserInUseException => StatusCodes.Status409Conflict,
                 LoginRequiredException => StatusCodes.Status400BadRequest,
                 UserActionForbiddenException => StatusCodes.Status403Forbidden,
                 UserNotFoundException => StatusCodes.Status404NotFound,
