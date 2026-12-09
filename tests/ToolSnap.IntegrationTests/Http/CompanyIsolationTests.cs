@@ -175,6 +175,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Чужі ідентифікатори в синхронізації та проблеми чужої компанії перевіряє SyncTests.
         "POST sync", "POST sync/review", "POST subscription/pay",
         // Запити входу в панель не належать компанії, поки їх не підтвердить користувач; перевіряє AdminLoginTests.
+        "GET statistics/workers/{}", // перевіряє StatisticsTests: чужий працівник → 404
         "POST auth/admin-login/{}/approve", "POST auth/admin-login/{}/deny",
         "POST auth/admin-login/request", "POST auth/admin-login/complete", "POST auth/admin-login/lookup", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];

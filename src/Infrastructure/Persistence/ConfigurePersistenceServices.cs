@@ -50,6 +50,7 @@ public static class ConfigurePersistenceServices
         services.AddScoped<INotificationOutbox>(provider => provider.GetRequiredService<NotificationOutbox>());
         services.AddScoped<SyncActionRepository>();
         services.AddScoped<ISyncActionRepository>(provider => provider.GetRequiredService<SyncActionRepository>());
+        services.AddScoped<IStatisticsQueries, StatisticsQueries>();
         services.AddScoped<SyncQueries>();
         services.AddScoped<ISyncQueries>(provider => provider.GetRequiredService<SyncQueries>());
 
