@@ -22,6 +22,7 @@ namespace Domain.Models.Users
         public DateTime CreatedAt { get; }
         public double? Latitude { get; private set; }
         public double? Longitude { get; private set; }
+        /// <summary>Застаріле: токени тепер у <see cref="UserDevice"/>. Колонка лишається до наступної міграції.</summary>
         public string? FcmToken { get; private set; }
 
         /// <summary>Фото профілю (необов'язкове): рядок у files.</summary>

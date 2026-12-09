@@ -1329,6 +1329,50 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Users.UserDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("FcmLookup")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("fcm_lookup");
+
+                    b.Property<string>("FcmToken")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fcm_token");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_devices");
+
+                    b.HasIndex("FcmLookup")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_devices_fcm_lookup");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_devices_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_devices_user_id");
+
+                    b.ToTable("user_devices", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Users.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2432,6 +2476,22 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Photo");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Domain.Models.Users.UserDevice", b =>
+                {
+                    b.HasOne("Domain.Models.Users.UserSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_user_devices_user_sessions_session_id");
+
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_devices_users_user_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Users.UserSession", b =>

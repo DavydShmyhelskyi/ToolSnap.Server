@@ -36,6 +36,9 @@ public partial class ApplicationDbContext(
     /// <summary>Тіньова колонка users.phone_lookup, так само для телефону.</summary>
     internal const string PhoneLookup = nameof(PhoneLookup);
 
+    /// <summary>Тіньова колонка user_devices.fcm_lookup: хеш ідентифікатора пристрою.</summary>
+    internal const string FcmLookup = nameof(FcmLookup);
+
     internal PersonalDataProtector Protector => protector;
 
     /// <summary>
@@ -64,7 +67,18 @@ public partial class ApplicationDbContext(
             entry.Property(PhoneLookup).CurrentValue = Indexed(entry.Entity.Phone);
         }
 
+        foreach (var entry in ChangeTracker.Entries<UserDevice>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
+            entry.Property(FcmLookup).CurrentValue = protector.Lookup(entry.Entity.FcmToken);
+
         string? Indexed(string? value) => value is null ? null : protector.Lookup(value);
+    }
+
+    /// <summary>Пристрій за ідентифікатором Firebase (порівнювати саму колонку не можна).</summary>
+    public IQueryable<UserDevice> DevicesByToken(string token)
+    {
+        var lookup = protector.Lookup(token);
+        return UserDevices.Where(d => EF.Property<string>(d, FcmLookup) == lookup);
     }
 
     // Referenced by the generated tenant query filters. EF rebinds member access
@@ -80,6 +94,7 @@ public partial class ApplicationDbContext(
     public DbSet<LocationType> LocationTypes { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<UserSession> UserSessions { get; set; }
+    public DbSet<UserDevice> UserDevices { get; set; }
     public DbSet<Tool> Tools { get; set; }
     public DbSet<ToolStatus> ToolStatuses { get; set; }
     public DbSet<ToolAssignment> ToolAssignments { get; set; }
@@ -122,6 +137,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<User>().Property<string>(nameof(User.Email)).HasConversion(encrypted);
         modelBuilder.Entity<User>().Property<string>(nameof(User.Phone)).HasConversion(encrypted);
         modelBuilder.Entity<User>().Property<string>(nameof(User.FcmToken)).HasConversion(encrypted);
+        modelBuilder.Entity<UserDevice>().Property<string>(nameof(UserDevice.FcmToken)).HasConversion(encrypted);
 
         // Tenant isolation, applied generically to every ITenantOwned entity:
         // required company_id column + FK + index, and a global query filter

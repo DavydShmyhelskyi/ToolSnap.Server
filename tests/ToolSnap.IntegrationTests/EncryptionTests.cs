@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Api.DTOs;
 using Infrastructure.Security;
@@ -16,7 +16,7 @@ public class EncryptionTests(ApiFactory factory)
         await using var connection = new NpgsqlConnection(await TestDatabase.ReadyAsync());
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "select email, fcm_token, email_lookup from users where id = @id", connection);
+            "select u.email, d.fcm_token, u.email_lookup from users u left join user_devices d on d.user_id = u.id where u.id = @id", connection);
         command.Parameters.AddWithValue("id", userId);
         await using var reader = await command.ExecuteReaderAsync();
         Assert.True(await reader.ReadAsync());

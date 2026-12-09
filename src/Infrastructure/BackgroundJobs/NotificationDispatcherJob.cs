@@ -47,7 +47,7 @@ namespace Infrastructure.BackgroundJobs
 
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
             var users = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
-            var usersRepository = scope.ServiceProvider.GetRequiredService<IUsersRepository>();
+            var devices = scope.ServiceProvider.GetRequiredService<IUserDevicesRepository>();
             var assignments = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
             var assignmentsRepository = scope.ServiceProvider.GetRequiredService<IToolAssignmentsRepository>();
             var push = scope.ServiceProvider.GetRequiredService<INotificationService>();
@@ -63,33 +63,40 @@ namespace Infrastructure.BackgroundJobs
 
                     if (user is null || !user.IsActive)
                         item.Skip("Користувача немає або його вимкнено.");
-                    else if (string.IsNullOrEmpty(user.FcmToken))
-                        item.Postpone(now, NoDeviceDelay, "Пристрій ще не зареєстровано.");
                     else
                     {
-                        var outcome = await push.SendPushAsync(
-                            user.FcmToken, new PushMessage(item.Title, item.Body, item.Route), cancellationToken);
-
-                        switch (outcome)
+                        // Усі активні пристрої користувача: сесія діє й не вимкнена.
+                        var targets = await devices.ActiveAsync(user.Id, now, cancellationToken);
+                        if (targets.Count == 0)
                         {
-                            case PushOutcome.Delivered:
+                            item.Postpone(now, NoDeviceDelay, "Пристрій ще не зареєстровано.");
+                        }
+                        else
+                        {
+                            var message = new PushMessage(item.Title, item.Body, item.Route);
+                            var outcomes = new List<PushOutcome>();
+                            foreach (var device in targets)
+                            {
+                                var outcome = await push.SendPushAsync(device.FcmToken, message, cancellationToken);
+                                outcomes.Add(outcome);
+                                // Пристрій більше не існує: забуваємо його, нове значення
+                                // застосунок надішле сам після наступного входу.
+                                if (outcome == PushOutcome.InvalidToken)
+                                    await devices.RemoveAsync(device.Id, cancellationToken);
+                            }
+
+                            if (outcomes.Contains(PushOutcome.Delivered))
+                            {
                                 item.MarkSent(now);
                                 delivered++;
                                 await AfterDeliveryAsync(item, assignments, assignmentsRepository, cancellationToken);
-                                break;
-                            case PushOutcome.InvalidToken:
-                                // Пристрій більше не існує: забуваємо його, нове значення
-                                // застосунок надішле сам після наступного входу.
-                                user.SetFcmToken(null);
-                                await usersRepository.UpdateAsync(user, cancellationToken);
-                                item.Skip("Ідентифікатор пристрою недійсний і видалений.");
-                                break;
-                            case PushOutcome.NotConfigured:
-                                item.Postpone(now, NotConfiguredDelay, "Firebase не налаштовано.");
-                                break;
-                            default:
+                            }
+                            else if (outcomes.Contains(PushOutcome.Retry))
                                 item.MarkRetry(now, "Тимчасова помилка Firebase.");
-                                break;
+                            else if (outcomes.Contains(PushOutcome.NotConfigured))
+                                item.Postpone(now, NotConfiguredDelay, "Firebase не налаштовано.");
+                            else
+                                item.Skip("Ідентифікатори пристроїв недійсні й видалені.");
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-using Application.Common.Interfaces.Repositories;
+﻿using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Domain.Models.Notifications;
 using Domain.Models.Users;
@@ -32,13 +32,16 @@ public class NotificationOutboxTests(ApiFactory factory)
     }
 
     private sealed record Setup(
-        WebApplicationFactory<Program> Host, TestCompany Company, ScriptedPush Push, NotificationDispatcherJob Dispatcher)
+        WebApplicationFactory<Program> Host, TestCompany Company, ScriptedPush Push, NotificationDispatcherJob Dispatcher,
+        string? Device)
     {
         public UserId Owner => new(Company.Owner.Id);
     }
 
-    private async Task<Setup> NewAsync(PushOutcome outcome, string? device = "fid-1")
+    private async Task<Setup> NewAsync(PushOutcome outcome, bool withDevice = true)
     {
+        // Свій ідентифікатор у кожного тесту: у спільній базі лежать і чужі пристрої.
+        var device = withDevice ? $"fid-{Guid.NewGuid():N}" : null;
         var company = await TestCompany.RegisterAsync(factory);
         if (device is not null)
             (await company.Client.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",
@@ -48,7 +51,8 @@ public class NotificationOutboxTests(ApiFactory factory)
         var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
             services => services.AddScoped<INotificationService>(_ => push)));
         return new Setup(host, company, push, new NotificationDispatcherJob(
-            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance));
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance),
+            device);
     }
 
     private static async Task<bool> EnqueueAsync(Setup setup, string key, Guid? reference = null)
@@ -70,8 +74,8 @@ public class NotificationOutboxTests(ApiFactory factory)
     {
         using var scope = setup.Host.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await context.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(u => u.Id == setup.Owner).Select(u => u.FcmToken).SingleAsync();
+        return (await context.UserDevices.AsNoTracking().Where(d => d.UserId == setup.Owner).ToListAsync())
+            .Select(d => d.FcmToken).SingleOrDefault();
     }
 
     [Fact]
@@ -92,8 +96,8 @@ public class NotificationOutboxTests(ApiFactory factory)
         Assert.True(first);
         Assert.False(duplicate);
         Assert.False(again);
-        Assert.Equal("fid-1", Assert.Single(setup.Push.Sent).Device);
-        Assert.Equal("/tools", setup.Push.Sent[0].Message.Route);
+        Assert.Equal(setup.Device, Assert.Single(setup.Push.Sent.Where(s => s.Device == setup.Device)).Device);
+        Assert.Equal("/tools", setup.Push.Sent.First(s => s.Device == setup.Device).Message.Route);
         Assert.Equal(OutboxStatuses.Sent, (await ItemAsync(setup, key)).Status);
     }
 
@@ -109,7 +113,7 @@ public class NotificationOutboxTests(ApiFactory factory)
         var first = await ItemAsync(setup, key);
         // Рано: пауза ще не минула.
         await setup.Dispatcher.RunAsync(CancellationToken.None, clock.AddSeconds(30));
-        Assert.Single(setup.Push.Sent);
+        Assert.Single(setup.Push.Sent.Where(s => s.Device == setup.Device));
 
         for (var attempt = 1; attempt < 6; attempt++)
         {
@@ -120,8 +124,8 @@ public class NotificationOutboxTests(ApiFactory factory)
         var last = await ItemAsync(setup, key);
         Assert.Equal(1, first.Attempts);
         Assert.Equal(OutboxStatuses.Failed, last.Status);
-        Assert.Equal(6, setup.Push.Sent.Count);
-        Assert.Equal("fid-1", await StoredDeviceAsync(setup));
+        Assert.Equal(6, setup.Push.Sent.Count(s => s.Device == setup.Device));
+        Assert.Equal(setup.Device, await StoredDeviceAsync(setup));
     }
 
     [Fact]
@@ -140,7 +144,7 @@ public class NotificationOutboxTests(ApiFactory factory)
     [Fact]
     public async Task Without_a_device_or_firebase_the_notification_waits_instead_of_being_lost()
     {
-        var setup = await NewAsync(PushOutcome.NotConfigured, device: null);
+        var setup = await NewAsync(PushOutcome.NotConfigured, withDevice: false);
         var key = $"wait:{Guid.NewGuid():N}";
         await EnqueueAsync(setup, key);
 

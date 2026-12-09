@@ -81,6 +81,7 @@ public class ApplicationDbContextInitialiser(
         {
             await dbContext.Database.MigrateAsync();
             await EncryptPersonalDataAsync();
+            await IndexDevicesAsync();
             await SeedAsync();
         }
         catch (Exception exception)
@@ -88,6 +89,40 @@ public class ApplicationDbContextInitialiser(
             logger.LogError(exception, "An error occurred while initialising the database.");
             throw;
         }
+    }
+
+    /// <summary>
+    /// Пристрої, перенесені міграцією з users.fcm_token, ще без хеша ідентифікатора
+    /// (ключ у базу не потрапляє): заповнюємо його.
+    /// </summary>
+    private async Task IndexDevicesAsync()
+    {
+        // Найсвіжіші сесії першими: якщо той самий ідентифікатор лежав у кількох
+        // користувачів, лишається пристрій найсвіжішої сесії.
+        var pending = await dbContext.UserDevices
+            .Where(d => EF.Property<string?>(d, ApplicationDbContext.FcmLookup) == null)
+            .OrderByDescending(d => dbContext.UserSessions
+                .Where(s => s.Id == d.SessionId).Select(s => s.LastUsedAt).FirstOrDefault())
+            .ToListAsync();
+        if (pending.Count == 0) return;
+
+        var seen = new HashSet<string>(await dbContext.UserDevices
+            .Select(d => EF.Property<string?>(d, ApplicationDbContext.FcmLookup))
+            .Where(l => l != null).Select(l => l!).ToListAsync());
+        foreach (var device in pending.ToList())
+        {
+            if (seen.Add(dbContext.Protector.Lookup(device.FcmToken)))
+                dbContext.Entry(device).Property(d => d.FcmToken).IsModified = true;
+            else
+            {
+                dbContext.UserDevices.Remove(device);
+                pending.Remove(device);
+            }
+        }
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+        logger.LogInformation("Проіндексовано пристрої для push: {Count}.", pending.Count);
     }
 
     /// <summary>

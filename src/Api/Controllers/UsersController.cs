@@ -242,7 +242,8 @@ namespace Api.Controllers
             var command = new SetUserFcmTokenCommand
             {
                 UserId = id,
-                FcmToken = request.FcmToken
+                FcmToken = request.FcmToken,
+                SessionId = User.GetSessionId()
             };
 
             var result = await sender.Send(command, cancellationToken);

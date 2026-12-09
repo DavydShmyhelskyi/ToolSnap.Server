@@ -12,11 +12,14 @@ namespace Application.Entities.Users.Commands
     {
         public required Guid UserId { get; init; }
         public string? FcmToken { get; init; }
+
+        /// <summary>Сесія, з якої прийшов запит: пристрій прив'язується до неї.</summary>
+        public Guid? SessionId { get; init; }
     }
 
     public class SetUserFcmTokenCommandHandler(
         IUsersQueries queries,
-        IUsersRepository repository)
+        IUserDevicesRepository devices)
         : IRequestHandler<SetUserFcmTokenCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -32,8 +35,17 @@ namespace Application.Entities.Users.Commands
             return await userOpt.MatchAsync(
                 async user =>
                 {
-                    user.SetFcmToken(request.FcmToken);
-                    return (Either<UserException, User>)await repository.UpdateAsync(user, cancellationToken);
+                    var session = request.SessionId is { } id ? new UserSessionId(id) : null;
+                    if (string.IsNullOrWhiteSpace(request.FcmToken))
+                    {
+                        // Порожнє значення: цей пристрій більше не отримує push.
+                        if (session is not null)
+                            await devices.RemoveForSessionAsync(session, cancellationToken);
+                    }
+                    else
+                        await devices.RegisterAsync(user.Id, session, request.FcmToken, cancellationToken);
+
+                    return (Either<UserException, User>)user;
                 },
                 () => new UserNotFoundException());
         }
