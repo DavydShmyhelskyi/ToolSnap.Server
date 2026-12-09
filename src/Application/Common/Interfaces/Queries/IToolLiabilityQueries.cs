@@ -21,6 +21,9 @@ namespace Application.Common.Interfaces.Queries
         /// <summary>Непогашені борги (Damaged/Lost) по всій компанії.</summary>
         Task<IReadOnlyList<ToolLiability>> GetOpenDebtsAsync(CancellationToken cancellationToken);
 
+        /// <summary>Квитанція чекає розгляду або пошкодження чекає підтвердження.</summary>
+        Task<IReadOnlyList<ToolLiability>> GetNeedingAttentionAsync(CancellationToken cancellationToken);
+
         /// <summary>Непогашені борги конкретного працівника.</summary>
         Task<IReadOnlyList<ToolLiability>> GetOpenDebtsByWorkerAsync(UserId userId, CancellationToken cancellationToken);
 

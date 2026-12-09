@@ -288,6 +288,74 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_admin_bell_gets_only_what_waits_and_journals_come_in_pages()
+    {
+        var site = await NewSiteAsync();
+        var (_, worker) = await site.Company.AddUserAsync("worker");
+        var take = Take(site);
+        var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
+        {
+            ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув"
+        }, take.Id);
+        await SyncAsync(worker, actions: [take, broken]);
+
+        var attention = await (await site.Company.Client.GetAsync("tool-valuations/liabilities/attention"))
+            .ReadAsync<List<ToolLiabilityAttentionDto>>();
+        var forbidden = await worker.GetAsync("tool-valuations/liabilities/attention");
+
+        var entry = Assert.Single(attention);
+        Assert.Equal("DamageReported", entry.Liability.Status);
+        Assert.StartsWith("worker ", entry.UserName);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        // Журнал передач: сторінка й загальна кількість у заголовку.
+        var other = (await site.Company.AddUserAsync("worker")).User;
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            var tool = await NewToolAsync(site.Company);
+            await SyncAsync(worker, actions:
+            [
+                Take(site, tool),
+                Action(SyncActionTypes.ToolTransfer, new SyncActionData { ToolId = tool, ToUserId = other.Id })
+            ]);
+        }
+        var response = await site.Company.Client.GetAsync("tool-transfers?_start=0&_end=2");
+        var total = await site.Company.Client.GetAsync("tool-transfers");
+
+        Assert.Equal(2, (await response.ReadAsync<List<ToolTransferDto>>()).Count);
+        Assert.EndsWith("/3", response.Content.Headers.GetValues("Content-Range").Single());
+        Assert.Equal(3, (await total.ReadAsync<List<ToolTransferDto>>()).Count);
+    }
+
+    [Fact]
+    public async Task A_disabled_device_is_told_apart_from_an_expired_session()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (worker, _) = await company.AddUserAsync("worker");
+        var anonymous = factory.CreateClient();
+
+        async Task<AuthenticationResponseDto> SignInAsync() =>
+            await (await anonymous.PostAsJsonAsync("auth/login",
+                    new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password)))
+                .ReadAsync<AuthenticationResponseDto>();
+
+        Task<HttpResponseMessage> RefreshAsync(AuthenticationResponseDto auth) =>
+            anonymous.PostAsJsonAsync("auth/refresh", new RefreshTokenDto(auth.RefreshToken));
+
+        var disabled = await SignInAsync();
+        var signedOut = await SignInAsync();
+        var sessions = await (await company.Client.GetAsync($"users/{worker.Id}/sessions"))
+            .ReadAsync<List<UserSessionDto>>();
+        // Найновіший вхід — перший у списку, тож вимикаємо попередній.
+        (await company.Client.DeleteAsync($"users/{worker.Id}/sessions/{sessions[1].Id}")).EnsureSuccessStatusCode();
+        (await anonymous.PostAsJsonAsync("auth/revoke", new RefreshTokenDto(signedOut.RefreshToken)))
+            .EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await RefreshAsync(disabled)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(signedOut)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_broken_request_is_refused_as_a_whole()
     {
         var site = await NewSiteAsync();

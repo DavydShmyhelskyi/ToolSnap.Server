@@ -24,6 +24,7 @@ public class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
         builder.Property(x => x.LastUsedAt).HasConversion(new DateTimeUtcConverter());
         builder.Property(x => x.ExpiresAt).HasConversion(new DateTimeUtcConverter());
         builder.Property(x => x.RevokedAt).HasConversion(new DateTimeUtcConverter());
+        builder.Property(x => x.Disabled).HasDefaultValue(false);
 
         builder.HasOne<User>()
             .WithMany()

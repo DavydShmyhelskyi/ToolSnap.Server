@@ -59,6 +59,16 @@ namespace Api.Controllers
             return Ok(liabilities.Select(ToolLiabilityDto.FromDomain).ToList());
         }
 
+        [HttpGet("liabilities/attention")]
+        [Authorize(Policy = Policies.CompanyAdmin)]
+        [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityAttentionDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<ToolLiabilityAttentionDto>>> GetAttention(
+            CancellationToken cancellationToken)
+        {
+            var liabilities = await queries.GetNeedingAttentionAsync(cancellationToken);
+            return Ok(liabilities.Select(ToolLiabilityAttentionDto.FromDomain).ToList());
+        }
+
         [HttpGet("liabilities/tool/{toolId:guid}")]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolLiabilityDto>), StatusCodes.Status200OK)]

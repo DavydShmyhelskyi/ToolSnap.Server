@@ -18,6 +18,16 @@ namespace Infrastructure.Persistence.Queries
             return await Transfers.ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<ToolTransfer>> GetPageAsync(
+            int skip, int take, CancellationToken cancellationToken)
+            => await Transfers
+                .OrderByDescending(t => t.InitiatedAt).ThenBy(t => t.Id)
+                .Skip(skip).Take(take)
+                .ToListAsync(cancellationToken);
+
+        public async Task<int> CountAsync(CancellationToken cancellationToken)
+            => await context.ToolTransfers.CountAsync(cancellationToken);
+
         public async Task<Option<ToolTransfer>> GetByIdAsync(ToolTransferId id, CancellationToken cancellationToken)
         {
             var transfer = await Transfers

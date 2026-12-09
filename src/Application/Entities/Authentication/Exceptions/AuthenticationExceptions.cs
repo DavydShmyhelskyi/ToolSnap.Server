@@ -27,6 +27,9 @@ namespace Application.Entities.Authentication.Exceptions
     public class RefreshTokenExpiredException()
         : AuthenticationException("Refresh token has expired.");
 
+    public class SessionDisabledException()
+        : AuthenticationException("Цей пристрій вимкнено.");
+
     public class AdminPanelForbiddenException()
         : AuthenticationException("Немає доступу до панелі.");
 

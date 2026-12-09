@@ -22,8 +22,20 @@ namespace Api.Controllers
         [HttpGet]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<FuelLogDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<IReadOnlyList<FuelLogDto>>> GetAll(CancellationToken cancellationToken)
+        public async Task<ActionResult<IReadOnlyList<FuelLogDto>>> GetAll(
+            [FromQuery(Name = "_start")] int? start,
+            [FromQuery(Name = "_end")] int? end,
+            CancellationToken cancellationToken)
         {
+            if (User.IsPrivileged() && Modules.Pagination.IsRequested(start, end))
+            {
+                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var page = await queries.GetFuelLogsPageAsync(skip, take, cancellationToken);
+                Modules.Pagination.SetContentRange(
+                    Response, skip, page.Count, await queries.CountFuelLogsAsync(cancellationToken));
+                return Ok(page.Select(FuelLogDto.FromDomain).ToList());
+            }
+
             // Працівник бачить лише власні заправки.
             var items = User.IsPrivileged()
                 ? await queries.GetFuelLogsAsync(cancellationToken)

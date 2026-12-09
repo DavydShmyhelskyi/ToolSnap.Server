@@ -23,8 +23,19 @@ namespace Api.Controllers
         [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<ToolTransferDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<ToolTransferDto>>> GetAll(
+            [FromQuery(Name = "_start")] int? start,
+            [FromQuery(Name = "_end")] int? end,
             CancellationToken cancellationToken)
         {
+            if (Modules.Pagination.IsRequested(start, end))
+            {
+                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var page = await queries.GetPageAsync(skip, take, cancellationToken);
+                Modules.Pagination.SetContentRange(
+                    Response, skip, page.Count, await queries.CountAsync(cancellationToken));
+                return Ok(page.Select(ToolTransferDto.FromDomain).ToList());
+            }
+
             var transfers = await queries.GetAllAsync(cancellationToken);
             return Ok(transfers.Select(ToolTransferDto.FromDomain).ToList());
         }

@@ -29,6 +29,30 @@ namespace Infrastructure.Persistence.Queries
         public async Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsAsync(CancellationToken cancellationToken)
             => await Assignments.OrderByDescending(a => a.TakenAt).ToListAsync(cancellationToken);
 
+        public async Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsPageAsync(
+            int skip, int take, CancellationToken cancellationToken)
+            => await Assignments.OrderByDescending(a => a.TakenAt).ThenBy(a => a.Id)
+                .Skip(skip).Take(take).ToListAsync(cancellationToken);
+
+        public async Task<int> CountAssignmentsAsync(CancellationToken cancellationToken)
+            => await Assignments.CountAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersPageAsync(
+            int skip, int take, CancellationToken cancellationToken)
+            => await Transfers.OrderByDescending(t => t.InitiatedAt).ThenBy(t => t.Id)
+                .Skip(skip).Take(take).ToListAsync(cancellationToken);
+
+        public async Task<int> CountTransfersAsync(CancellationToken cancellationToken)
+            => await Transfers.CountAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<FuelLog>> GetFuelLogsPageAsync(
+            int skip, int take, CancellationToken cancellationToken)
+            => await FuelLogs.OrderByDescending(f => f.FueledAt).ThenBy(f => f.Id)
+                .Skip(skip).Take(take).ToListAsync(cancellationToken);
+
+        public async Task<int> CountFuelLogsAsync(CancellationToken cancellationToken)
+            => await FuelLogs.CountAsync(cancellationToken);
+
         public async Task<Option<VehicleAssignment>> GetAssignmentByIdAsync(VehicleAssignmentId id, CancellationToken cancellationToken)
             => ToOption(await Assignments.FirstOrDefaultAsync(a => a.Id == id, cancellationToken));
 

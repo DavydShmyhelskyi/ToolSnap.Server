@@ -45,6 +45,13 @@ namespace Api.DTOs
                 liability.LatestClaim is { } claim ? ToolLiabilityClaimDto.FromDomain(claim) : null);
     }
 
+    /// <summary>Дзвіночок панелі: що чекає на адміністратора, разом з іменем працівника.</summary>
+    public record ToolLiabilityAttentionDto(ToolLiabilityDto Liability, string? UserName)
+    {
+        public static ToolLiabilityAttentionDto FromDomain(ToolLiability liability) =>
+            new(ToolLiabilityDto.FromDomain(liability), liability.User?.FullName);
+    }
+
     public record ToolLiabilityClaimDto(
         Guid Id,
         string Description,

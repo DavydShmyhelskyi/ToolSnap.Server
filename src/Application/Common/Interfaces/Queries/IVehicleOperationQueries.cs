@@ -12,6 +12,12 @@ namespace Application.Common.Interfaces.Queries
     {
         // закріплення
         Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsPageAsync(int skip, int take, CancellationToken cancellationToken);
+        Task<int> CountAssignmentsAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<VehicleTransfer>> GetTransfersPageAsync(int skip, int take, CancellationToken cancellationToken);
+        Task<int> CountTransfersAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<FuelLog>> GetFuelLogsPageAsync(int skip, int take, CancellationToken cancellationToken);
+        Task<int> CountFuelLogsAsync(CancellationToken cancellationToken);
         Task<Option<VehicleAssignment>> GetAssignmentByIdAsync(VehicleAssignmentId id, CancellationToken cancellationToken);
         Task<Option<VehicleAssignment>> GetActiveAssignmentAsync(VehicleId vehicleId, CancellationToken cancellationToken);
         Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsByUserAsync(UserId userId, CancellationToken cancellationToken);

@@ -62,5 +62,17 @@ namespace Domain.Models.Users
         }
 
         public void Revoke(DateTime now) => RevokedAt ??= now;
+
+        /// <summary>
+        /// Пристрій вимкнено в панелі: телефон має стерти локальні дані, а не
+        /// просто попросити пароль, як після звичайного закінчення сесії.
+        /// </summary>
+        public bool Disabled { get; private set; }
+
+        public void Disable(DateTime now)
+        {
+            Disabled = true;
+            Revoke(now);
+        }
     }
 }

@@ -70,6 +70,16 @@ namespace Infrastructure.Persistence.Queries
 
         // Непогашені борги: інструмент пошкоджено або втрачено, відшкодування
         // ще не було і списання теж.
+        public async Task<IReadOnlyList<ToolLiability>> GetNeedingAttentionAsync(CancellationToken cancellationToken)
+        {
+            return await Liabilities
+                .Include(x => x.User)
+                .Where(x => x.Status == ToolLiabilityStatus.DamageReported
+                    || x.Claims.Any(c => c.Status == ToolLiabilityClaimStatus.Pending))
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<ToolLiability>> GetOpenDebtsAsync(CancellationToken cancellationToken)
         {
             return await Liabilities

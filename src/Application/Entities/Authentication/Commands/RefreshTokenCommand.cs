@@ -39,16 +39,21 @@ namespace Application.Entities.Authentication.Commands
                 if (session is null || !session.Accepts(presented, now, grace))
                     return new InvalidRefreshTokenException();
 
-                if (!session.IsActive(now))
-                    return new RefreshTokenExpiredException();
-
                 var user = await usersQueries.GetForSessionAsync(session.UserId, cancellationToken);
 
                 if (user is null)
                     return new InvalidRefreshTokenException();
 
+                // Вимкненого працівника чи пристрій телефон відрізняє від
+                // простроченої сесії: лише тоді він стирає свої дані.
                 if (!user.IsActive)
                     return new UserNotActiveException(user.Id);
+
+                if (session.Disabled)
+                    return new SessionDisabledException();
+
+                if (!session.IsActive(now))
+                    return new RefreshTokenExpiredException();
 
                 var roleOption = await rolesQueries.GetByIdAsync(user.RoleId, cancellationToken);
 

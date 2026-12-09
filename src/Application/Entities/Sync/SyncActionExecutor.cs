@@ -68,7 +68,7 @@ public class SyncActionExecutor(
 
         var data = action.Data;
         // Скасувати щойно створену передачу телефон може, ще не знаючи її номера.
-        var transferId = dependencyResult ?? data.TransferId ?? Guid.Empty;
+        var transferId = data.TransferId ?? dependencyResult ?? Guid.Empty;
         var me = userId.Value;
 
         return action.Type switch

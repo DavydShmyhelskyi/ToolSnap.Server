@@ -20,8 +20,20 @@ namespace Api.Controllers
         [HttpGet]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<VehicleAssignmentDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetAll(CancellationToken cancellationToken)
+        public async Task<ActionResult<IReadOnlyList<VehicleAssignmentDto>>> GetAll(
+            [FromQuery(Name = "_start")] int? start,
+            [FromQuery(Name = "_end")] int? end,
+            CancellationToken cancellationToken)
         {
+            if (User.IsPrivileged() && Modules.Pagination.IsRequested(start, end))
+            {
+                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var page = await queries.GetAssignmentsPageAsync(skip, take, cancellationToken);
+                Modules.Pagination.SetContentRange(
+                    Response, skip, page.Count, await queries.CountAssignmentsAsync(cancellationToken));
+                return Ok(page.Select(VehicleAssignmentDto.FromDomain).ToList());
+            }
+
             // Працівник бачить лише власні призначення.
             var items = User.IsPrivileged()
                 ? await queries.GetAssignmentsAsync(cancellationToken)

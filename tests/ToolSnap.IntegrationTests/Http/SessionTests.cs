@@ -107,7 +107,8 @@ public class SessionTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await ProfileAsync(phone.AccessToken));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(phone.RefreshToken)).StatusCode);
+        // 403, а не 401: телефон за цим стирає свої дані, а не просить пароль.
+        Assert.Equal(HttpStatusCode.Forbidden, (await RefreshAsync(phone.RefreshToken)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, await ProfileAsync(tablet.AccessToken));
         Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(tablet.RefreshToken)).StatusCode);
     }
@@ -135,7 +136,7 @@ public class SessionTests(ApiFactory factory)
             $"{deactivated.StatusCode} {await deactivated.Content.ReadAsStringAsync()}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, await ProfileAsync(phone.AccessToken));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(phone.RefreshToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await RefreshAsync(phone.RefreshToken)).StatusCode);
     }
 
     [Fact]

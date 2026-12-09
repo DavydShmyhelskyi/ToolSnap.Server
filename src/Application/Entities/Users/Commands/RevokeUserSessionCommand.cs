@@ -47,7 +47,7 @@ namespace Application.Entities.Users.Commands
             if (session is null)
                 return new UserSessionNotFoundException();
 
-            session.Revoke(DateTime.UtcNow);
+            session.Disable(DateTime.UtcNow);
             await sessions.TrySaveAsync(cancellationToken);
             return LanguageExt.Unit.Default;
         }
