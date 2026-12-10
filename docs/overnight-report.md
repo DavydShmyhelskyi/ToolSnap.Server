@@ -79,6 +79,43 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
 - Тести сервера: 179/179; тести черги тричі поспіль зелені.
 - Не перевірено: push на телефон від окремого сервісу (за умовою — Давид сам).
 
+### C3. Dockerfile і docker compose — готово, перевірено запуском
+- `src/Api/Dockerfile`, `src/Workers/ToolSnap.Notifications.Worker/Dockerfile` (sdk:10.0 →
+  aspnet:10.0, користувач `app`, порт 8080), `.dockerignore`.
+- API отримав `/health/live`, `/health/ready` (база) без токена і прапорець `--health-check`
+  (в образі немає curl) — `Api/Modules/HealthModule.cs`.
+- `docker-compose.yml`: `db` (postgres:16), `api`, `db-grants` (одноразово, після healthy API),
+  `notifications`; томи `db-data`, `uploads`. У compose `BackgroundJobs__InProcess=false`.
+- Ролі БД (`deploy/db/init/01-roles.sh`, лише для нової бази compose): `toolsnap_api` — власник
+  бази й схеми (міграції), `toolsnap_notifications`, `toolsnap_detection` — лише CONNECT/USAGE.
+  Права на таблиці — `deploy/db/grants.sql` (ідемпотентний, запускає `db-grants`):
+  сповіщенням — SELECT/UPDATE `notification_outbox`, SELECT `users, roles, files,
+  user_sessions`, SELECT/DELETE `user_devices`, SELECT `__EFMigrationsHistory`.
+- Секрети лише зі змінних: `.env` (у `.gitignore`), зразок `.env.example` із заглушками.
+  Ключ Firebase — тека `deploy/firebase/` (там лише README; `*.json` ігнорується) або
+  `FIREBASE_KEY_DIR`.
+- `.gitattributes`: `*.sh` і `deploy/**` — лише LF (інакше скрипт ініціалізації не виконається).
+- Сервісу сповіщень досить `Encryption:Key`: `PersonalDataProtector.WithoutLookup` /
+  `FromConfigurationLookupOptional`; без ключа пошуку `Lookup` кидає виняток. API, як і раніше,
+  вимагає обидва ключі. Тести `ProtectorWithoutLookupTests` (4), `HealthTests` (3);
+  тест сервісу сповіщень тепер стартує без `LookupKey`.
+- **Перевірено запуском** (проєкт `-p toolsnap-overnight-test`, порт API 58080, одноразові
+  випадкові секрети у файлі поза репозиторієм; `toolsnap-db` не чіпався):
+  - `compose config` — без помилок; образи зібрано;
+  - `db`, `api` — healthy; `db-grants` — вийшов з кодом 0; міграції API застосовано ролі
+    `toolsnap_api`;
+  - `notifications` — **unhealthy, як і очікувалось**: немає ключа Firebase (`/health/ready`
+    показує «Firebase не налаштовано»);
+  - тестовий запис у черзі сервіс узяв під роллю `toolsnap_notifications` і відклав
+    («Пристрій ще не зареєстровано») — прав вистачає;
+  - роль сповіщень не читає `tools` і не видаляє з черги (`permission denied`).
+  - Стек зупинено `docker compose stop` (контейнери й томи тестового проєкту лишилися — їх можна
+    прибрати `docker compose -p toolsnap-overnight-test down -v`, коли не потрібні).
+- У логах API в контейнері є безпечне попередження Npgsql про `libgssapi_krb5.so.2` (Kerberos
+  не використовується) і очікувана помилка першого `SELECT … __EFMigrationsHistory` на порожній
+  базі.
+- Тести сервера: 186/186.
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
@@ -86,6 +123,9 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
    розпізнавання сам. Відкат — нічого не робити: без compose поведінка як раніше.
 2. Оренда запису черги — через `next_attempt_at`, без нової колонки `locked_until` (менше
    міграцій; для `detection_jobs` колонка `locked_until` буде, як у плані).
+3. Порт API в compose типово 8080 (`API_PORT`), щоб не конфліктувати з локальним API на 5029.
+4. Права сервісів на таблиці видає окремий одноразовий сервіс `db-grants` після міграцій API:
+   на порожній базі таблиць ще немає, тож у скрипті ініціалізації їх не видати.
 
 ## Відкриті питання
 

@@ -29,7 +29,8 @@ public static class WorkerHost
             options.UseUtcTimestamp = true;
         });
 
-        builder.Services.AddInfrastructureCore(builder.Configuration);
+        // Ключ пошуку (Encryption:LookupKey) сервісам не потрібен: вони лише розшифровують.
+        builder.Services.AddInfrastructureCore(builder.Configuration, requireLookupKey: false);
         builder.Services.AddScoped<WorkerTenant>();
         builder.Services.AddScoped<ICurrentTenant>(sp => sp.GetRequiredService<WorkerTenant>());
         builder.Services.AddScoped<ITenantControl>(sp => sp.GetRequiredService<WorkerTenant>());

@@ -16,13 +16,19 @@ namespace Infrastructure.Persistence;
 
 public static class ConfigurePersistenceServices
 {
-    public static void AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="requireLookupKey">
+    /// <c>false</c> — для окремих сервісів, яким досить <c>Encryption:Key</c> (див. docs/services.md).
+    /// </param>
+    public static void AddPersistenceServices(this IServiceCollection services, IConfiguration configuration,
+        bool requireLookupKey = true)
     {
         var dataSourceBuilder = new NpgsqlDataSourceBuilder(configuration.GetConnectionString("DefaultConnection"));
         dataSourceBuilder.EnableDynamicJson();
         var dataSource = dataSourceBuilder.Build();
 
-        services.AddSingleton(PersonalDataProtector.FromConfiguration(configuration));
+        services.AddSingleton(requireLookupKey
+            ? PersonalDataProtector.FromConfiguration(configuration)
+            : PersonalDataProtector.FromConfigurationLookupOptional(configuration));
         services.AddDbContext<ApplicationDbContext>(options => options
             .UseNpgsql(
                 dataSource,

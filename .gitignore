@@ -391,3 +391,8 @@ backups/
 
 # Журнал локального запуску API
 api-run.log
+
+# docker compose: секрети лише локально
+.env
+.env.*
+!.env.example

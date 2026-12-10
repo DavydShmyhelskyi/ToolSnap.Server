@@ -31,9 +31,11 @@ public static class ConfigureInfrastructureServices
     /// База, шифрування, сховище файлів і налаштування сповіщень — без JWT і без фонових
     /// завдань. Цим користуються окремі сервіси (Workers), яким секрет JWT не потрібен.
     /// </summary>
-    public static void AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="requireLookupKey">API — <c>true</c>; окремий сервіс може обійтися без ключа пошуку.</param>
+    public static void AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration,
+        bool requireLookupKey = true)
     {
-        services.AddPersistenceServices(configuration);
+        services.AddPersistenceServices(configuration, requireLookupKey);
         services.AddFileStorageServices(configuration);
         services.AddNotificationServices(configuration);
     }

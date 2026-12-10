@@ -8,6 +8,10 @@ using Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
+// Healthcheck у docker compose: процес лише опитує сам себе й виходить.
+if (await HealthModule.TryRunHealthProbeAsync(args) is { } probe)
+    return probe;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Services
@@ -55,6 +59,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient<GeminiService>();
+builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();
 
@@ -100,7 +105,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapApiHealth();
 
 app.Run();
+return 0;
 
 public partial class Program { }

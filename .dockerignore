@@ -1,0 +1,14 @@
+# Що не потрапляє в контекст збірки образів
+**/bin/
+**/obj/
+**/TestResults/
+**/uploads/
+**/*.user
+.git/
+.vs/
+.env
+.env.*
+!.env.example
+deploy/firebase/
+backups/
+*.dump

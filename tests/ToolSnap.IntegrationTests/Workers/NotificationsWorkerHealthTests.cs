@@ -24,7 +24,7 @@ public class NotificationsWorkerHealthTests : IAsyncLifetime
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:DefaultConnection", connection ?? TestDatabase.ConnectionString);
             builder.UseSetting("Encryption:Key", TestDatabase.EncryptionKey);
-            builder.UseSetting("Encryption:LookupKey", TestDatabase.LookupKey);
+            // Без Encryption:LookupKey: сервісу сповіщень він не потрібен.
             builder.UseSetting("Firebase:ServiceAccountPath", firebaseKeyPath ?? "");
             // Розсилку тут не запускаємо: вона брала б записи спільної тестової бази в інших тестів.
             builder.ConfigureTestServices(services =>
