@@ -57,13 +57,18 @@
 6. Перезапустіть API. У журналі має з'явитися рядок **«Firebase Cloud Messaging підключено»**.
    Якщо його немає, перевірте шлях до файлу.
 
-> **Після виділення сервісу сповіщень** ([services.md](services.md), крок 2) ключ Firebase
-> потрібен лише процесу `ToolSnap.Notifications.Worker`, а не API. Тоді шлях задається в User
-> Secrets проєкту сервісу (`--project src/Workers/ToolSnap.Notifications.Worker`), на хостингу —
-> змінною `Firebase__ServiceAccountPath` лише для контейнера `notifications`; сам файл
-> монтується в контейнер з теки поза репозиторієм, лише для читання. Сервісу потрібен ще
-> `Encryption__Key`: ідентифікатор пристрою зберігається зашифрованим. Поки крок 2 не зроблено,
-> діє інструкція вище.
+> **Окремий сервіс сповіщень** ([services.md](services.md), крок 2, зроблено). Інструкція вище
+> діє, поки API запускається сам (`BackgroundJobs:InProcess=true`, типово): тоді push надсилає
+> API. Якщо розсилку робить `ToolSnap.Notifications.Worker`:
+> - локально — шлях у User Secrets сервісу
+>   (`dotnet user-secrets set "Firebase:ServiceAccountPath" "<шлях>" --project src/Workers/ToolSnap.Notifications.Worker`),
+>   там само рядок підключення й `Encryption:Key`; API — `BackgroundJobs:InProcess=false`;
+> - у `docker compose` — покладіть файл у `deploy/firebase/service-account.json` (або вкажіть
+>   теку змінною `FIREBASE_KEY_DIR` у `.env`); він монтується лише в контейнер `notifications`,
+>   лише для читання. `GET /health/ready` сервісу покаже, чи ключ знайдено.
+>
+> Push «результат розпізнавання готовий» має маршрут `/detection/<jobId>` і приходить приблизно
+> через 10 с після завершення, лише якщо застосунок ще не забрав результат сам.
 
 ## Крок 4. Перезберіть і встановіть застосунок
 
