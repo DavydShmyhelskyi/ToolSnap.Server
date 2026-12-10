@@ -30,7 +30,7 @@ public class DetectionQueueService(
     private static readonly TimeSpan PollEvery = TimeSpan.FromMilliseconds(500);
 
     public async Task<IActionResult> EnqueueAndWaitAsync(Guid sessionId, ClaimsPrincipal user,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int? waitSeconds = null)
     {
         if (user.GetUserId() is not { } userId)
             return new UnauthorizedResult();
@@ -57,7 +57,8 @@ public class DetectionQueueService(
                 cancellationToken);
         }
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(0, settings.WaitSeconds));
+        var wait = Math.Clamp(waitSeconds ?? settings.WaitSeconds, 0, Math.Max(0, settings.WaitSeconds));
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(wait);
         var current = await jobs.ReadAsync(job.Id, cancellationToken) ?? job;
         while (!current.IsFinished && DateTime.UtcNow < deadline)
         {

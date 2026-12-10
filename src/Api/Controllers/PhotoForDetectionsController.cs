@@ -120,7 +120,8 @@ namespace Api.Controllers
         /// Ставить розпізнавання в чергу (повторний виклик для тієї самої сесії — те саме завдання)
         /// і чекає результату до <c>Detection:WaitSeconds</c> (типово 50 с): встигло — 200 у
         /// старому форматі (<c>detections</c> + <c>detection</c>) і <c>jobId</c>; ні — 202 з
-        /// <c>jobId</c>, статус далі — <c>GET detection-jobs/{id}</c>.
+        /// <c>jobId</c>, статус далі — <c>GET detection-jobs/{id}</c>. <c>?wait=N</c> — чекати не
+        /// довше N с (не більше за налаштування).
         /// </summary>
         [HttpPost("detect/{sessionId:guid}")]
         [Authorize]
@@ -131,12 +132,15 @@ namespace Api.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> DetectTools(
             Guid sessionId,
+            [FromQuery] int? wait,
             CancellationToken cancellationToken)
         {
             if (sessionId == Guid.Empty)
                 return BadRequest("SessionId is required.");
 
-            return await detection.EnqueueAndWaitAsync(sessionId, User, cancellationToken);
+            // Новий застосунок просить коротке очікування (?wait=5) і далі опитує статус;
+            // старий параметра не передає й чекає до Detection:WaitSeconds.
+            return await detection.EnqueueAndWaitAsync(sessionId, User, cancellationToken, wait);
         }
 
         [HttpDelete("{id:guid}")]

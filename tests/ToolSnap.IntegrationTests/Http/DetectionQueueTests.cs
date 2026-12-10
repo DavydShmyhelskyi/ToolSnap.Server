@@ -503,4 +503,20 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, dev.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, workerLogin.StatusCode);
     }
+
+    [Fact]
+    public async Task A_short_wait_from_the_new_app_returns_202_quickly()
+    {
+        await using var host = await HostAsync(waitSeconds: 30);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var started = DateTime.UtcNow;
+
+        // Обробника немає: без ?wait запит чекав би 30 с.
+        var response = await client.PostAsync($"photos-for-detection/detect/{session}?wait=1", null);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
+    }
 }
