@@ -56,6 +56,7 @@ namespace Infrastructure.BackgroundJobs
             var users = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
             var devices = scope.ServiceProvider.GetRequiredService<IUserDevicesRepository>();
             var push = scope.ServiceProvider.GetRequiredService<INotificationService>();
+            var detectionJobs = scope.ServiceProvider.GetRequiredService<IDetectionJobs>();
 
             var delivered = 0;
             var now = at ?? DateTime.UtcNow;
@@ -68,6 +69,10 @@ namespace Infrastructure.BackgroundJobs
 
                     if (user is null || !user.IsActive)
                         item.Skip("Користувача немає або його вимкнено.");
+                    else if (item.Kind == OutboxKinds.DetectionReady && item.ReferenceId is { } jobId
+                             && (await detectionJobs.ReadAsync(jobId, cancellationToken)) is not { ResultSeenAt: null })
+                        // Клієнт уже забрав результат опитуванням (або завдання немає) — push не потрібен.
+                        item.Skip("Результат розпізнавання вже забрано.");
                     else
                     {
                         // Усі активні пристрої користувача: сесія діє й не вимкнена.

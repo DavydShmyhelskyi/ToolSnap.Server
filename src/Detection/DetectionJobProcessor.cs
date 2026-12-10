@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Application.Common.Interfaces;
@@ -6,6 +6,7 @@ using Application.Common.Interfaces.Repositories;
 using Application.Common.Settings;
 using Application.Entities.PhotoSessions.Commands;
 using Domain.Models.Detection;
+using Domain.Models.Notifications;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -125,10 +126,28 @@ public class DetectionJobProcessor(
             job.Retry(ex.GetType().Name, now);
         }
 
+        if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null)
+            // Крок 7: push «результат готовий» — у тому самому SaveChanges, що й результат.
+            await scope.ServiceProvider.GetRequiredService<INotificationOutbox>().EnqueueNotBeforeAsync(
+                job.UserId, OutboxKinds.DetectionReady, ReadyDedupKey(job.Id), job.Id,
+                "Розпізнавання готове", "Перевірте знайдені інструменти й підтвердіть дію.",
+                ReadyRoute(job.Id), now + ReadyPushDelay, cancellationToken);
+
         await jobs.SaveAsync(cancellationToken);
         logger.LogInformation("Завдання {Status} за {Ms} мс.", job.Status,
             (int)(DateTime.UtcNow - started).TotalMilliseconds);
     }
+
+    /// <summary>
+    /// Push «результат готовий» іде не одразу: якщо екран відкритий, застосунок забере результат
+    /// опитуванням раніше, і push не знадобиться.
+    /// </summary>
+    public static readonly TimeSpan ReadyPushDelay = TimeSpan.FromSeconds(10);
+
+    public static string ReadyDedupKey(Guid jobId) => $"detection:{jobId}";
+
+    /// <summary>Маршрут у застосунку: екран підтвердження цього завдання.</summary>
+    public static string ReadyRoute(Guid jobId) => $"/detection/{jobId}";
 
     /// <summary>Формат результату v1: те саме, що й старий POST detect, плюс версія.</summary>
     public static string ResultJson(ToolDetectionResult result)

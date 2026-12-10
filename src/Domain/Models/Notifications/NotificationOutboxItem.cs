@@ -14,6 +14,14 @@ public static class OutboxStatuses
     public const string Skipped = "skipped";
 }
 
+public static class OutboxKinds
+{
+    public const string Deadline = "deadline";
+
+    /// <summary>Розпізнавання завершилось, а клієнт результат ще не забрав (крок 7).</summary>
+    public const string DetectionReady = "detection_ready";
+}
+
 /// <summary>
 /// Сповіщення, що чекає надсилання. Чергу бачить лише сервер. Унікальний
 /// <see cref="DedupKey"/> не дає надіслати те саме двічі, зокрема після перезапуску.
@@ -63,6 +71,11 @@ public class NotificationOutboxItem
     public static NotificationOutboxItem New(UserId userId, string kind, string dedupKey, Guid? referenceId,
         string title, string body, string route)
         => new(userId, kind, dedupKey, referenceId, title, body, route);
+
+    /// <summary>Сповіщення, яке не надсилається раніше за <paramref name="notBefore"/>.</summary>
+    public static NotificationOutboxItem NewNotBefore(UserId userId, string kind, string dedupKey, Guid? referenceId,
+        string title, string body, string route, DateTime notBefore)
+        => new(userId, kind, dedupKey, referenceId, title, body, route) { NextAttemptAt = notBefore };
 
     public bool IsStale(DateTime now) => now - CreatedAt > GiveUpAfter;
 

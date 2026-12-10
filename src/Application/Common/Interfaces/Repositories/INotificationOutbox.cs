@@ -14,6 +14,12 @@ public interface INotificationOutbox
     Task<bool> EnqueueAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
         string title, string body, string route, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Те саме, що <see cref="EnqueueAsync"/>, але надсилати не раніше за <paramref name="notBefore"/>.
+    /// </summary>
+    Task<bool> EnqueueNotBeforeAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
+        string title, string body, string route, DateTime notBefore, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<NotificationOutboxItem>> DueAsync(DateTime now, int take, CancellationToken cancellationToken);
 
     /// <summary>

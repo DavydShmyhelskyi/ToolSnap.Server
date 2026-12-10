@@ -8,13 +8,21 @@ namespace Infrastructure.Persistence.Repositories
 {
     public class NotificationOutbox(ApplicationDbContext context) : INotificationOutbox
     {
-        public async Task<bool> EnqueueAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
+        public Task<bool> EnqueueAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
             string title, string body, string route, CancellationToken cancellationToken)
+            => AddAsync(NotificationOutboxItem.New(userId, kind, dedupKey, referenceId, title, body, route),
+                cancellationToken);
+
+        public Task<bool> EnqueueNotBeforeAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
+            string title, string body, string route, DateTime notBefore, CancellationToken cancellationToken)
+            => AddAsync(NotificationOutboxItem.NewNotBefore(userId, kind, dedupKey, referenceId, title, body, route,
+                notBefore), cancellationToken);
+
+        private async Task<bool> AddAsync(NotificationOutboxItem item, CancellationToken cancellationToken)
         {
-            if (await context.NotificationOutbox.AnyAsync(x => x.DedupKey == dedupKey, cancellationToken))
+            if (await context.NotificationOutbox.AnyAsync(x => x.DedupKey == item.DedupKey, cancellationToken))
                 return false;
 
-            var item = NotificationOutboxItem.New(userId, kind, dedupKey, referenceId, title, body, route);
             try
             {
                 await context.NotificationOutbox.AddAsync(item, cancellationToken);

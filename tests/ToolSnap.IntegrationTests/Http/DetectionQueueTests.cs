@@ -393,4 +393,99 @@ public class DetectionQueueTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.PaymentRequired, response.StatusCode);
     }
+
+    // ---- крок 7: push «результат готовий» ------------------------------------------------
+
+    private sealed class CountingPush : Application.Common.Interfaces.Services.INotificationService
+    {
+        public List<Application.Common.Interfaces.Services.PushMessage> Sent { get; } = [];
+
+        public Task<Application.Common.Interfaces.Services.PushOutcome> SendPushAsync(string deviceId,
+            Application.Common.Interfaces.Services.PushMessage message, CancellationToken cancellationToken)
+        {
+            lock (Sent) Sent.Add(message);
+            return Task.FromResult(Application.Common.Interfaces.Services.PushOutcome.Delivered);
+        }
+    }
+
+    private async Task<List<Domain.Models.Notifications.NotificationOutboxItem>> ReadyItemsAsync(Guid job)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .AsNoTracking().Where(x => x.DedupKey == DetectionJobProcessor.ReadyDedupKey(job)).ToListAsync();
+    }
+
+    private async Task<(Host Host, HttpClient Client, Guid Job, CountingPush Push,
+        Infrastructure.BackgroundJobs.NotificationDispatcherJob Dispatcher)> FinishedJobAsync()
+    {
+        var host = await HostAsync();
+        var push = new CountingPush();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        (await client.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",
+            new SetUserFcmTokenDto($"fid-{Guid.NewGuid():N}"))).EnsureSuccessStatusCode();
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        // Інші записи черги не повинні заступати наш (диспетчер бере по 50).
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+                .Where(x => x.Status == Domain.Models.Notifications.OutboxStatuses.Pending
+                            && x.DedupKey != DetectionJobProcessor.ReadyDedupKey(job))
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, Domain.Models.Notifications.OutboxStatuses.Skipped));
+
+        var pushHost = host.App.WithWebHostBuilder(b => b.ConfigureTestServices(
+            services => services.AddScoped<Application.Common.Interfaces.Services.INotificationService>(_ => push)));
+        var dispatcher = new Infrastructure.BackgroundJobs.NotificationDispatcherJob(
+            pushHost.Services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<Infrastructure.BackgroundJobs.NotificationDispatcherJob>.Instance);
+        return (host, client, job, push, dispatcher);
+    }
+
+    [Fact]
+    public async Task A_finished_unseen_result_is_queued_for_push_with_a_delay_and_a_route()
+    {
+        var (host, _, job, push, dispatcher) = await FinishedJobAsync();
+        await using var _host = host;
+
+        var item = Assert.Single(await ReadyItemsAsync(job));
+        var early = await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow);
+        var onTime = await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddSeconds(15));
+
+        Assert.Equal(Domain.Models.Notifications.OutboxKinds.DetectionReady, item.Kind);
+        Assert.Equal($"/detection/{job}", item.Route);
+        Assert.True(item.NextAttemptAt >= item.CreatedAt.AddSeconds(9));
+        Assert.Equal(0, early);
+        Assert.Equal(1, onTime);
+        Assert.Equal($"/detection/{job}", Assert.Single(push.Sent).Route);
+    }
+
+    [Fact]
+    public async Task No_push_when_the_result_was_already_taken_by_polling()
+    {
+        var (host, client, job, push, dispatcher) = await FinishedJobAsync();
+        await using var _host = host;
+
+        (await client.GetAsync($"detection-jobs/{job}")).EnsureSuccessStatusCode();
+        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddSeconds(15));
+
+        Assert.Empty(push.Sent);
+        Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Skipped, Assert.Single(await ReadyItemsAsync(job)).Status);
+    }
+
+    [Fact]
+    public async Task Finishing_the_same_job_again_does_not_queue_a_second_push()
+    {
+        var (host, _, job, _, _) = await FinishedJobAsync();
+        await using var _host = host;
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DetectionJobs
+                .IgnoreQueryFilters().Where(x => x.Id == job)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, DetectionJobStatuses.Queued));
+
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        Assert.Single(await ReadyItemsAsync(job));
+    }
 }

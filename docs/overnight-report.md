@@ -171,6 +171,17 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
   роль не читає `users`.
 - Тести сервера: 198/198.
 
+### C7 (сервер). Push «результат готовий» — готово, перевірено тестами
+- Обробник черги, завершивши завдання успішно (і якщо результат ще не забрано), у тому самому
+  `SaveChanges` ставить у `notification_outbox` запис `detection_ready` з ключем
+  `detection:<jobId>`, маршрутом `/detection/<jobId>` і `next_attempt_at` = завершення + 10 с
+  (`NotificationOutboxItem.NewNotBefore`, `INotificationOutbox.EnqueueNotBeforeAsync`).
+- Розсилка перед надсиланням `detection_ready` перевіряє `result_seen_at`: уже забрано — `skipped`.
+- Роль `toolsnap_notifications` отримала SELECT на `detection_jobs` (grants.sql).
+- Тести (3): запис із затримкою й маршрутом, push лише після 10 с; результат забрано
+  опитуванням — push немає, запис `skipped`; повторне завершення — другого запису немає.
+- Застосунок (перехід за маршрутом `/detection/<jobId>`) — у кроці 6/7 Flutter нижче.
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
