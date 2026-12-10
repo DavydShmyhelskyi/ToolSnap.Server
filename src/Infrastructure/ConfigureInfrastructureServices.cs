@@ -14,17 +14,35 @@ namespace Infrastructure;
 
 public static class ConfigureInfrastructureServices
 {
+    /// <summary>Усе для API: база й шифрування, JWT і (за прапорцем) фонові завдання.</summary>
     public static void AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddPersistenceServices(configuration);
-        services.AddFileStorageServices();
+        services.AddInfrastructureCore(configuration);
         services.AddAuthenticationServices(configuration);
-        services.AddNotificationServices(configuration);
-        services.AddBackgroundJobs();
+        if (BackgroundJobsInProcess(configuration))
+            services.AddInProcessBackgroundJobs();
     }
 
-    private static void AddFileStorageServices(this IServiceCollection services)
+    /// <summary>
+    /// База, шифрування, сховище файлів і налаштування сповіщень — без JWT і без фонових
+    /// завдань. Цим користуються окремі сервіси (Workers), яким секрет JWT не потрібен.
+    /// </summary>
+    public static void AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddPersistenceServices(configuration);
+        services.AddFileStorageServices(configuration);
+        services.AddNotificationServices(configuration);
+    }
+
+    /// <summary><c>BackgroundJobs:InProcess</c>, типово <c>true</c>.</summary>
+    public static bool BackgroundJobsInProcess(IConfiguration configuration)
+        => (configuration.GetSection(BackgroundJobsSettings.SectionName).Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings()).InProcess;
+
+    private static void AddFileStorageServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(configuration.GetSection(FileStorageSettings.SectionName).Get<FileStorageSettings>()
+                              ?? new FileStorageSettings());
         services.AddScoped<IFileStorage, LocalFileStorage>();
     }
 
@@ -46,7 +64,8 @@ public static class ConfigureInfrastructureServices
         services.AddScoped<IPaymentProvider, StubPaymentProvider>();
     }
 
-    private static void AddBackgroundJobs(this IServiceCollection services)
+    /// <summary>Фонові завдання всередині API (поведінка до появи окремих сервісів).</summary>
+    public static void AddInProcessBackgroundJobs(this IServiceCollection services)
     {
         services.AddHostedService<DeadlineCheckerJob>();
         services.AddHostedService<NotificationDispatcherJob>();

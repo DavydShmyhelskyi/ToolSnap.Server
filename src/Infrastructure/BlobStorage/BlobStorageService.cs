@@ -1,11 +1,12 @@
 ﻿using Application.Common.Interfaces;
+using Application.Common.Settings;
 using LanguageExt;
 
 namespace Infrastructure.BlobStorage;
 
-public class LocalFileStorage : IFileStorage
+public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
 {
-    private readonly string _rootPath = "uploads";
+    private readonly string _rootPath = string.IsNullOrWhiteSpace(settings.Root) ? "uploads" : settings.Root;
 
     public async Task<Unit> UploadAsync(Stream stream, string fileFullPath, CancellationToken cancellationToken)
     {

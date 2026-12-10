@@ -49,9 +49,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureTestServices(services =>
         {
-            var job = services.Single(d =>
+            // Без прапорця BackgroundJobs:InProcess завдання може бути не зареєстроване —
+            // тоді прибирати нічого.
+            var job = services.SingleOrDefault(d =>
                 d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(DeadlineCheckerJob));
-            services.Remove(job);
+            if (job is not null)
+                services.Remove(job);
 
             services.AddHttpClient<GeminiService>()
                 .ConfigurePrimaryHttpMessageHandler(() => new RefusingHandler());

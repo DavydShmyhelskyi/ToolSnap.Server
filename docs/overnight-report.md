@@ -8,6 +8,8 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
 | Репозиторій | Тести |
 |---|---|
 | Сервер | `dotnet test -c Release`: 166 пройдено, 0 впало |
+| Flutter | `flutter analyze`: без зауважень; `flutter test`: 148; `flutter test test_a11y`: 12 |
+| Адмінка | `npm run lint`: 0 помилок, 5 попереджень a11y; `vitest`: 77; `test:a11y`: 4 |
 
 ## (A) Документи і (B) дрібні виправлення — що вже було зроблено раніше
 
@@ -28,11 +30,21 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
 
 ## Кроки цієї ночі
 
-(заповнюється після кожного кроку)
+### C0. Підготовка без зміни поведінки — готово
+- `AddInfrastructureServices` = `AddInfrastructureCore` (база, шифрування, файли, налаштування
+  сповіщень; без JWT) + JWT + `AddInProcessBackgroundJobs` за прапорцем
+  `BackgroundJobs:InProcess` (типово `true`).
+- `FileStorage:Root` (типово `uploads`) — `LocalFileStorage` бере теку з налаштування.
+- `ApiFactory`: `Single` → `SingleOrDefault` (без прапорця завдання може бути не зареєстроване).
+- Нові тести `InfrastructureRegistrationTests` (5): типово завдання є; `InProcess=false` — немає;
+  ядро без `Jwt:Secret`; тека з налаштування.
+- Тести сервера: 171/171.
 
 ## Ухвалені рішення
 
-(заповнюється)
+1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
+   Так API, який Давид запускає окремо, і далі надсилає push і (після кроку 5) обробляє
+   розпізнавання сам. Відкат — нічого не робити: без compose поведінка як раніше.
 
 ## Відкриті питання
 
