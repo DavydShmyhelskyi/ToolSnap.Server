@@ -21,6 +21,8 @@ public static class SyncActionTypes
     public const string ShiftEnd = "shift.end";
     public const string BreakStart = "break.start";
     public const string BreakEnd = "break.end";
+    public const string ReportCreate = "report.create";
+    public const string ReportComment = "report.comment";
 
     /// <summary>Модуль, якому належить дія; <c>null</c> — основний облік.</summary>
     public static string? ModuleOf(string type) => type.Split('.')[0] switch
@@ -41,6 +43,10 @@ public record SyncActionData
     public Guid? ToUserId { get; init; }
     public Guid? TransferId { get; init; }
     public Guid? LiabilityId { get; init; }
+    public Guid? ReportId { get; init; }
+
+    /// <summary>Інструменти, якими працювали (фотозвіт).</summary>
+    public IReadOnlyList<Guid>? ToolIds { get; init; }
 
     /// <summary>Фотосесія, яку телефон уже створив для розпізнавання онлайн.</summary>
     public Guid? PhotoSessionId { get; init; }

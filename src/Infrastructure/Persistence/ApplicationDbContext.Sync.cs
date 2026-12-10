@@ -28,6 +28,10 @@ public partial class ApplicationDbContext
     public DbSet<Domain.Models.WorkTime.WorkShift> WorkShifts { get; set; }
     public DbSet<Domain.Models.WorkTime.WorkBreak> WorkBreaks { get; set; }
     public DbSet<Domain.Models.WorkTime.WorkShiftEdit> WorkShiftEdits { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReport> WorkReports { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportPhoto> WorkReportPhotos { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportTool> WorkReportTools { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportComment> WorkReportComments { get; set; }
 
     private void RecordSyncChanges()
     {
@@ -101,6 +105,12 @@ public partial class ApplicationDbContext
                 break;
             case Domain.Models.WorkTime.WorkBreak pause:
                 yield return (SyncSectionNames.WorkShifts, pause.ShiftId);
+                break;
+            case Domain.Models.WorkReports.WorkReport report:
+                yield return (SyncSectionNames.WorkReports, report.Id);
+                break;
+            case Domain.Models.WorkReports.WorkReportComment comment:
+                yield return (SyncSectionNames.WorkReports, comment.ReportId);
                 break;
             case User user:
                 yield return (SyncSectionNames.Users, user.Id.Value);

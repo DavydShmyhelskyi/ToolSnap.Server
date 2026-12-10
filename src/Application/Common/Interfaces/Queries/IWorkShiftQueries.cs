@@ -10,6 +10,9 @@ public interface IWorkShiftQueries
         DateTime from, DateTime to, Guid? userId, Guid? locationId, CancellationToken cancellationToken);
 
     Task<WorkShift?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Зміна працівника, що йшла в мить <paramref name="at"/>.</summary>
+    Task<WorkShift?> CoveringAsync(UserId userId, DateTime at, CancellationToken cancellationToken);
     Task<IReadOnlyList<WorkShiftEdit>> EditsAsync(Guid shiftId, CancellationToken cancellationToken);
 
     /// <summary>Для синхронізації: власні зміни (усі останні або названі).</summary>

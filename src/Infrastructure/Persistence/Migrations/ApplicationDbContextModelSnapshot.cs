@@ -2188,6 +2188,166 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("vehicle_transfers", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_reports");
+
+                    b.HasIndex("ReviewedBy")
+                        .HasDatabaseName("ix_work_reports_reviewed_by");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_work_reports_shift_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_work_reports_status");
+
+                    b.HasIndex("LocationId", "OccurredAt")
+                        .HasDatabaseName("ix_work_reports_location_id_occurred_at");
+
+                    b.HasIndex("UserId", "OccurredAt")
+                        .HasDatabaseName("ix_work_reports_user_id_occurred_at");
+
+                    b.ToTable("work_reports", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_report_comments");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_work_report_comments_author_id");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_work_report_comments_report_id");
+
+                    b.ToTable("work_report_comments", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_report_photos");
+
+                    b.HasIndex("FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_report_photos_file_id");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_work_report_photos_report_id");
+
+                    b.ToTable("work_report_photos", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportTool", b =>
+                {
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.HasKey("ReportId", "ToolId")
+                        .HasName("pk_work_report_tools");
+
+                    b.HasIndex("ToolId")
+                        .HasDatabaseName("ix_work_report_tools_tool_id");
+
+                    b.ToTable("work_report_tools", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3078,6 +3238,104 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("ToUser");
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.HasOne("Domain.Models.Locations.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_reports_locations_location_id");
+
+                    b.HasOne("Domain.Models.Users.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_reports_users_reviewed_by");
+
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_reports_work_shifts_shift_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_reports_users_user_id");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportComment", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_comments_users_author_id");
+
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Comments")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_comments_work_reports_report_id");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportPhoto", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_photos_files_file_id");
+
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Photos")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_photos_work_reports_report_id");
+
+                    b.Navigation("File");
+
+                    b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportTool", b =>
+                {
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Tools")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_tools_work_reports_report_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_tools_tools_tool_id");
+
+                    b.Navigation("Report");
+
+                    b.Navigation("Tool");
+                });
+
             modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
                 {
                     b.HasOne("Domain.Models.WorkTime.WorkShift", "Shift")
@@ -3238,6 +3496,15 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleStatus", b =>
                 {
                     b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Photos");
+
+                    b.Navigation("Tools");
                 });
 
             modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>

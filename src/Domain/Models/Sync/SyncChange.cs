@@ -20,6 +20,7 @@ public static class SyncSectionNames
     public const string VehicleTransfers = "vehicleTransfers";
     public const string FuelLogs = "fuelLogs";
     public const string WorkShifts = "workShifts";
+    public const string WorkReports = "workReports";
 }
 
 /// <summary>

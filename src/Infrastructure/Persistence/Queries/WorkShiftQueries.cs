@@ -32,6 +32,12 @@ namespace Infrastructure.Persistence.Queries
         public Task<WorkShift?> GetAsync(Guid id, CancellationToken cancellationToken) =>
             Shifts.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
+        public Task<WorkShift?> CoveringAsync(UserId userId, DateTime at, CancellationToken cancellationToken) =>
+            context.WorkShifts.AsNoTracking()
+                .Where(s => s.UserId == userId && s.StartedAt <= at && (s.EndedAt == null || s.EndedAt >= at))
+                .OrderByDescending(s => s.StartedAt)
+                .FirstOrDefaultAsync(cancellationToken);
+
         public async Task<IReadOnlyList<WorkShiftEdit>> EditsAsync(Guid shiftId, CancellationToken cancellationToken) =>
             await context.WorkShiftEdits.AsNoTracking()
                 .Include(e => e.Editor)

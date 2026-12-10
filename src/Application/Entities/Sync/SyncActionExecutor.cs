@@ -1,5 +1,6 @@
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
+using Application.Entities.WorkReports.Commands;
 using Application.Entities.WorkShifts.Commands;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.FuelLogs.Commands;
@@ -122,6 +123,28 @@ public class SyncActionExecutor(
                 {
                     UserId = me, At = occurredAt, Start = action.Type == SyncActionTypes.BreakStart
                 }, ct), s => s.Id),
+            SyncActionTypes.ReportCreate => Result(await sender.Send(new CreateWorkReportCommand
+            {
+                UserId = me,
+                LocationId = data.LocationId ?? Guid.Empty,
+                At = occurredAt,
+                Note = data.Note ?? "",
+                Latitude = data.Latitude,
+                Longitude = data.Longitude,
+                ToolIds = data.ToolIds ?? [],
+                Photos = action.Files
+                    .Where(f => f.Kind == SyncFile.Photo)
+                    .Select(f => new WorkReportPhotoUpload(f.Name, f.ContentType, f.Content))
+                    .ToList()
+            }, ct), r => r.Id),
+            // Коментар до звіту, створеного ще без мережі, знає його лише за попередньою дією.
+            SyncActionTypes.ReportComment => Result(await sender.Send(new CommentWorkReportCommand
+            {
+                ReportId = data.ReportId ?? dependencyResult ?? Guid.Empty,
+                AuthorId = me,
+                Privileged = false,
+                Text = data.Note ?? ""
+            }, ct), r => r.Id),
             _ => SyncOutcome.Rejected("Сервер не знає такої дії. Оновіть застосунок.")
         };
     }
@@ -369,6 +392,8 @@ public class SyncActionExecutor(
             SyncActionTypes.ShiftEnd => "Закінчити зміну",
             SyncActionTypes.BreakStart => "Почати перерву",
             SyncActionTypes.BreakEnd => "Закінчити перерву",
+            SyncActionTypes.ReportCreate => $"Фотозвіт ({action.Files.Count} фото)",
+            SyncActionTypes.ReportComment => "Коментар до фотозвіту",
             _ => action.Type
         };
 

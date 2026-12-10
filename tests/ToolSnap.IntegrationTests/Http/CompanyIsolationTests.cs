@@ -181,6 +181,9 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         "PUT modules/{}",
         // Чужі зміни (лише з увімкненим модулем) перевіряє WorkTimeTests.
         "GET work-shifts/{}", "GET work-shifts/{}/edits", "PATCH work-shifts/{}",
+        // Чужі фотозвіти перевіряє WorkReportTests.
+        "GET work-reports/{}", "GET work-reports/{}/photos/{}", "PATCH work-reports/{}/review",
+        "POST work-reports/{}/comments",
         "POST auth/admin-login/{}/approve", "POST auth/admin-login/{}/deny",
         "POST auth/admin-login/request", "POST auth/admin-login/complete", "POST auth/admin-login/lookup", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];

@@ -271,6 +271,23 @@ public partial class ApplicationDbContext(
             .HasQueryFilter(e => TenantIsolationDisabled
                 || e.Shift!.User!.CompanyId == CurrentCompanyId);
 
+        // Фотозвіти: компанія — через автора звіту.
+        modelBuilder.Entity<Domain.Models.WorkReports.WorkReport>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.User!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.WorkReports.WorkReportPhoto>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Report!.User!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.WorkReports.WorkReportTool>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Report!.User!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.WorkReports.WorkReportComment>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Report!.User!.CompanyId == CurrentCompanyId);
+
         // Довідники (brands, models, tool_types, tool_statuses, location_types,
         // а також довідники техніки) фільтра не мають узагалі: вони глобальні.
 

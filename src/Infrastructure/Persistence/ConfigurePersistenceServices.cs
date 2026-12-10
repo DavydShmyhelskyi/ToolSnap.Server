@@ -50,6 +50,10 @@ public static class ConfigurePersistenceServices
         services.AddScoped<IWorkShiftRepository>(provider => provider.GetRequiredService<WorkShiftRepository>());
         services.AddScoped<WorkShiftQueries>();
         services.AddScoped<IWorkShiftQueries>(provider => provider.GetRequiredService<WorkShiftQueries>());
+        services.AddScoped<WorkReportRepository>();
+        services.AddScoped<IWorkReportRepository>(provider => provider.GetRequiredService<WorkReportRepository>());
+        services.AddScoped<WorkReportQueries>();
+        services.AddScoped<IWorkReportQueries>(provider => provider.GetRequiredService<WorkReportQueries>());
         services.AddScoped<CompanyModuleRepository>();
         services.AddScoped<ICompanyModuleRepository>(provider => provider.GetRequiredService<CompanyModuleRepository>());
         services.AddScoped<NotificationOutbox>();
