@@ -97,6 +97,31 @@ public class ToolRulesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Deadline_reminder_shows_exact_kyiv_time_not_invariant_date()
+    {
+        var now = DateTime.UtcNow;
+        var dueAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc)
+            .AddMinutes(30);
+        var taken = await TakeToolAsync(dueAt);
+        var job = new DeadlineCheckerJob(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance);
+
+        await job.RunAsync(CancellationToken.None);
+
+        using var scope = factory.Services.CreateScope();
+        var item = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .AsNoTracking()
+            .SingleAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}");
+        var kyiv = Application.Common.Settings.NotificationTime.Resolve("Europe/Kyiv");
+        var expected = TimeZoneInfo.ConvertTimeFromUtc(dueAt, kyiv)
+            .ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.StartsWith($"Повернути до {expected}. Видано ", item.Body);
+        Assert.DoesNotContain("/", item.Body);
+        Assert.DoesNotContain("хв", item.Body);
+    }
+
+    [Fact]
     public async Task Reminder_is_marked_sent_only_after_a_successful_send()
     {
         var taken = await TakeToolAsync(dueAt: DateTime.UtcNow.AddMinutes(30));

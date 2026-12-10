@@ -49,6 +49,7 @@ namespace Infrastructure.BackgroundJobs
             var subscriptions = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
             var users = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+            var zone = NotificationTime.Resolve(scope.ServiceProvider.GetRequiredService<NotificationSettings>().TimeZone);
 
             var now = at ?? DateTime.UtcNow;
             var queued = 0;
@@ -58,7 +59,7 @@ namespace Infrastructure.BackgroundJobs
                 if (now < first) continue;
 
                 var slot = (int)((now - first).TotalDays / Math.Max(settings.ReminderEveryDays, 1));
-                var (title, body) = Text(settings, subscription.ActiveUntil, now);
+                var (title, body) = Text(settings, subscription.ActiveUntil, now, zone);
 
                 foreach (var owner in (await users.GetAllAsync(cancellationToken))
                              .Where(u => u.CompanyId == subscription.CompanyId && u.IsActive
@@ -77,15 +78,16 @@ namespace Infrastructure.BackgroundJobs
             return queued;
         }
 
-        private static (string Title, string Body) Text(SubscriptionSettings settings, DateTime until, DateTime now)
+        public static (string Title, string Body) Text(
+            SubscriptionSettings settings, DateTime until, DateTime now, TimeZoneInfo zone)
         {
             var graceEnds = until.AddDays(settings.GraceDays);
             if (now <= until)
                 return ("Підписка скоро закінчується",
-                    $"Оплачено до {until:dd.MM.yyyy}. Продовжіть, щоб нічого не змінилось.");
+                    $"Оплачено до {NotificationTime.FormatDate(until, zone)}. Продовжіть, щоб нічого не змінилось.");
             if (now <= graceEnds)
                 return ("Підписка закінчилась",
-                    $"Ще місяць усе працює повністю — до {graceEnds:dd.MM.yyyy}. Потім доступ буде обмежено.");
+                    $"Ще місяць усе працює повністю — до {NotificationTime.FormatDate(graceEnds, zone)}. Потім доступ буде обмежено.");
             return ("Доступ обмежено",
                 "Підписка не оплачена. Перегляд і повернення інструменту працюють, нові видачі — після оплати.");
         }

@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -43,6 +44,7 @@ namespace Infrastructure.BackgroundJobs
 
             var assignmentQueries = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+            var zone = NotificationTime.Resolve(scope.ServiceProvider.GetRequiredService<NotificationSettings>().TimeZone);
 
             var threshold = DateTime.UtcNow.Add(ReminderLeadTime);
             var dueSoon = await assignmentQueries.GetDueSoonWithoutReminderAsync(threshold, cancellationToken);
@@ -55,14 +57,15 @@ namespace Infrastructure.BackgroundJobs
             {
                 try
                 {
-                    var minutes = (int)(assignment.DueAt!.Value - DateTime.UtcNow).TotalMinutes;
+                    // Час повернення — точний, а не «через N хв»: сповіщення може піти пізніше,
+                    // ніж поставлене в чергу (повтори, немає пристрою), і відносне число застаріє.
                     if (await outbox.EnqueueAsync(
                             assignment.UserId,
                             "deadline",
                             $"deadline:{assignment.Id.Value}",
                             assignment.Id.Value,
                             "Час повертати інструмент",
-                            $"Видано {assignment.TakenAt:d}. Повернути протягом ~{minutes} хв.",
+                            DeadlineText(assignment.TakenAt, assignment.DueAt!.Value, zone),
                             "/tools",
                             cancellationToken))
                         sent++;
@@ -76,5 +79,10 @@ namespace Infrastructure.BackgroundJobs
             if (sent > 0)
                 logger.LogInformation("Queued {Count} deadline reminder(s).", sent);
         }
+
+        /// <summary>«Повернути до 09.12.2026 21:30. Видано 09.12.2026 08:15.» у поясі <paramref name="zone"/>.</summary>
+        public static string DeadlineText(DateTime takenAt, DateTime dueAt, TimeZoneInfo zone)
+            => $"Повернути до {NotificationTime.FormatDateTime(dueAt, zone)}. " +
+               $"Видано {NotificationTime.FormatDateTime(takenAt, zone)}.";
     }
 }
