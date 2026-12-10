@@ -1,4 +1,4 @@
-using Api.Services.GemeniAiService;
+using ToolSnap.Detection;
 using Application.Common.Interfaces.Services;
 using Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.Hosting;
@@ -54,7 +54,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             // розсилка може бути не зареєстрована — тоді прибирати нічого.
             foreach (var job in services.Where(d => d.ServiceType == typeof(IHostedService)
                          && (d.ImplementationType == typeof(DeadlineCheckerJob)
-                             || d.ImplementationType == typeof(NotificationDispatcherJob))).ToList())
+                             || d.ImplementationType == typeof(NotificationDispatcherJob)
+                             || d.ImplementationType == typeof(DetectionJobProcessor))).ToList())
                 services.Remove(job);
 
             services.AddHttpClient<GeminiService>()

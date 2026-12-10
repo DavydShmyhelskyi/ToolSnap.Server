@@ -1,9 +1,8 @@
-using Api.Security;
+﻿using Api.Security;
 ﻿using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;
-using Api.Services.GemeniAiService;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.PhotoForDetections.Commands;
 using Application.Entities.PhotoSessions.Commands;
@@ -19,8 +18,7 @@ namespace Api.Controllers
         IPhotoForDetectionQueries queries,
         IPhotoForDetectionControllerService service,
         ISender sender,
-        GeminiService geminiService,
-        ILogger<PhotoForDetectionsController> logger) : ControllerBase
+        Services.DetectionQueueService detection) : ControllerBase
     {
         [HttpGet]
         [Authorize(Policy = Policies.CompanyAdmin)]
@@ -118,10 +116,18 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
 
+        /// <summary>
+        /// Ставить розпізнавання в чергу (повторний виклик для тієї самої сесії — те саме завдання)
+        /// і чекає результату до <c>Detection:WaitSeconds</c> (типово 50 с): встигло — 200 у
+        /// старому форматі (<c>detections</c> + <c>detection</c>) і <c>jobId</c>; ні — 202 з
+        /// <c>jobId</c>, статус далі — <c>GET detection-jobs/{id}</c>.
+        /// </summary>
         [HttpPost("detect/{sessionId:guid}")]
         [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> DetectTools(
             Guid sessionId,
@@ -130,34 +136,7 @@ namespace Api.Controllers
             if (sessionId == Guid.Empty)
                 return BadRequest("SessionId is required.");
 
-            try
-            {
-                var result = await geminiService.DetectToolsFromSessionAsync(
-                    sessionId,
-                    cancellationToken);
-
-                // detections: parsed, single-parse contract for new clients.
-                // detection: legacy double-encoded string kept for the current
-                // mobile app (DetectionParsingService) - remove once clients migrate.
-                return Ok(new
-                {
-                    detections = result.Detections,
-                    detection = result.RawJson
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                logger.LogWarning(ex, "Розпізнавання сесії {PhotoSessionId} не виконано", sessionId);
-                return NotFound(new { error = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                // Застосунок показує лише загальне повідомлення, тож причина видна тільки тут.
-                logger.LogError(ex, "Помилка розпізнавання сесії {PhotoSessionId}", sessionId);
-                return StatusCode(
-                    StatusCodes.Status500InternalServerError,
-                    new { error = $"An error occurred during tool detection: {ex.Message}" });
-            }
+            return await detection.EnqueueAndWaitAsync(sessionId, User, cancellationToken);
         }
 
         [HttpDelete("{id:guid}")]

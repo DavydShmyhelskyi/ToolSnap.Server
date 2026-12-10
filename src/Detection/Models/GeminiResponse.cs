@@ -1,4 +1,4 @@
-﻿namespace Api.Services.GemeniAiService.Models
+﻿namespace ToolSnap.Detection.Models
 {    public class GeminiResponse
     {
         public string? Response { get; set; }

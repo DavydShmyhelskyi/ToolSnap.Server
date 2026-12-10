@@ -1,0 +1,396 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Api.Controllers;
+using Api.DTOs;
+using Application.Common.Interfaces;
+using Application.Common.Settings;
+using Domain.Models.Detection;
+using Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ToolSnap.Detection;
+using ToolSnap.Detection.Models;
+using Xunit;
+
+namespace ToolSnap.IntegrationTests.Http;
+
+/// <summary>Крок 5: черга розпізнавання, денний ліміт, ізоляція компаній, повтори й кеш.</summary>
+[Collection(ApiCollection.Name)]
+public class DetectionQueueTests(ApiFactory factory)
+{
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    /// <summary>Підмінений Gemini: відповідає за сценарієм і рахує виклики.</summary>
+    private sealed class ScriptedGemini : HttpMessageHandler
+    {
+        private int _calls;
+        public int Calls => _calls;
+        public Queue<Func<HttpResponseMessage>> Script { get; } = new();
+        public TimeSpan Delay { get; set; }
+
+        public static HttpResponseMessage Ok(string toolType = "Дриль") => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new
+            {
+                candidates = new[]
+                {
+                    new
+                    {
+                        content = new
+                        {
+                            parts = new[]
+                            {
+                                new { text = $$"""{"detections":[{"toolType":"{{toolType}}","brand":null,"model":null,"confidence":0.9,"redFlagged":false}]}""" }
+                            }
+                        }
+                    }
+                }
+            }), Encoding.UTF8, "application/json")
+        };
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            if (Delay > TimeSpan.Zero)
+                await Task.Delay(Delay, cancellationToken);
+            Func<HttpResponseMessage>? next;
+            lock (Script)
+                next = Script.Count > 0 ? Script.Dequeue() : null;
+            return (next ?? (() => Ok()))();
+        }
+    }
+
+    private sealed record Host(WebApplicationFactory<Program> App, ScriptedGemini Gemini) : IAsyncDisposable
+    {
+        public HttpClient Client(string token)
+        {
+            var client = App.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return client;
+        }
+
+        public DetectionJobProcessor Processor(int concurrency = 2) => new(
+            App.Services.GetRequiredService<IServiceScopeFactory>(),
+            new DetectionSettings { MaxConcurrency = concurrency },
+            NullLogger<DetectionJobProcessor>.Instance);
+
+        public ValueTask DisposeAsync() => App.DisposeAsync();
+    }
+
+    private async Task<Host> HostAsync(int waitSeconds = 0)
+    {
+        // Чужі завдання, що лишились у спільній тестовій базі, не повинні потрапити в наш прохід.
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DetectionJobs
+                .IgnoreQueryFilters()
+                .Where(x => x.Status == DetectionJobStatuses.Queued || x.Status == DetectionJobStatuses.Processing)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, DetectionJobStatuses.Dead));
+
+        var gemini = new ScriptedGemini();
+        var app = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Detection:WaitSeconds", waitSeconds.ToString());
+            builder.ConfigureTestServices(services => services.AddHttpClient<GeminiService>()
+                .ConfigurePrimaryHttpMessageHandler(() => gemini));
+        });
+        return new Host(app, gemini);
+    }
+
+    private static async Task<Guid> SessionWithPhotoAsync(HttpClient client)
+    {
+        var actions = await (await client.GetAsync("action-types")).ReadAsync<List<ActionTypeDto>>();
+        var session = await (await client.PostAsJsonAsync("photo-sessions",
+            new CreatePhotoSessionDto(50.45, 30.52, actions.First().Id))).ReadAsync<PhotoSessionDto>();
+
+        var file = new ByteArrayContent(Png);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(session.Id.ToString()), "PhotoSessionId" },
+            { file, "File", "a.png" }
+        };
+        (await client.PostAsync("photos-for-detection", form)).EnsureSuccessStatusCode();
+        return session.Id;
+    }
+
+    private static async Task<Guid> JobIdAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("jobId").GetGuid();
+    }
+
+    [Fact]
+    public async Task A_repeated_post_returns_the_same_job_and_gemini_is_called_once()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+
+        var first = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+        var second = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+        var third = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+
+        var firstJob = await JobIdAsync(first);
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, second.StatusCode);
+        Assert.Equal(firstJob, await JobIdAsync(second));
+        // Готовий результат — у старому форматі (detections + detection) і без нового виклику.
+        Assert.Equal(HttpStatusCode.OK, third.StatusCode);
+        var body = await third.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Дриль", body.GetProperty("detections")[0].GetProperty("toolType").GetString());
+        Assert.Contains("detections", body.GetProperty("detection").GetString());
+        Assert.Equal(firstJob, body.GetProperty("jobId").GetGuid());
+        Assert.Equal(1, host.Gemini.Calls);
+    }
+
+    [Fact]
+    public async Task Post_waits_for_the_result_when_it_comes_in_time()
+    {
+        await using var host = await HostAsync(waitSeconds: 15);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+
+        using var stop = new CancellationTokenSource();
+        var worker = Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await host.Processor().RunOnceAsync(CancellationToken.None);
+                await Task.Delay(200);
+            }
+        });
+        var response = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+        await stop.CancelAsync();
+        await worker;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var job = await JobIdAsync(response);
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Someone_elses_job_is_404_and_the_first_read_marks_the_result_seen()
+    {
+        await using var host = await HostAsync();
+        var a = await TestCompany.RegisterAsync(factory);
+        var b = await TestCompany.RegisterAsync(factory);
+        var (_, workerClient) = await a.AddUserAsync("worker");
+        var owner = host.Client(a.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(owner);
+        var job = await JobIdAsync(await owner.PostAsync($"photos-for-detection/detect/{session}", null));
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        var otherCompany = await host.Client(b.Owner.AccessToken).GetAsync($"detection-jobs/{job}");
+        var otherWorker = await workerClient.GetAsync($"detection-jobs/{job}");
+        var unseen = await SeenAtAsync(job);
+        var own = await owner.GetAsync($"detection-jobs/{job}");
+
+        Assert.Equal(HttpStatusCode.NotFound, otherCompany.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherWorker.StatusCode);
+        Assert.Null(unseen);
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        Assert.NotNull(await SeenAtAsync(job));
+    }
+
+    private async Task<DateTime?> SeenAtAsync(Guid job)
+    {
+        using var scope = factory.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DetectionJobs
+            .IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.Id == job)).ResultSeenAt;
+    }
+
+    [Fact]
+    public async Task Server_errors_are_retried_and_then_the_job_is_dead()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        for (var i = 0; i < DetectionJob.MaxAttempts; i++)
+            host.Gemini.Script.Enqueue(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        var clock = DateTime.UtcNow;
+        var states = new List<string>();
+        for (var i = 0; i < DetectionJob.MaxAttempts; i++)
+        {
+            await host.Processor().RunOnceAsync(CancellationToken.None, clock);
+            var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+            states.Add(status.GetProperty("status").GetString()!);
+            clock = clock.AddMinutes(5);
+        }
+
+        Assert.Equal(["queued", "queued", "queued", "dead"], states);
+        Assert.Equal(DetectionJob.MaxAttempts, host.Gemini.Calls);
+    }
+
+    [Fact]
+    public async Task Rate_limit_from_gemini_is_retried_after_retry_after()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        host.Gemini.Script.Enqueue(() =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(40));
+            return response;
+        });
+        var clock = DateTime.UtcNow;
+
+        await host.Processor().RunOnceAsync(CancellationToken.None, clock);
+        var tooEarly = await host.Processor().RunOnceAsync(CancellationToken.None, clock.AddSeconds(30));
+        var onTime = await host.Processor().RunOnceAsync(CancellationToken.None, clock.AddSeconds(41));
+
+        Assert.Equal(0, tooEarly);
+        Assert.Equal(1, onTime);
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+        Assert.Equal(2, host.Gemini.Calls);
+    }
+
+    [Fact]
+    public async Task The_same_photos_again_come_from_the_cache_without_calling_gemini()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var first = await SessionWithPhotoAsync(client);
+        var second = await SessionWithPhotoAsync(client);
+
+        await client.PostAsync($"photos-for-detection/detect/{first}", null);
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{second}", null));
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+        Assert.Equal(1, host.Gemini.Calls);
+    }
+
+    [Fact]
+    public async Task Two_processors_never_take_the_same_job()
+    {
+        await using var host = await HostAsync();
+        host.Gemini.Delay = TimeSpan.FromMilliseconds(300);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        for (var i = 0; i < 3; i++)
+        {
+            var session = await SessionWithPhotoAsync(client);
+            // Різні фото не потрібні: кеш спрацював би лише після завершення першого.
+            await client.PostAsync($"photos-for-detection/detect/{session}", null);
+        }
+
+        var taken = await Task.WhenAll(
+            host.Processor(concurrency: 3).RunOnceAsync(CancellationToken.None),
+            host.Processor(concurrency: 3).RunOnceAsync(CancellationToken.None));
+
+        Assert.Equal(3, taken.Sum());
+    }
+
+    [Fact]
+    public async Task Prompt_of_company_a_has_no_brands_of_company_b()
+    {
+        var a = await TestCompany.RegisterAsync(factory);
+        var b = await TestCompany.RegisterAsync(factory);
+        // Назви брендів зберігаються в нижньому регістрі.
+        var onlyB = $"brandofb{Guid.NewGuid():N}"[..20];
+        (await b.Client.PostAsJsonAsync("brands", new CreateBrandDto(onlyB))).EnsureSuccessStatusCode();
+
+        async Task<string> PromptAsync(Guid companyId)
+        {
+            using var scope = factory.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<ITenantControl>().UseCompany(companyId);
+            return await scope.ServiceProvider.GetRequiredService<DetectionPromptBuilder>()
+                .BuildDetectionPromptAsync(CancellationToken.None);
+        }
+
+        Assert.DoesNotContain(onlyB, await PromptAsync(a.Owner.CompanyId));
+        Assert.Contains(onlyB, await PromptAsync(b.Owner.CompanyId));
+    }
+
+    [Fact]
+    public async Task Daily_limit_blocks_new_jobs_and_a_company_value_beats_the_system_one()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        var system = await (await dev.GetAsync("system/detection-limit")).ReadAsync<DetectionLimitDto>();
+
+        (await dev.PutAsJsonAsync($"system/detection-limit/companies/{company.Owner.CompanyId}",
+            new DetectionLimitDto(2))).EnsureSuccessStatusCode();
+        var sessions = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+            sessions.Add(await SessionWithPhotoAsync(client));
+
+        var r1 = await client.PostAsync($"photos-for-detection/detect/{sessions[0]}", null);
+        var r2 = await client.PostAsync($"photos-for-detection/detect/{sessions[1]}", null);
+        var r3 = await client.PostAsync($"photos-for-detection/detect/{sessions[2]}", null);
+        // Повтор для вже створеного завдання ліміт не витрачає.
+        var again = await client.PostAsync($"photos-for-detection/detect/{sessions[0]}", null);
+
+        Assert.True(system.DailyLimit > 2);
+        Assert.Equal(HttpStatusCode.Accepted, r1.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, r2.StatusCode);
+        Assert.Equal((HttpStatusCode)429, r3.StatusCode);
+        Assert.Contains("Оберіть інструмент вручну", await r3.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+
+        // Окреме значення прибрано — діє системне.
+        (await dev.DeleteAsync($"system/detection-limit/companies/{company.Owner.CompanyId}")).EnsureSuccessStatusCode();
+        var afterReset = await client.PostAsync($"photos-for-detection/detect/{sessions[2]}", null);
+        Assert.Equal(HttpStatusCode.Accepted, afterReset.StatusCode);
+    }
+
+    [Fact]
+    public async Task Appdeveloper_changes_limits_but_sees_no_company_data()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+
+        var list = await (await dev.GetAsync("system/detection-limit/companies"))
+            .ReadAsync<List<CompanyDetectionLimitDto>>();
+        // Дані компаній — лише для їхніх адміністраторів.
+        var assignments = await dev.GetAsync("tool-assignments");
+        var overdue = await dev.GetAsync("overdue-report");
+        var byOwner = await company.Client.GetAsync("system/detection-limit");
+        var negative = await dev.PutAsJsonAsync("system/detection-limit", new DetectionLimitDto(-1));
+
+        Assert.Contains(list, c => c.CompanyId == company.Owner.CompanyId && c.Name.StartsWith("co-"));
+        Assert.Equal(HttpStatusCode.Forbidden, assignments.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, overdue.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byOwner.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+    }
+
+    [Fact]
+    public async Task Detection_after_the_subscription_is_restricted_is_402()
+    {
+        await using var app = factory.WithWebHostBuilder(b => b.UseSetting("Subscription:Enforce", "true"));
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", company.Owner.AccessToken);
+        // Сесію знято, поки обмеження не діяло; нова компанія без оплати з Enforce=true — обмежена.
+        var session = await SessionWithPhotoAsync(company.Client);
+
+        var response = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+
+        Assert.Equal(HttpStatusCode.PaymentRequired, response.StatusCode);
+    }
+}

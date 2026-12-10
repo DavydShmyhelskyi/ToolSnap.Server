@@ -1,10 +1,10 @@
 using System.Text;
 using Api.Modules;
 using Api.Security;
-using Api.Services.GemeniAiService;
 using Application;
 using Application.Common.Settings;
 using Infrastructure;
+using ToolSnap.Detection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -58,7 +58,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddHttpClient<GeminiService>();
+builder.Services.AddDetection(builder.Configuration);
+// Як і розсилка: черга розпізнавання обробляється в API, якщо немає окремого сервісу.
+if (ConfigureInfrastructureServices.BackgroundJobsInProcess(builder.Configuration))
+    builder.Services.AddDetectionProcessor();
 builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();

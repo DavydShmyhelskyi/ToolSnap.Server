@@ -2,7 +2,7 @@
 using Domain.Models.ToolInfo;
 using Microsoft.Extensions.Caching.Memory;
 
-namespace Api.Services.GemeniAiService.Models
+namespace ToolSnap.Detection.Models
 {
     public class DetectionPromptBuilder
     {

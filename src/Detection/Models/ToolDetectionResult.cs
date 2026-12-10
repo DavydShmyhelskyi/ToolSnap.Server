@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Api.Services.GemeniAiService.Models
+namespace ToolSnap.Detection.Models
 {
     // One detection candidate as returned by Gemini (names, not ids -
     // clients resolve them against the brand/model/tool-type dictionaries).

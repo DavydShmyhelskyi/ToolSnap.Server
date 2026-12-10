@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Domain\Domain.csproj" />
     <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\Detection\ToolSnap.Detection.csproj" />
   </ItemGroup>
 
 </Project>

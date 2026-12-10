@@ -36,6 +36,9 @@ public partial class ApplicationDbContext
     public DbSet<Domain.Models.Rentals.Rental> Rentals { get; set; }
     public DbSet<Domain.Models.Rentals.RentalItem> RentalItems { get; set; }
     public DbSet<Domain.Models.Rentals.RentalPayment> RentalPayments { get; set; }
+    public DbSet<Domain.Models.Detection.DetectionJob> DetectionJobs { get; set; }
+    public DbSet<Domain.Models.Detection.CompanyDetectionLimit> CompanyDetectionLimits { get; set; }
+    public DbSet<Domain.Models.Detection.SystemSetting> SystemSettings { get; set; }
 
     private void RecordSyncChanges()
     {

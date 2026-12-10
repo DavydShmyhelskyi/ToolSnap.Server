@@ -45,3 +45,5 @@ jobs:
         run: docker build -f src/Api/Dockerfile -t toolsnap-api:ci .
       - name: Образ сервісу сповіщень
         run: docker build -f src/Workers/ToolSnap.Notifications.Worker/Dockerfile -t toolsnap-notifications:ci .
+      - name: Образ сервісу розпізнавання
+        run: docker build -f src/Workers/ToolSnap.Detection.Worker/Dockerfile -t toolsnap-detection:ci .

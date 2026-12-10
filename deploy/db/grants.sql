@@ -9,3 +9,12 @@ GRANT SELECT ON "__EFMigrationsHistory" TO toolsnap_notifications, toolsnap_dete
 GRANT SELECT, UPDATE ON notification_outbox TO toolsnap_notifications;
 GRANT SELECT ON users, roles, files, user_sessions TO toolsnap_notifications;
 GRANT SELECT, DELETE ON user_devices TO toolsnap_notifications;
+
+-- Сервіс розпізнавання: черга завдань, фото сесії, каталог для промпта, push «результат готовий».
+GRANT SELECT, UPDATE ON detection_jobs TO toolsnap_detection;
+GRANT SELECT ON photo_sessions, photos_for_detection, files TO toolsnap_detection;
+GRANT SELECT ON brands, models, tool_types, tools TO toolsnap_detection;
+GRANT SELECT, INSERT ON notification_outbox TO toolsnap_detection;
+
+-- Сервіс сповіщень перед push «результат готовий» перевіряє, чи результат уже забрано.
+GRANT SELECT ON detection_jobs TO toolsnap_notifications;

@@ -100,6 +100,131 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("detected_tools", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("DailyLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_limit");
+
+                    b.HasKey("CompanyId")
+                        .HasName("pk_company_detection_limits");
+
+                    b.ToTable("company_detection_limits", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.DetectionJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("ContractVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("contract_version");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("ImagesHash")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("images_hash");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("PhotoSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_session_id");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result");
+
+                    b.Property<DateTime?>("ResultSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("result_seen_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(12)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_detection_jobs");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_detection_jobs_company_id");
+
+                    b.HasIndex("ImagesHash")
+                        .HasDatabaseName("ix_detection_jobs_images_hash");
+
+                    b.HasIndex("PhotoSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_detection_jobs_photo_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_detection_jobs_user_id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_detection_jobs_company_id_created_at");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_detection_jobs_status_next_attempt_at");
+
+                    b.ToTable("detection_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.SystemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key")
+                        .HasName("pk_system_settings");
+
+                    b.ToTable("system_settings", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Files.StoredFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2738,6 +2863,40 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_detection_limits_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.DetectionJob", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_companies_company_id");
+
+                    b.HasOne("Domain.Models.PhotoSessions.PhotoSession", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_photo_sessions_photo_session_id");
+
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_users_user_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Imports.ImportBatch", b =>

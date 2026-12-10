@@ -61,6 +61,8 @@ public static class ConfigureInfrastructureServices
                               ?? new NotificationSettings());
         services.AddSingleton(configuration.GetSection(ImportSettings.SectionName).Get<ImportSettings>()
                               ?? new ImportSettings());
+        services.AddSingleton(configuration.GetSection(DetectionSettings.SectionName).Get<DetectionSettings>()
+                              ?? new DetectionSettings());
         services.AddSingleton(configuration.GetSection(SyncSettings.SectionName).Get<SyncSettings>()
                               ?? new SyncSettings());
         services.AddSingleton(configuration.GetSection(SubscriptionSettings.SectionName).Get<SubscriptionSettings>()

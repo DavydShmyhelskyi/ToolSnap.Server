@@ -127,6 +127,50 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
 - Перевірено локально: YAML читається (`build-and-test`, `docker-images`), `compose config` зі
   зразком — без помилок, тести черги зелені.
 
+### C5. Черга розпізнавання (сервер) — готово, перевірено тестами й у compose (без справжнього Gemini)
+- **Резервна копія перед міграцією:** `backups/toolsnap-before-overnight-detection.dump`
+  (pg_dump -Fc у контейнері `toolsnap-db`, 196 КБ, `pg_restore -l` — 58 таблиць з даними).
+  **Міграцію до бази розробки я не застосовував** і API Давида не перезапускав: вона застосується
+  сама, коли API запуститься на цьому коді.
+- Міграція `20261210223431_DetectionJobs` — лише додає: таблиці `detection_jobs`,
+  `company_detection_limits`, `system_settings` та індекси (видалення — лише в `Down`).
+- `src/Detection/ToolSnap.Detection` (нова бібліотека): `GeminiService`, `DetectionPromptBuilder`,
+  `ToolDetectionResult` перенесено з Api (`git mv`, простір імен `ToolSnap.Detection`);
+  `DetectionJobProcessor` — захоплення `SKIP LOCKED` з орендою 3 хв, не більше
+  `Detection:MaxConcurrency` (2) одночасних викликів, компанія — явно із завдання
+  (`UseCompany`), кеш за SHA-256 (фото + текст промпта + версія промпта + модель, лише в межах
+  компанії), 429 → повтор після `Retry-After`, 5xx/мережа/таймаут → повтори 5, 10, 20 с, після
+  4 спроб `dead`; «немає фото» і «ключ не задано» → `failed` без повторів.
+- `src/Workers/ToolSnap.Detection.Worker`: ready = база + ключ Gemini + тека фото читається;
+  Dockerfile; у compose — сервіс `detection`, том `uploads` **лише для читання**, роль
+  `toolsnap_detection` (SELECT/UPDATE `detection_jobs`, SELECT фото й каталогу, SELECT/INSERT
+  `notification_outbox`). API в compose більше не отримує ключ Gemini.
+- API: `POST photos-for-detection/detect/{sessionId}` ставить завдання (повтор — те саме) і чекає
+  до `Detection:WaitSeconds` (50): 200 у старому форматі + `jobId`, інакше 202 `{jobId}`.
+  Сесія без фото — 404, як і раніше (ліміт не витрачається). `GET detection-jobs/{id}` — статус і
+  результат, чужий — 404, перше читання ставить `result_seen_at`.
+- Денний ліміт (рішення 2): доба — за поясом `Notifications:TimeZone` (Київ); 429 «Денний ліміт
+  розпізнавань вичерпано. Оберіть інструмент вручну.». `appdeveloper`: `GET/PUT
+  system/detection-limit`, `GET system/detection-limit/companies` (лише id, назва, окремий і
+  чинний ліміт), `GET/PUT/DELETE system/detection-limit/companies/{id}`.
+- З `BackgroundJobs:InProcess=true` (типово) обробник черги працює в самому API — для
+  Давидового запуску без compose нічого не змінюється, крім нових маршрутів.
+- Тести (`DetectionQueueTests`, 11; `DetectionWorkerHealthTests`, 1): повторний POST — той самий
+  `jobId` і один виклик Gemini; очікування → 200; чуже завдання (інша компанія, інший працівник)
+  → 404, `result_seen_at` після першого читання; 5xx → повтори → `dead`; 429 з `Retry-After`;
+  кеш без виклику Gemini; два обробники не беруть одне завдання; промпт компанії A без брендів B;
+  ліміт 2 → третє 429, повтор не витрачає ліміт, після видалення окремого значення — системне;
+  appdeveloper бачить лише список компаній, 403 на дані компаній, власник — 403 на ліміти;
+  обмежена підписка → 402.
+- **Змінено наявний тест:** `CompanyIsolationTests.Every_route_taking_an_id_is_covered` — це
+  перелік маршрутів, і кожен новий маршрут треба внести; нові маршрути внесено з поясненням, що їх
+  перевіряє `DetectionQueueTests`. Логіку тесту не змінено.
+- Compose (той самий тестовий проєкт): усі сервіси, крім `notifications` (немає Firebase), healthy;
+  завдання, вставлене в чергу, сервіс розпізнавання взяв під роллю `toolsnap_detection` і завершив
+  `failed` «У сесії немає фото» (виклику Gemini немає — навмисно, щоб не звертатися назовні);
+  роль не читає `users`.
+- Тести сервера: 198/198.
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
@@ -135,6 +179,9 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
 2. Оренда запису черги — через `next_attempt_at`, без нової колонки `locked_until` (менше
    міграцій; для `detection_jobs` колонка `locked_until` буде, як у плані).
 3. Порт API в compose типово 8080 (`API_PORT`), щоб не конфліктувати з локальним API на 5029.
+5. Ліміт рахується за київською добою (той самий пояс, що й у сповіщеннях); кеш — лише в межах
+   компанії (промпт залежить від каталогу компанії). Значення ліміту — від 0 до 100 000.
+6. Відповідь 200 з `POST detect` отримала нове поле `jobId` (старі клієнти його ігнорують).
 4. Права сервісів на таблиці видає окремий одноразовий сервіс `db-grants` після міграцій API:
    на порожній базі таблиць ще немає, тож у скрипті ініціалізації їх не видати.
 
