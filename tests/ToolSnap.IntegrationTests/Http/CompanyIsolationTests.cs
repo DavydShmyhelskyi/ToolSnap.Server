@@ -177,6 +177,10 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Запити входу в панель не належать компанії, поки їх не підтвердить користувач; перевіряє AdminLoginTests.
         "POST import/{}/preview", "POST import/{}/commit", // ізоляцію й права перевіряє ImportTests
         "GET statistics/workers/{}", // перевіряє StatisticsTests: чужий працівник → 404
+        // Модуль у адресі — назва, а не запис; компанія береться з токена.
+        "PUT modules/{}",
+        // Чужі зміни (лише з увімкненим модулем) перевіряє WorkTimeTests.
+        "GET work-shifts/{}", "GET work-shifts/{}/edits", "PATCH work-shifts/{}",
         "POST auth/admin-login/{}/approve", "POST auth/admin-login/{}/deny",
         "POST auth/admin-login/request", "POST auth/admin-login/complete", "POST auth/admin-login/lookup", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];

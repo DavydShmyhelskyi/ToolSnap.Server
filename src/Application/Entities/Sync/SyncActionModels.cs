@@ -17,6 +17,19 @@ public static class SyncActionTypes
     public const string VehicleTransferCancel = "vehicleTransfer.cancel";
     public const string FuelAdd = "fuel.add";
     public const string LiabilityClaim = "liability.claim";
+    public const string ShiftStart = "shift.start";
+    public const string ShiftEnd = "shift.end";
+    public const string BreakStart = "break.start";
+    public const string BreakEnd = "break.end";
+
+    /// <summary>Модуль, якому належить дія; <c>null</c> — основний облік.</summary>
+    public static string? ModuleOf(string type) => type.Split('.')[0] switch
+    {
+        "shift" or "break" => Domain.Models.Modules.ModuleNames.WorkTime,
+        "report" => Domain.Models.Modules.ModuleNames.WorkReport,
+        "rental" => Domain.Models.Modules.ModuleNames.ToolRental,
+        _ => null
+    };
 }
 
 /// <summary>Параметри дії; які саме потрібні, залежить від її типу.</summary>

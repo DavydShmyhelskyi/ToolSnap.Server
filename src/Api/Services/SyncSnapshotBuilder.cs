@@ -6,7 +6,7 @@ using Domain.Models.Users;
 namespace Api.Services
 {
     /// <summary>Складає те, що телефон має змінити у своїй базі.</summary>
-    public class SyncSnapshotBuilder(ISyncQueries queries, IToolTypeQueries toolTypes)
+    public class SyncSnapshotBuilder(ISyncQueries queries, IWorkShiftQueries workShifts)
     {
         public async Task<(SyncSectionsDto Changed, Dictionary<string, IReadOnlyList<Guid>> Deleted)> BuildAsync(
             UserId userId,
@@ -81,7 +81,9 @@ namespace Api.Services
                         VehicleTransferDto.FromDomain),
                     x => x.Id),
                 FuelLogs = await Section(SyncSectionNames.FuelLogs,
-                    async ids => Map(await queries.FuelLogsAsync(userId, ids, ct), FuelLogDto.FromDomain), x => x.Id)
+                    async ids => Map(await queries.FuelLogsAsync(userId, ids, ct), FuelLogDto.FromDomain), x => x.Id),
+                WorkShifts = await Section(SyncSectionNames.WorkShifts,
+                    async ids => Map(await workShifts.OwnAsync(userId, ids, ct), WorkShiftDto.FromDomain), x => x.Id)
             };
 
             return (sections, deleted);

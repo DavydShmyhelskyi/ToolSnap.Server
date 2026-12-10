@@ -40,6 +40,7 @@ public static class ConfigureInfrastructureServices
         services.AddSingleton(configuration.GetSection(SubscriptionSettings.SectionName).Get<SubscriptionSettings>()
                               ?? new SubscriptionSettings());
         services.AddScoped<ISubscriptionAccess, SubscriptionAccess>();
+        services.AddScoped<IModuleAccess, ModuleAccess>();
         services.AddScoped<IPaymentProvider, StubPaymentProvider>();
     }
 

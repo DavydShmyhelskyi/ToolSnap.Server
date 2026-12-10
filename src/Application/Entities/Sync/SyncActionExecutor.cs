@@ -1,4 +1,6 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
+using Application.Entities.WorkShifts.Commands;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.FuelLogs.Commands;
 using Application.Entities.PhotoForDetections.Commands;
@@ -102,6 +104,24 @@ public class SyncActionExecutor(
                 t => t.Id.Value),
             SyncActionTypes.FuelAdd => await AddFuelAsync(action, occurredAt, userId, ct),
             SyncActionTypes.LiabilityClaim => await SubmitClaimAsync(action, userId, ct),
+            SyncActionTypes.ShiftStart => Result(await sender.Send(new StartWorkShiftCommand
+            {
+                UserId = me,
+                LocationId = data.LocationId ?? Guid.Empty,
+                At = occurredAt,
+                Latitude = data.Latitude,
+                Longitude = data.Longitude,
+                Note = data.Note
+            }, ct), s => s.Id),
+            SyncActionTypes.ShiftEnd => Result(await sender.Send(new EndWorkShiftCommand
+            {
+                UserId = me, At = occurredAt, Latitude = data.Latitude, Longitude = data.Longitude
+            }, ct), s => s.Id),
+            SyncActionTypes.BreakStart or SyncActionTypes.BreakEnd => Result(await sender.Send(
+                new ToggleWorkBreakCommand
+                {
+                    UserId = me, At = occurredAt, Start = action.Type == SyncActionTypes.BreakStart
+                }, ct), s => s.Id),
             _ => SyncOutcome.Rejected("Сервер не знає такої дії. Оновіть застосунок.")
         };
     }
@@ -345,6 +365,10 @@ public class SyncActionExecutor(
             SyncActionTypes.VehicleTransferCancel => "Скасувати передачу техніки",
             SyncActionTypes.FuelAdd => $"Заправка {data.Liters} л на {data.Amount} грн",
             SyncActionTypes.LiabilityClaim => "Квитанція про відшкодування",
+            SyncActionTypes.ShiftStart => "Почати зміну",
+            SyncActionTypes.ShiftEnd => "Закінчити зміну",
+            SyncActionTypes.BreakStart => "Почати перерву",
+            SyncActionTypes.BreakEnd => "Закінчити перерву",
             _ => action.Type
         };
 
@@ -367,7 +391,7 @@ public class SyncActionExecutor(
             value => SyncOutcome.Applied(id(value)),
             error => error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
                 ? SyncOutcome.Retry()
-                : SyncOutcome.Rejected(Explain(error)));
+                : SyncOutcome.Rejected(error is RuleViolationException ? error.Message : Explain(error)));
 
     private static string Explain(Exception error) => error.GetType().Name switch
     {

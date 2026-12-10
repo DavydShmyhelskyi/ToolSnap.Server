@@ -25,6 +25,7 @@ public class ApplySyncActionCommandHandler(
     ICurrentUser currentUser,
     SyncActionExecutor executor,
     ISubscriptionAccess subscription,
+    IModuleAccess modules,
     ICurrentTenant tenant,
     SubscriptionSettings subscriptionSettings,
     ILogger<ApplySyncActionCommandHandler> logger)
@@ -51,7 +52,8 @@ public class ApplySyncActionCommandHandler(
 
         SyncOutcome outcome;
         SyncAction? dependency = null;
-        var blocked = await BlockedBySubscriptionAsync(action, occurredAt, now, cancellationToken);
+        var blocked = await BlockedBySubscriptionAsync(action, occurredAt, now, cancellationToken)
+                      ?? await BlockedByModuleAsync(action, cancellationToken);
         if (action.DependsOn is { } dependsOn)
         {
             dependency = await actions.FindAsync(dependsOn, cancellationToken);
@@ -144,12 +146,25 @@ public class ApplySyncActionCommandHandler(
         }
     }
 
+    /// <summary>Дія додаткового модуля, який компанія вимкнула, не виконується.</summary>
+    private async Task<string?> BlockedByModuleAsync(PhoneAction action, CancellationToken cancellationToken)
+    {
+        if (SyncActionTypes.ModuleOf(action.Type) is not { } module)
+            return null;
+
+        return await modules.IsEnabledAsync(tenant.CompanyId, module, cancellationToken)
+            ? null
+            : "Цей модуль у компанії вимкнено.";
+    }
+
     private static readonly HashSet<string> Allowed =
     [
         SyncActionTypes.ToolReturn, SyncActionTypes.VehicleReturn,
         SyncActionTypes.TransferReject, SyncActionTypes.TransferCancel,
         SyncActionTypes.VehicleTransferReject, SyncActionTypes.VehicleTransferCancel,
-        SyncActionTypes.FuelAdd, SyncActionTypes.LiabilityClaim
+        SyncActionTypes.FuelAdd, SyncActionTypes.LiabilityClaim,
+        // Закрити відкрите можна й після обмеження.
+        SyncActionTypes.ShiftEnd, SyncActionTypes.BreakEnd
     ];
 
     private async Task RecordAsync(

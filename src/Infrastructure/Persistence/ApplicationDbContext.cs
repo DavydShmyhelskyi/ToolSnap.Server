@@ -258,6 +258,19 @@ public partial class ApplicationDbContext(
             .HasQueryFilter(e => TenantIsolationDisabled
                 || e.Vehicle!.CompanyId == CurrentCompanyId);
 
+        // Робочий час: компанія — через працівника.
+        modelBuilder.Entity<Domain.Models.WorkTime.WorkShift>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.User!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.WorkTime.WorkBreak>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Shift!.User!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.WorkTime.WorkShiftEdit>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Shift!.User!.CompanyId == CurrentCompanyId);
+
         // Довідники (brands, models, tool_types, tool_statuses, location_types,
         // а також довідники техніки) фільтра не мають узагалі: вони глобальні.
 

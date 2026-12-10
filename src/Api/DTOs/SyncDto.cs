@@ -74,6 +74,9 @@ namespace Api.DTOs
         public IReadOnlyList<VehicleAssignmentDto> VehicleAssignments { get; init; } = [];
         public IReadOnlyList<VehicleTransferDto> VehicleTransfers { get; init; } = [];
         public IReadOnlyList<FuelLogDto> FuelLogs { get; init; } = [];
+
+        /// <summary>Власні зміни (модуль «Робочий час»).</summary>
+        public IReadOnlyList<WorkShiftDto> WorkShifts { get; init; } = [];
     }
 
     /// <param name="Full">Це повний набір: усе, чого в ньому немає, на телефоні зайве.</param>

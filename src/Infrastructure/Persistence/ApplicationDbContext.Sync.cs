@@ -24,6 +24,10 @@ public partial class ApplicationDbContext
     public DbSet<Domain.Models.Subscriptions.Subscription> Subscriptions { get; set; }
     public DbSet<Domain.Models.Users.AdminLoginRequest> AdminLoginRequests { get; set; }
     public DbSet<Domain.Models.Subscriptions.Payment> Payments { get; set; }
+    public DbSet<Domain.Models.Modules.CompanyModule> CompanyModules { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkShift> WorkShifts { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkBreak> WorkBreaks { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkShiftEdit> WorkShiftEdits { get; set; }
 
     private void RecordSyncChanges()
     {
@@ -91,6 +95,12 @@ public partial class ApplicationDbContext
                 break;
             case Location location:
                 yield return (SyncSectionNames.Locations, location.Id.Value);
+                break;
+            case Domain.Models.WorkTime.WorkShift shift:
+                yield return (SyncSectionNames.WorkShifts, shift.Id);
+                break;
+            case Domain.Models.WorkTime.WorkBreak pause:
+                yield return (SyncSectionNames.WorkShifts, pause.ShiftId);
                 break;
             case User user:
                 yield return (SyncSectionNames.Users, user.Id.Value);

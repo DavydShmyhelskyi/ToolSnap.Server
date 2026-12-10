@@ -286,6 +286,42 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("location_types", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Modules.CompanyModule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<Guid?>("EnabledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enabled_by");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("module");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_modules");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_company_modules_company_id");
+
+                    b.HasIndex("CompanyId", "Module")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_modules_company_id_module");
+
+                    b.ToTable("company_modules", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Notifications.NotificationOutboxItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2152,6 +2188,162 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("vehicle_transfers", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_breaks");
+
+                    b.HasIndex("ShiftId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_breaks_shift_id_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("work_breaks", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double?>("EndLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("end_latitude");
+
+                    b.Property<double?>("EndLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("end_longitude");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("source");
+
+                    b.Property<double?>("StartLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("start_latitude");
+
+                    b.Property<double?>("StartLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("start_longitude");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_shifts");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_work_shifts_location_id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_work_shifts_started_at");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_shifts_user_id_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("UserId", "StartedAt")
+                        .HasDatabaseName("ix_work_shifts_user_id_started_at");
+
+                    b.ToTable("work_shifts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_shifts_ended_after_started", "ended_at IS NULL OR ended_at > started_at");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShiftEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid>("EditedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by");
+
+                    b.Property<DateTime?>("NewEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_ended_at");
+
+                    b.Property<DateTime>("NewStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_started_at");
+
+                    b.Property<DateTime?>("OldEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("old_ended_at");
+
+                    b.Property<DateTime>("OldStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("old_started_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_shift_edits");
+
+                    b.HasIndex("EditedBy")
+                        .HasDatabaseName("ix_work_shift_edits_edited_by");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_work_shift_edits_shift_id");
+
+                    b.ToTable("work_shift_edits", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.DetectedTools.DetectedTool", b =>
                 {
                     b.HasOne("Domain.Models.ToolInfo.Model", "Model")
@@ -2208,6 +2400,16 @@ namespace Infrastructure.Persistence.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_location_types_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Modules.CompanyModule", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_modules_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Notifications.NotificationOutboxItem", b =>
@@ -2876,6 +3078,60 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("ToUser");
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
+                {
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", "Shift")
+                        .WithMany("Breaks")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_breaks_work_shifts_shift_id");
+
+                    b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.HasOne("Domain.Models.Locations.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shifts_locations_location_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shifts_users_user_id");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShiftEdit", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "Editor")
+                        .WithMany()
+                        .HasForeignKey("EditedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shift_edits_users_edited_by");
+
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shift_edits_work_shifts_shift_id");
+
+                    b.Navigation("Editor");
+
+                    b.Navigation("Shift");
+                });
+
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
                 {
                     b.Navigation("ToolAssignments");
@@ -2982,6 +3238,11 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleStatus", b =>
                 {
                     b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.Navigation("Breaks");
                 });
 #pragma warning restore 612, 618
         }

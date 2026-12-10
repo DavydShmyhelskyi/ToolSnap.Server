@@ -19,6 +19,7 @@ namespace Api.Modules
                options.Filters.Add<InUseExceptionFilter>();
                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
                options.Filters.Add<Api.Security.SubscriptionFilter>();
+               options.Filters.Add<Api.Security.ModuleFilter>();
             });
             services.AddCors();
             services.AddMemoryCache();
