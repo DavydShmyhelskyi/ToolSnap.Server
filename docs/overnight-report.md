@@ -116,6 +116,17 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
   базі.
 - Тести сервера: 186/186.
 
+### C4. CI — готово (локально перевірено синтаксис; сам CI не запускався, бо без push)
+- `.github/workflows/ci.yml`: нове завдання `docker-images` — `docker compose --env-file
+  .env.example config` і `docker build` обох образів **без публікації**.
+- Тести черги (`NotificationOutboxTests`, у т. ч. два споживачі й оренда) входять у наявний
+  `dotnet test` на сервісі Postgres CI — окремий крок не потрібен.
+- `.env.example`: ключі шифрування — заглушки «змініть-мене…» замість порожніх (інакше
+  `compose config` не проходить; із заглушкою API впаде з «має бути в base64», а не стартує з
+  порожнім ключем).
+- Перевірено локально: YAML читається (`build-and-test`, `docker-images`), `compose config` зі
+  зразком — без помилок, тести черги зелені.
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
