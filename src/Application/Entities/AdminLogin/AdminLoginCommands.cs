@@ -176,7 +176,9 @@ public class CompleteAdminLoginCommandHandler(
         if (role is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
             return new AdminLoginForbiddenException("Панель лише для замовника, адміністратора й розробника застосунку.");
 
-        if ((await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
+        // Розробник застосунку — службова компанія без підписки (див. SubscriptionFilter).
+        if (role != RoleNames.AppDeveloper
+            && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
             return new AdminLoginSubscriptionException();
 
         request.Consume();

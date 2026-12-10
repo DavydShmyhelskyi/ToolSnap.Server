@@ -68,8 +68,10 @@ namespace Application.Entities.Authentication.Commands
                 && roleName is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
                 return new AdminPanelForbiddenException();
 
-            // До першої оплати панель закрита: замовник лише в демо на телефоні.
+            // До першої оплати панель закрита: замовник лише в демо на телефоні. Розробник
+            // застосунку належить службовій компанії без підписки й даних компаній не бачить.
             if (request.Client == SessionClients.Admin
+                && roleName != RoleNames.AppDeveloper
                 && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
                 return new SubscriptionRequiredException();
 

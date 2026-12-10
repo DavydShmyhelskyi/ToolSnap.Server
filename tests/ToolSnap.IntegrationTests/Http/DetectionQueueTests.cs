@@ -519,4 +519,21 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
     }
+
+    [Fact]
+    public async Task With_subscriptions_enforced_appdeveloper_still_opens_the_panel_and_changes_the_limit()
+    {
+        await using var app = factory.WithWebHostBuilder(b => b.UseSetting("Subscription:Enforce", "true"));
+
+        var login = await app.CreateClient().PostAsJsonAsync("auth/login",
+            new global::Api.DTOs.LoginDto(ApiFactory.AppDeveloperEmail, TestCompany.Password, "admin"));
+        var auth = await login.ReadAsync<AuthenticationResponseDto>();
+        var dev = app.CreateClient();
+        dev.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        var current = await (await dev.GetAsync("system/detection-limit")).ReadAsync<DetectionLimitDto>();
+        var put = await dev.PutAsJsonAsync("system/detection-limit", current);
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+    }
 }

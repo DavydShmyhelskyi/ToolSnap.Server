@@ -232,6 +232,6 @@ public class NotificationOutboxTests(ApiFactory factory)
 
         Assert.Equal(0, sentDuringLease);
         Assert.Equal(OutboxStatuses.Sent, (await ItemAsync(setup, key)).Status);
-        Assert.Single(setup.Push.Sent.Where(s => s.Device == setup.Device));
+        Assert.Single(setup.Push.Sent, s => s.Device == setup.Device);
     }
 }
