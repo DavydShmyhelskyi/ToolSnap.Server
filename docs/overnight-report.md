@@ -40,6 +40,18 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
   ядро без `Jwt:Secret`; тека з налаштування.
 - Тести сервера: 171/171.
 
+### C1. Каркас сервісу сповіщень — готово
+- `src/Workers/ToolSnap.Workers.Common` (бібліотека, `FrameworkReference Microsoft.AspNetCore.App`,
+  без пакетів NuGet): `WorkerTenant` (компанія без HTTP), `DatabaseReadyCheck` (база доступна і
+  немає незастосованих міграцій), JSON-логи `AddJsonConsole`, `/health/live`, `/health/ready`,
+  прапорець `--health-check [url]` для healthcheck у compose (в образі aspnet немає curl).
+- `src/Workers/ToolSnap.Notifications.Worker` (Sdk.Web, порт `127.0.0.1:5031` локально):
+  ready = база + `FirebaseConfiguredCheck` (є файл ключа). Без міграцій.
+- Тести `NotificationsWorkerHealthTests` (5): live без Firebase і JWT; ready 503 без ключа й без
+  шляху у відповіді; ready 200 з базою й ключем; 503 при недоступній базі без пароля у
+  відповіді; прапорець проби.
+- Тести сервера: 176/176.
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
