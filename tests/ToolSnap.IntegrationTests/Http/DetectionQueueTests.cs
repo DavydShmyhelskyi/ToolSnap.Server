@@ -488,4 +488,19 @@ public class DetectionQueueTests(ApiFactory factory)
 
         Assert.Single(await ReadyItemsAsync(job));
     }
+
+    [Fact]
+    public async Task Appdeveloper_can_open_the_panel_but_a_worker_still_cannot()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var worker = (await company.AddUserAsync("worker")).User;
+
+        var dev = await factory.CreateClient().PostAsJsonAsync("auth/login",
+            new global::Api.DTOs.LoginDto(ApiFactory.AppDeveloperEmail, TestCompany.Password, "admin"));
+        var workerLogin = await factory.CreateClient().PostAsJsonAsync("auth/login",
+            new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password, "admin"));
+
+        Assert.Equal(HttpStatusCode.OK, dev.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, workerLogin.StatusCode);
+    }
 }
