@@ -14,13 +14,17 @@ namespace Infrastructure;
 
 public static class ConfigureInfrastructureServices
 {
-    /// <summary>Усе для API: база й шифрування, JWT і (за прапорцем) фонові завдання.</summary>
+    /// <summary>
+    /// Усе для API: база й шифрування, JWT, продюсери сповіщень і очищення журналу; доставка
+    /// сповіщень — за прапорцем <c>BackgroundJobs:InProcess</c> (інакше її робить окремий сервіс).
+    /// </summary>
     public static void AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddInfrastructureCore(configuration);
         services.AddAuthenticationServices(configuration);
+        services.AddApiBackgroundJobs();
         if (BackgroundJobsInProcess(configuration))
-            services.AddInProcessBackgroundJobs();
+            services.AddInProcessDelivery();
     }
 
     /// <summary>
@@ -64,13 +68,21 @@ public static class ConfigureInfrastructureServices
         services.AddScoped<IPaymentProvider, StubPaymentProvider>();
     }
 
-    /// <summary>Фонові завдання всередині API (поведінка до появи окремих сервісів).</summary>
-    public static void AddInProcessBackgroundJobs(this IServiceCollection services)
+    /// <summary>
+    /// Продюсери сповіщень і очищення журналу лишаються в API, де живуть їхні правила
+    /// (docs/services.md). Кілька екземплярів API не дублюють сповіщень: ключ <c>dedup_key</c>.
+    /// </summary>
+    private static void AddApiBackgroundJobs(this IServiceCollection services)
     {
         services.AddHostedService<DeadlineCheckerJob>();
-        services.AddHostedService<NotificationDispatcherJob>();
         services.AddHostedService<SubscriptionReminderJob>();
         services.AddHostedService<SyncJournalCleanupJob>();
+    }
+
+    /// <summary>Доставка сповіщень усередині API (як до появи сервісу сповіщень).</summary>
+    public static void AddInProcessDelivery(this IServiceCollection services)
+    {
+        services.AddHostedService<NotificationDispatcherJob>();
     }
 
     private static void AddAuthenticationServices(this IServiceCollection services, IConfiguration configuration)

@@ -52,11 +52,40 @@ ToolSnap.Admin), створена від `stage9-modules`. Без push, без �
   відповіді; прапорець проби.
 - Тести сервера: 176/176.
 
+### C2. Перенесення розсилки — готово (без перевірки на телефоні)
+- `INotificationOutbox.ClaimDueAsync`: `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED
+  LIMIT n) RETURNING *`; оренда — це перенесення `next_attempt_at` на зараз + 2 хв (без міграції).
+  `NotificationDispatcherJob` бере записи лише так. Сирий SQL — свідомий виняток із правила
+  «лише EF» у CLAUDE.md (SKIP LOCKED у LINQ не виразити); усі значення — параметри `FromSql`.
+- Рішення 1: `DeadlineCheckerJob` ставить `ReminderSentAt` і запис у черзі одним `SaveChanges`.
+  `AfterDeliveryAsync` (позначка після доставки) прибрано. Якщо запис у черзі вже є (поставлений
+  за старою семантикою), позначка просто зберігається. Після збою прохід зупиняється, щоб
+  незбережена позначка не записалась без запису в черзі.
+- Прапорець `BackgroundJobs:InProcess` тепер керує **лише доставкою** (розсилкою; з кроку 5 —
+  обробкою розпізнавань). Продюсери (`DeadlineCheckerJob`, `SubscriptionReminderJob`) і
+  `SyncJournalCleanupJob` завжди в API, де живуть їхні правила (як у плані). Тест кроку 0
+  `In_process_false_registers_no_background_jobs` (написаний цієї ж ночі) замінено на
+  `In_process_false_moves_only_delivery_out_of_api`.
+- Сервіс сповіщень запускає ту саму розсилку з паузою `Worker:PollSeconds` (типово 5 с).
+- Тести:
+  - **змінено свідомо** `ToolRulesTests.Reminder_is_marked_sent_only_after_a_successful_send` →
+    `Reminder_is_marked_sent_together_with_queueing_even_if_push_fails`: нова семантика рішення 1
+    (позначка в мить постановки; невдала доставка її не знімає; другого запису немає);
+  - нові: `Reminder_queued_before_the_change_gets_its_mark_on_the_next_scan`,
+    `Two_dispatchers_running_at_once_send_each_notification_once` (два споживачі паралельно —
+    кожне сповіщення рівно один раз), `A_claimed_item_is_taken_by_another_dispatcher_after_the_lease_expires`;
+  - `ApiFactory` тепер прибирає й фонову розсилку (як раніше перевірку строків): тести запускають
+    її самі, і фоновий прохід не захоплює записи посеред тесту.
+- Тести сервера: 179/179; тести черги тричі поспіль зелені.
+- Не перевірено: push на телефон від окремого сервісу (за умовою — Давид сам).
+
 ## Ухвалені рішення
 
 1. `BackgroundJobs:InProcess` типово `true` в `appsettings.json`; `false` — лише в docker compose.
    Так API, який Давид запускає окремо, і далі надсилає push і (після кроку 5) обробляє
    розпізнавання сам. Відкат — нічого не робити: без compose поведінка як раніше.
+2. Оренда запису черги — через `next_attempt_at`, без нової колонки `locked_until` (менше
+   міграцій; для `detection_jobs` колонка `locked_until` буде, як у плані).
 
 ## Відкриті питання
 

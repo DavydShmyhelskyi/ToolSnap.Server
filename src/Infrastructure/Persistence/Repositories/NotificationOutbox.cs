@@ -37,6 +37,29 @@ namespace Infrastructure.Persistence.Repositories
                 .Take(take)
                 .ToListAsync(cancellationToken);
 
+        public async Task<IReadOnlyList<NotificationOutboxItem>> ClaimDueAsync(
+            DateTime now, int take, TimeSpan lease, CancellationToken cancellationToken)
+        {
+            // Виняток із правила «лише EF»: SKIP LOCKED і UPDATE ... RETURNING у LINQ не
+            // виразити (план docs/services.md, рішення 5). Усі значення — параметри.
+            var leaseUntil = now + lease;
+            var items = await context.NotificationOutbox
+                .FromSql($"""
+                    UPDATE notification_outbox SET next_attempt_at = {leaseUntil}
+                    WHERE id IN (
+                        SELECT id FROM notification_outbox
+                        WHERE status = {OutboxStatuses.Pending} AND next_attempt_at <= {now}
+                        ORDER BY next_attempt_at
+                        FOR UPDATE SKIP LOCKED
+                        LIMIT {take})
+                    RETURNING *
+                    """)
+                .IgnoreQueryFilters()
+                .AsTracking()
+                .ToListAsync(cancellationToken);
+            return items.OrderBy(x => x.CreatedAt).ToList();
+        }
+
         public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
     }
 }

@@ -1,6 +1,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ToolSnap.Workers.Common;
 using Xunit;
 using NotificationsProgram = ToolSnap.Notifications.Worker.Program;
@@ -23,6 +26,12 @@ public class NotificationsWorkerHealthTests : IAsyncLifetime
             builder.UseSetting("Encryption:Key", TestDatabase.EncryptionKey);
             builder.UseSetting("Encryption:LookupKey", TestDatabase.LookupKey);
             builder.UseSetting("Firebase:ServiceAccountPath", firebaseKeyPath ?? "");
+            // Розсилку тут не запускаємо: вона брала б записи спільної тестової бази в інших тестів.
+            builder.ConfigureTestServices(services =>
+            {
+                foreach (var hosted in services.Where(d => d.ServiceType == typeof(IHostedService)).ToList())
+                    services.Remove(hosted);
+            });
         });
 
     [Fact]

@@ -11,13 +11,20 @@ namespace Infrastructure.BackgroundJobs
 {
     /// <summary>
     /// Розбирає чергу сповіщень: надсилає, повторює невдалі з наростаючою паузою, забуває
-    /// недійсні ідентифікатори пристроїв.
+    /// недійсні ідентифікатори пристроїв. Записи захоплюються з орендою (<c>SKIP LOCKED</c>),
+    /// тож кілька екземплярів сервісу не надсилають те саме двічі.
     /// </summary>
     public class NotificationDispatcherJob(
         IServiceScopeFactory scopeFactory,
         ILogger<NotificationDispatcherJob> logger) : BackgroundService
     {
-        private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(30);
+
+        /// <summary>Скільки запис належить одному екземпляру, перш ніж його зможе взяти інший.</summary>
+        public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
+
+        /// <summary>Пауза між проходами; окремий сервіс ставить коротшу.</summary>
+        public TimeSpan Interval { get; init; } = DefaultInterval;
         private static readonly TimeSpan NoDeviceDelay = TimeSpan.FromMinutes(5);
         private static readonly TimeSpan NotConfiguredDelay = TimeSpan.FromMinutes(10);
 
@@ -48,13 +55,11 @@ namespace Infrastructure.BackgroundJobs
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
             var users = scope.ServiceProvider.GetRequiredService<IUsersQueries>();
             var devices = scope.ServiceProvider.GetRequiredService<IUserDevicesRepository>();
-            var assignments = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
-            var assignmentsRepository = scope.ServiceProvider.GetRequiredService<IToolAssignmentsRepository>();
             var push = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
             var delivered = 0;
             var now = at ?? DateTime.UtcNow;
-            foreach (var item in await outbox.DueAsync(now, 50, cancellationToken))
+            foreach (var item in await outbox.ClaimDueAsync(now, 50, Lease, cancellationToken))
             {
                 try
                 {
@@ -89,7 +94,6 @@ namespace Infrastructure.BackgroundJobs
                             {
                                 item.MarkSent(now);
                                 delivered++;
-                                await AfterDeliveryAsync(item, assignments, assignmentsRepository, cancellationToken);
                             }
                             else if (outcomes.Contains(PushOutcome.Retry))
                                 item.MarkRetry(now, "Тимчасова помилка Firebase.");
@@ -110,25 +114,6 @@ namespace Infrastructure.BackgroundJobs
             }
 
             return delivered;
-        }
-
-        /// <summary>Нагадування про термін позначається надісланим лише після доставки.</summary>
-        private static async Task AfterDeliveryAsync(
-            NotificationOutboxItem item,
-            IToolAssignmentQueries assignments,
-            IToolAssignmentsRepository repository,
-            CancellationToken cancellationToken)
-        {
-            if (item.Kind != "deadline" || item.ReferenceId is not { } id)
-                return;
-
-            var assignment = (await assignments.GetByIdAsync(
-                    new Domain.Models.ToolAssignments.ToolAssignmentId(id), cancellationToken))
-                .MatchUnsafe(a => a, () => null);
-            if (assignment is null) return;
-
-            assignment.MarkReminderSent();
-            await repository.UpdateAsync(assignment, cancellationToken);
         }
     }
 }

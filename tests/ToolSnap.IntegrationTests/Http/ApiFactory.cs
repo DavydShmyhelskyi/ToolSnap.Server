@@ -49,11 +49,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureTestServices(services =>
         {
-            // Без прапорця BackgroundJobs:InProcess завдання може бути не зареєстроване —
-            // тоді прибирати нічого.
-            var job = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(DeadlineCheckerJob));
-            if (job is not null)
+            // Перевірку строків і розсилку тести запускають самі (RunAsync), щоб фоновий прохід
+            // не захопив записи черги посеред тесту. Без прапорця BackgroundJobs:InProcess
+            // розсилка може бути не зареєстрована — тоді прибирати нічого.
+            foreach (var job in services.Where(d => d.ServiceType == typeof(IHostedService)
+                         && (d.ImplementationType == typeof(DeadlineCheckerJob)
+                             || d.ImplementationType == typeof(NotificationDispatcherJob))).ToList())
                 services.Remove(job);
 
             services.AddHttpClient<GeminiService>()

@@ -49,12 +49,17 @@ public class InfrastructureRegistrationTests
     }
 
     [Fact]
-    public void In_process_false_registers_no_background_jobs()
+    public void In_process_false_moves_only_delivery_out_of_api()
     {
         var services = new ServiceCollection();
         services.AddInfrastructureServices(Config(("BackgroundJobs:InProcess", "false")));
 
-        Assert.Empty(HostedJobs(services));
+        // Доставку робить сервіс сповіщень; продюсери й очищення лишаються в API.
+        var jobs = HostedJobs(services);
+        Assert.DoesNotContain(typeof(NotificationDispatcherJob), jobs);
+        Assert.Contains(typeof(DeadlineCheckerJob), jobs);
+        Assert.Contains(typeof(SubscriptionReminderJob), jobs);
+        Assert.Contains(typeof(SyncJournalCleanupJob), jobs);
     }
 
     [Fact]

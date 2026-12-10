@@ -1,3 +1,4 @@
+using Infrastructure.BackgroundJobs;
 using ToolSnap.Workers.Common;
 
 namespace ToolSnap.Notifications.Worker;
@@ -23,6 +24,15 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
         builder.AddWorkerBasics()
             .AddCheck<FirebaseConfiguredCheck>("firebase", tags: [WorkerHost.ReadyTag]);
+
+        // Розсилка — той самий клас, що працював в API (логіка повторів не змінилась).
+        var pollSeconds = builder.Configuration.GetValue("Worker:PollSeconds", 5);
+        builder.Services.AddHostedService(sp => new NotificationDispatcherJob(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<ILogger<NotificationDispatcherJob>>())
+        {
+            Interval = TimeSpan.FromSeconds(Math.Max(1, pollSeconds))
+        });
 
         var app = builder.Build();
         app.MapWorkerHealth();

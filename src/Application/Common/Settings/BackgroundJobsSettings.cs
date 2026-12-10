@@ -5,8 +5,9 @@ public class BackgroundJobsSettings
     public const string SectionName = "BackgroundJobs";
 
     /// <summary>
-    /// <c>true</c> (типово) — фонові завдання (нагадування, розсилка, очищення журналу) працюють
-    /// усередині API, як раніше. <c>false</c> — їх виконують окремі сервіси (docker compose).
+    /// <c>true</c> (типово) — доставка сповіщень (і з кроку 5 — розпізнавання) працює всередині
+    /// API, як раніше. <c>false</c> — її виконують окремі сервіси (docker compose). Продюсери
+    /// сповіщень і очищення журналу працюють в API завжди.
     /// </summary>
     public bool InProcess { get; init; } = true;
 }
