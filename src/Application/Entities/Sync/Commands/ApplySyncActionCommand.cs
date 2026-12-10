@@ -164,7 +164,7 @@ public class ApplySyncActionCommandHandler(
         SyncActionTypes.VehicleTransferReject, SyncActionTypes.VehicleTransferCancel,
         SyncActionTypes.FuelAdd, SyncActionTypes.LiabilityClaim,
         // Закрити відкрите можна й після обмеження.
-        SyncActionTypes.ShiftEnd, SyncActionTypes.BreakEnd
+        SyncActionTypes.ShiftEnd, SyncActionTypes.BreakEnd, SyncActionTypes.RentalReturn
     ];
 
     private async Task RecordAsync(

@@ -32,6 +32,10 @@ public partial class ApplicationDbContext
     public DbSet<Domain.Models.WorkReports.WorkReportPhoto> WorkReportPhotos { get; set; }
     public DbSet<Domain.Models.WorkReports.WorkReportTool> WorkReportTools { get; set; }
     public DbSet<Domain.Models.WorkReports.WorkReportComment> WorkReportComments { get; set; }
+    public DbSet<Domain.Models.Rentals.Renter> Renters { get; set; }
+    public DbSet<Domain.Models.Rentals.Rental> Rentals { get; set; }
+    public DbSet<Domain.Models.Rentals.RentalItem> RentalItems { get; set; }
+    public DbSet<Domain.Models.Rentals.RentalPayment> RentalPayments { get; set; }
 
     private void RecordSyncChanges()
     {
@@ -111,6 +115,14 @@ public partial class ApplicationDbContext
                 break;
             case Domain.Models.WorkReports.WorkReportComment comment:
                 yield return (SyncSectionNames.WorkReports, comment.ReportId);
+                break;
+            case Domain.Models.Rentals.Rental rental:
+                yield return (SyncSectionNames.Rentals, rental.Id);
+                break;
+            case Domain.Models.Rentals.RentalItem item:
+                yield return (SyncSectionNames.Rentals, item.RentalId);
+                // Чи вільний інструмент — частина його картки на телефоні.
+                yield return (SyncSectionNames.Tools, item.ToolId.Value);
                 break;
             case User user:
                 yield return (SyncSectionNames.Users, user.Id.Value);

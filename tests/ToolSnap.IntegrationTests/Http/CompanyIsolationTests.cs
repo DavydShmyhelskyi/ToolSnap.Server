@@ -184,6 +184,10 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Чужі фотозвіти перевіряє WorkReportTests.
         "GET work-reports/{}", "GET work-reports/{}/photos/{}", "PATCH work-reports/{}/review",
         "POST work-reports/{}/comments",
+        // Чужі оренди перевіряє RentalTests.
+        "GET rentals/{}", "POST rentals/{}/items/{}/handover", "POST rentals/{}/items/{}/return",
+        "POST rentals/{}/close", "POST rentals/{}/cancel", "POST rentals/{}/payments",
+        "GET rentals/{}/items/{}/photos/{}", "POST rentals", "POST renters",
         "POST auth/admin-login/{}/approve", "POST auth/admin-login/{}/deny",
         "POST auth/admin-login/request", "POST auth/admin-login/complete", "POST auth/admin-login/lookup", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];

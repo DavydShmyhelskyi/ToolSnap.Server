@@ -141,6 +141,9 @@ namespace Infrastructure.Persistence.Queries
                     ta.ReturnedLocationId == null &&
                     ta.ReturnedDetectedToolId == null));
 
+            // Інструмент в оренді в клієнта працівнику не видається.
+            query = query.Where(t => !context.RentalItems.Any(i => i.ToolId == t.Id && i.ReturnedAt == null));
+
             return await query.ToListAsync(cancellationToken);
         }
 

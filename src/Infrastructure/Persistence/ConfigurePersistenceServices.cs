@@ -54,6 +54,10 @@ public static class ConfigurePersistenceServices
         services.AddScoped<IWorkReportRepository>(provider => provider.GetRequiredService<WorkReportRepository>());
         services.AddScoped<WorkReportQueries>();
         services.AddScoped<IWorkReportQueries>(provider => provider.GetRequiredService<WorkReportQueries>());
+        services.AddScoped<RentalRepository>();
+        services.AddScoped<IRentalRepository>(provider => provider.GetRequiredService<RentalRepository>());
+        services.AddScoped<RentalQueries>();
+        services.AddScoped<IRentalQueries>(provider => provider.GetRequiredService<RentalQueries>());
         services.AddScoped<CompanyModuleRepository>();
         services.AddScoped<ICompanyModuleRepository>(provider => provider.GetRequiredService<CompanyModuleRepository>());
         services.AddScoped<NotificationOutbox>();

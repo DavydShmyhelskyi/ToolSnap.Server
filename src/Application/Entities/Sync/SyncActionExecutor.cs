@@ -1,5 +1,6 @@
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
+using Application.Entities.Rentals.Commands;
 using Application.Entities.WorkReports.Commands;
 using Application.Entities.WorkShifts.Commands;
 using Application.Common.Interfaces.Repositories;
@@ -145,9 +146,26 @@ public class SyncActionExecutor(
                 Privileged = false,
                 Text = data.Note ?? ""
             }, ct), r => r.Id),
+            SyncActionTypes.RentalHandover => Result(await sender.Send(new HandOverRentalItemCommand
+            {
+                ItemId = data.RentalItemId ?? Guid.Empty, At = occurredAt, Photo = RentalPhotoOf(action)
+            }, ct), r => r.Id),
+            SyncActionTypes.RentalReturn => Result(await sender.Send(new ReturnRentalItemCommand
+            {
+                ItemId = data.RentalItemId ?? Guid.Empty,
+                At = occurredAt,
+                Damaged = data.Damaged,
+                DamageNote = data.DamageNote,
+                Photo = RentalPhotoOf(action)
+            }, ct), r => r.Id),
             _ => SyncOutcome.Rejected("Сервер не знає такої дії. Оновіть застосунок.")
         };
     }
+
+    private static RentalPhoto? RentalPhotoOf(PhoneAction action) =>
+        action.Files.FirstOrDefault(f => f.Kind == SyncFile.Photo) is { } file
+            ? new RentalPhoto(file.Name, file.ContentType, file.Content)
+            : null;
 
     private async Task<SyncOutcome> TakeToolAsync(
         PhoneAction action, DateTime occurredAt, UserId userId, CancellationToken ct)
@@ -394,6 +412,8 @@ public class SyncActionExecutor(
             SyncActionTypes.BreakEnd => "Закінчити перерву",
             SyncActionTypes.ReportCreate => $"Фотозвіт ({action.Files.Count} фото)",
             SyncActionTypes.ReportComment => "Коментар до фотозвіту",
+            SyncActionTypes.RentalHandover => "Видати в оренду",
+            SyncActionTypes.RentalReturn => data.Damaged ? "Прийняти з оренди з пошкодженням" : "Прийняти з оренди",
             _ => action.Type
         };
 
@@ -421,6 +441,7 @@ public class SyncActionExecutor(
     private static string Explain(Exception error) => error.GetType().Name switch
     {
         "ToolAlreadyTakenException" => "Інструмент уже взято.",
+        "ToolRentedException" => "Інструмент в оренді в клієнта.",
         "VehicleAlreadyAssignedException" => "Техніку вже взято.",
         "ToolTransferNotPendingException" or "VehicleTransferNotPendingException"
             => "Передачу вже опрацьовано або скасовано.",

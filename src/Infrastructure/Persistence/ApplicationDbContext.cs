@@ -139,6 +139,8 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<User>().Property<string>(nameof(User.Phone)).HasConversion(encrypted);
         modelBuilder.Entity<User>().Property<string>(nameof(User.FcmToken)).HasConversion(encrypted);
         modelBuilder.Entity<UserDevice>().Property<string>(nameof(UserDevice.FcmToken)).HasConversion(encrypted);
+        modelBuilder.Entity<Domain.Models.Rentals.Renter>().Property<string>(nameof(Domain.Models.Rentals.Renter.Phone)).HasConversion(encrypted);
+        modelBuilder.Entity<Domain.Models.Rentals.Renter>().Property<string>(nameof(Domain.Models.Rentals.Renter.DocumentNote)).HasConversion(encrypted);
 
         // Tenant isolation, applied generically to every ITenantOwned entity:
         // required company_id column + FK + index, and a global query filter
@@ -287,6 +289,15 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<Domain.Models.WorkReports.WorkReportComment>()
             .HasQueryFilter(e => TenantIsolationDisabled
                 || e.Report!.User!.CompanyId == CurrentCompanyId);
+
+        // Оренда: позиції й платежі — через саму оренду (у неї власний company_id).
+        modelBuilder.Entity<Domain.Models.Rentals.RentalItem>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Rental!.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<Domain.Models.Rentals.RentalPayment>()
+            .HasQueryFilter(e => TenantIsolationDisabled
+                || e.Rental!.CompanyId == CurrentCompanyId);
 
         // Довідники (brands, models, tool_types, tool_statuses, location_types,
         // а також довідники техніки) фільтра не мають узагалі: вони глобальні.

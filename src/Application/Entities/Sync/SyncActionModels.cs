@@ -23,6 +23,8 @@ public static class SyncActionTypes
     public const string BreakEnd = "break.end";
     public const string ReportCreate = "report.create";
     public const string ReportComment = "report.comment";
+    public const string RentalHandover = "rental.handover";
+    public const string RentalReturn = "rental.return";
 
     /// <summary>Модуль, якому належить дія; <c>null</c> — основний облік.</summary>
     public static string? ModuleOf(string type) => type.Split('.')[0] switch
@@ -44,6 +46,7 @@ public record SyncActionData
     public Guid? TransferId { get; init; }
     public Guid? LiabilityId { get; init; }
     public Guid? ReportId { get; init; }
+    public Guid? RentalItemId { get; init; }
 
     /// <summary>Інструменти, якими працювали (фотозвіт).</summary>
     public IReadOnlyList<Guid>? ToolIds { get; init; }

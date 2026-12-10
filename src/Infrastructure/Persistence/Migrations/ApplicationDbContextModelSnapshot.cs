@@ -496,6 +496,222 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("photo_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Deposit")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("deposit");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rentals");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rentals_company_id");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_rentals_created_by");
+
+                    b.HasIndex("RenterId")
+                        .HasDatabaseName("ix_rentals_renter_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_rentals_status");
+
+                    b.ToTable("rentals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rentals_due_after_start", "due_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("DailyPrice")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("daily_price");
+
+                    b.Property<string>("DamageNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("damage_note");
+
+                    b.Property<DateTime?>("HandedOverAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handed_over_at");
+
+                    b.Property<Guid?>("HandedOverPhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handed_over_photo_file_id");
+
+                    b.Property<bool>("IsDamaged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_damaged");
+
+                    b.Property<Guid>("RentalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rental_id");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<Guid?>("ReturnedPhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("returned_photo_file_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rental_items");
+
+                    b.HasIndex("HandedOverPhotoFileId")
+                        .HasDatabaseName("ix_rental_items_handed_over_photo_file_id");
+
+                    b.HasIndex("RentalId")
+                        .HasDatabaseName("ix_rental_items_rental_id");
+
+                    b.HasIndex("ReturnedPhotoFileId")
+                        .HasDatabaseName("ix_rental_items_returned_photo_file_id");
+
+                    b.HasIndex("ToolId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rental_items_tool_id_open")
+                        .HasFilter("returned_at IS NULL");
+
+                    b.ToTable("rental_items", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("varchar(15)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<Guid>("RentalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rental_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rental_payments");
+
+                    b.HasIndex("PaidAt")
+                        .HasDatabaseName("ix_rental_payments_paid_at");
+
+                    b.HasIndex("RecordedBy")
+                        .HasDatabaseName("ix_rental_payments_recorded_by");
+
+                    b.HasIndex("RentalId")
+                        .HasDatabaseName("ix_rental_payments_rental_id");
+
+                    b.ToTable("rental_payments", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Renter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DocumentNote")
+                        .HasColumnType("text")
+                        .HasColumnName("document_note");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_renters");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_renters_company_id");
+
+                    b.ToTable("renters", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Roles.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2622,6 +2838,96 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("ActionType");
                 });
 
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_companies_company_id");
+
+                    b.HasOne("Domain.Models.Users.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_users_created_by");
+
+                    b.HasOne("Domain.Models.Rentals.Renter", "Renter")
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_renters_renter_id");
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Renter");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalItem", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("HandedOverPhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rental_items_files_handed_over_photo_file_id");
+
+                    b.HasOne("Domain.Models.Rentals.Rental", "Rental")
+                        .WithMany("Items")
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_items_rentals_rental_id");
+
+                    b.HasOne("Domain.Models.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnedPhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rental_items_files_returned_photo_file_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_items_tools_tool_id");
+
+                    b.Navigation("Rental");
+
+                    b.Navigation("Tool");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalPayment", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_payments_users_recorded_by");
+
+                    b.HasOne("Domain.Models.Rentals.Rental", "Rental")
+                        .WithMany("Payments")
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_payments_rentals_rental_id");
+
+                    b.Navigation("Rental");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Renter", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_renters_companies_company_id");
+                });
+
             modelBuilder.Entity("Domain.Models.Subscriptions.Payment", b =>
                 {
                     b.HasOne("Domain.Models.Companies.Company", null)
@@ -3410,6 +3716,13 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("DetectedTools");
 
                     b.Navigation("PhotosForDetection");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Domain.Models.Roles.Role", b =>

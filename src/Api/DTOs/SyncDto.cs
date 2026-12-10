@@ -80,6 +80,9 @@ namespace Api.DTOs
 
         /// <summary>Власні фотозвіти з рішеннями й коментарями (модуль «Фотозвіт»).</summary>
         public IReadOnlyList<WorkReportDto> WorkReports { get; init; } = [];
+
+        /// <summary>Відкриті оренди компанії для видачі й приймання (модуль «Оренда»; без контактів клієнта).</summary>
+        public IReadOnlyList<RentalDto> Rentals { get; init; } = [];
     }
 
     /// <param name="Full">Це повний набір: усе, чого в ньому немає, на телефоні зайве.</param>

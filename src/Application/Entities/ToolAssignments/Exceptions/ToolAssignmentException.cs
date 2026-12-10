@@ -1,4 +1,4 @@
-﻿using Domain.Models.ToolAssignments;
+using Domain.Models.ToolAssignments;
 using Domain.Models.Locations;
 using Domain.Models.DetectedTools;
 using Domain.Models.Tools;
@@ -20,6 +20,10 @@ namespace Application.Entities.ToolAssignments.Exceptions
 
     public class ToolAlreadyTakenException()
         : ToolAssignmentException(ToolAssignmentId.Empty(), "Інструмент уже видано й ще не повернено.");
+
+    /// <summary>Інструмент в оренді в клієнта: працівнику його не видати, поки не повернуть.</summary>
+    public class ToolRentedException()
+        : ToolAssignmentException(ToolAssignmentId.Empty(), "Інструмент в оренді в клієнта.");
 
     public class UnhandledToolAssignmentException(ToolAssignmentId id, Exception? innerException = null)
         : ToolAssignmentException(id, "Unexpected error occured", innerException);

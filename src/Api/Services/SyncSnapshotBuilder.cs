@@ -7,7 +7,8 @@ namespace Api.Services
 {
     /// <summary>Складає те, що телефон має змінити у своїй базі.</summary>
     public class SyncSnapshotBuilder(
-        ISyncQueries queries, IWorkShiftQueries workShifts, IWorkReportQueries workReports)
+        ISyncQueries queries, IWorkShiftQueries workShifts, IWorkReportQueries workReports,
+        IRentalQueries rentals)
     {
         public async Task<(SyncSectionsDto Changed, Dictionary<string, IReadOnlyList<Guid>> Deleted)> BuildAsync(
             UserId userId,
@@ -86,7 +87,10 @@ namespace Api.Services
                 WorkShifts = await Section(SyncSectionNames.WorkShifts,
                     async ids => Map(await workShifts.OwnAsync(userId, ids, ct), WorkShiftDto.FromDomain), x => x.Id),
                 WorkReports = await Section(SyncSectionNames.WorkReports,
-                    async ids => Map(await workReports.OwnAsync(userId, ids, ct), WorkReportDto.FromDomain), x => x.Id)
+                    async ids => Map(await workReports.OwnAsync(userId, ids, ct), WorkReportDto.FromDomain), x => x.Id),
+                Rentals = await Section(SyncSectionNames.Rentals,
+                    async ids => Map(await rentals.OpenAsync(ids, ct), r => RentalDto.FromDomain(r, withContacts: false)),
+                    x => x.Id)
             };
 
             return (sections, deleted);
