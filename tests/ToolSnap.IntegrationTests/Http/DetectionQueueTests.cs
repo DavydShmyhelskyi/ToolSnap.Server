@@ -418,21 +418,36 @@ public class DetectionQueueTests(ApiFactory factory)
     private async Task<(Host Host, HttpClient Client, Guid Job, CountingPush Push,
         Infrastructure.BackgroundJobs.NotificationDispatcherJob Dispatcher)> FinishedJobAsync()
     {
+        var (host, client, jobs, push, dispatcher) = await FinishedJobsAsync(1, TimeSpan.Zero);
+        return (host, client, jobs[0], push, dispatcher);
+    }
+
+    /// <summary>Кілька завершених завдань одного власника (з пристроєм для push); Gemini відповідає
+    /// із затримкою <paramref name="geminiDelay"/>, усі завдання обробляються одночасно.</summary>
+    private async Task<(Host Host, HttpClient Client, Guid[] Jobs, CountingPush Push,
+        Infrastructure.BackgroundJobs.NotificationDispatcherJob Dispatcher)> FinishedJobsAsync(int count, TimeSpan geminiDelay)
+    {
         var host = await HostAsync();
+        host.Gemini.Delay = geminiDelay;
         var push = new CountingPush();
         var company = await TestCompany.RegisterAsync(factory);
         var client = host.Client(company.Owner.AccessToken);
         (await client.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",
             new SetUserFcmTokenDto($"fid-{Guid.NewGuid():N}"))).EnsureSuccessStatusCode();
-        var session = await SessionWithPhotoAsync(client);
-        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
-        await host.Processor().RunOnceAsync(CancellationToken.None);
+        var jobs = new Guid[count];
+        for (var i = 0; i < count; i++)
+        {
+            var session = await SessionWithPhotoAsync(client);
+            jobs[i] = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        }
+        await host.Processor(concurrency: Math.Max(2, count)).RunOnceAsync(CancellationToken.None);
 
-        // Інші записи черги не повинні заступати наш (диспетчер бере по 50).
+        // Інші записи черги не повинні заступати наші (диспетчер бере по 50).
+        var keys = jobs.Select(DetectionJobProcessor.ReadyDedupKey).ToList();
         using (var scope = factory.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
                 .Where(x => x.Status == Domain.Models.Notifications.OutboxStatuses.Pending
-                            && x.DedupKey != DetectionJobProcessor.ReadyDedupKey(job))
+                            && !keys.Contains(x.DedupKey))
                 .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, Domain.Models.Notifications.OutboxStatuses.Skipped));
 
         var pushHost = host.App.WithWebHostBuilder(b => b.ConfigureTestServices(
@@ -440,7 +455,7 @@ public class DetectionQueueTests(ApiFactory factory)
         var dispatcher = new Infrastructure.BackgroundJobs.NotificationDispatcherJob(
             pushHost.Services.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<Infrastructure.BackgroundJobs.NotificationDispatcherJob>.Instance);
-        return (host, client, job, push, dispatcher);
+        return (host, client, jobs, push, dispatcher);
     }
 
     [Fact]
@@ -472,6 +487,50 @@ public class DetectionQueueTests(ApiFactory factory)
 
         Assert.Empty(push.Sent);
         Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Skipped, Assert.Single(await ReadyItemsAsync(job)).Status);
+    }
+
+    private async Task<DetectionJob> JobRowAsync(Guid job)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DetectionJobs
+            .IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.Id == job);
+    }
+
+    [Fact]
+    public async Task A_slow_result_is_pushed_only_after_the_delay_from_the_real_finish()
+    {
+        // Gemini відповідає довше за затримку push: раніше затримка рахувалась від захоплення
+        // завдання, і push був «на часі» одразу після збереження.
+        var geminiDelay = DetectionJobProcessor.ReadyPushDelay + TimeSpan.FromSeconds(1);
+        var claimed = DateTime.UtcNow;
+        var (host, client, jobs, push, dispatcher) = await FinishedJobsAsync(2, geminiDelay);
+        await using var _host = host;
+        var processed = DateTime.UtcNow;
+        var polled = await JobRowAsync(jobs[0]);
+        var left = await JobRowAsync(jobs[1]);
+
+        foreach (var row in new[] { polled, left })
+        {
+            // finished_at — після відповіді Gemini, а не мить захоплення.
+            Assert.True(row.FinishedAt >= row.CreatedAt);
+            Assert.True(row.FinishedAt >= claimed + geminiDelay - TimeSpan.FromMilliseconds(100));
+            Assert.True(row.FinishedAt <= processed);
+            var item = Assert.Single(await ReadyItemsAsync(row.Id));
+            Assert.True((item.NextAttemptAt - (row.FinishedAt!.Value + DetectionJobProcessor.ReadyPushDelay)).Duration()
+                        < TimeSpan.FromMilliseconds(1));
+        }
+
+        // Ще до кінця затримки від завершення — нічого; користувач на екрані забирає перший результат.
+        var early = await dispatcher.RunAsync(CancellationToken.None,
+            left.FinishedAt!.Value + DetectionJobProcessor.ReadyPushDelay - TimeSpan.FromSeconds(1));
+        (await client.GetAsync($"detection-jobs/{jobs[0]}")).EnsureSuccessStatusCode();
+        var onTime = await dispatcher.RunAsync(CancellationToken.None,
+            left.FinishedAt!.Value + DetectionJobProcessor.ReadyPushDelay + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(0, early);
+        Assert.Equal(1, onTime);
+        Assert.Equal($"/detection/{jobs[1]}", Assert.Single(push.Sent).Route);
+        Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Skipped, Assert.Single(await ReadyItemsAsync(jobs[0])).Status);
     }
 
     [Fact]

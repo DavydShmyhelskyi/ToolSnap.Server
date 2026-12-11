@@ -45,10 +45,15 @@ public class DetectionJobProcessor(
         }
     }
 
+    /// <param name="at">Час захоплення (тести зсувають годинник); завершення рахується від нього
+    /// плюс справжня тривалість обробки.</param>
     /// <returns>Скільки завдань оброблено за прохід.</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken, DateTime? at = null)
     {
         var now = at ?? DateTime.UtcNow;
+        // Годинник завершення: мить захоплення + скільки реально минуло (без at — просто UtcNow).
+        var shift = now - DateTime.UtcNow;
+        DateTime Clock() => DateTime.UtcNow + shift;
         IReadOnlyList<DetectionJob> claimed;
         using (var scope = scopeFactory.CreateScope())
         {
@@ -60,11 +65,11 @@ public class DetectionJobProcessor(
         }
 
         // Не більше MaxConcurrency одночасних викликів Gemini: стільки й захоплено.
-        await Task.WhenAll(claimed.Select(job => ProcessAsync(job.Id, job.CompanyId, now, cancellationToken)));
+        await Task.WhenAll(claimed.Select(job => ProcessAsync(job.Id, job.CompanyId, Clock, cancellationToken)));
         return claimed.Count;
     }
 
-    private async Task ProcessAsync(Guid jobId, Guid companyId, DateTime now, CancellationToken cancellationToken)
+    private async Task ProcessAsync(Guid jobId, Guid companyId, Func<DateTime> clock, CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         // Компанія — явно із завдання, не з HTTP: промпт і фото лише цієї компанії.
@@ -89,7 +94,7 @@ public class DetectionJobProcessor(
 
             if (photos.Count == 0)
             {
-                job.Fail("У сесії немає фото.", now);
+                job.Fail("У сесії немає фото.", clock());
             }
             else
             {
@@ -102,29 +107,29 @@ public class DetectionJobProcessor(
                 var cached = await jobs.FindCachedResultAsync(hash, job.Id, cancellationToken);
                 if (cached is not null)
                 {
-                    job.Succeed(cached, now);
+                    job.Succeed(cached, clock());
                     logger.LogInformation("Результат узято з кешу.");
                 }
                 else
                 {
                     var result = await gemini.DetectAsync(photos, prompt, cancellationToken);
-                    job.Succeed(ResultJson(result), now);
+                    job.Succeed(ResultJson(result), clock());
                 }
             }
         }
         catch (GeminiRateLimitedException ex)
         {
-            job.Retry(ex.Message, now, ex.RetryAfter ?? TimeSpan.FromSeconds(30));
+            job.Retry(ex.Message, clock(), ex.RetryAfter ?? TimeSpan.FromSeconds(30));
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("API key", StringComparison.Ordinal))
         {
             // Ключ не задано: повтор не допоможе, застосунок перейде на ручний вибір.
-            job.Fail("Розпізнавання не налаштовано.", now);
+            job.Fail("Розпізнавання не налаштовано.", clock());
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Мережа, 5xx, таймаут — тимчасове: повтор з наростаючою паузою, потім dead.
-            job.Retry(ex.GetType().Name, now);
+            job.Retry(ex.GetType().Name, clock());
         }
 
         var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
@@ -133,10 +138,12 @@ public class DetectionJobProcessor(
         {
             if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null)
                 // Крок 7: push «результат готовий» — у тій самій транзакції, що й результат.
+                // Затримка — від справжнього завершення: інакше після довгої відповіді Gemini
+                // push був би «на часі» одразу й міг випередити опитування з відкритого екрана.
                 await outbox.EnqueueNotBeforeAsync(
                     job.UserId, OutboxKinds.DetectionReady, ReadyDedupKey(job.Id), job.Id,
                     "Розпізнавання готове", "Перевірте знайдені інструменти й підтвердіть дію.",
-                    ReadyRoute(job.Id), now + ReadyPushDelay, cancellationToken);
+                    ReadyRoute(job.Id), job.FinishedAt!.Value + ReadyPushDelay, cancellationToken);
         }, cancellationToken);
         if (!saved)
         {
