@@ -76,6 +76,19 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
 
     public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 
+    public Task<bool> IsProcessingAsync(Guid id, CancellationToken cancellationToken)
+        => context.DetectionJobs.AnyAsync(x => x.Id == id && x.Status == DetectionJobStatuses.Processing,
+            cancellationToken);
+
+    public Task ReleaseAsync(Guid id, DateTime now, CancellationToken cancellationToken)
+        => context.DetectionJobs
+            .Where(x => x.Id == id && x.Status == DetectionJobStatuses.Processing)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.Status, DetectionJobStatuses.Queued)
+                .SetProperty(x => x.LockedUntil, (DateTime?)null)
+                .SetProperty(x => x.NextAttemptAt, now)
+                .SetProperty(x => x.Attempts, x => x.Attempts > 0 ? x.Attempts - 1 : 0), cancellationToken);
+
     public async Task<bool> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);

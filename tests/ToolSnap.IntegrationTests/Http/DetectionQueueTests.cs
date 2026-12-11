@@ -79,7 +79,8 @@ public class DetectionQueueTests(ApiFactory factory)
 
         public DetectionJobProcessor Processor(int concurrency = 2) => new(
             App.Services.GetRequiredService<IServiceScopeFactory>(),
-            new DetectionSettings { MaxConcurrency = concurrency },
+            // Сторож скасування — щосекунди, щоб тести не чекали типових 5 с.
+            new DetectionSettings { MaxConcurrency = concurrency, HeartbeatSeconds = 1 },
             NullLogger<DetectionJobProcessor>.Instance);
 
         public ValueTask DisposeAsync() => App.DisposeAsync();
@@ -701,6 +702,73 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(1, host.Gemini.Calls);
         Assert.Equal("cancelled", status.GetProperty("status").GetString());
         Assert.Empty(await ReadyItemsAsync(job));
+    }
+
+    [Fact]
+    public async Task Cancelling_while_gemini_hangs_interrupts_the_request_quickly()
+    {
+        await using var host = await HostAsync();
+        // Gemini «висить» довше за будь-який таймаут тесту; перервати може лише скасування.
+        host.Gemini.Delay = TimeSpan.FromMinutes(10);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+
+        var processing = host.Processor().RunOnceAsync(CancellationToken.None);
+        for (var i = 0; i < 100 && host.Gemini.Calls == 0; i++)
+            await Task.Delay(50);
+        var cancelledAt = DateTime.UtcNow;
+        await CancelAsync(client, job);
+        var finishedInTime = await Task.WhenAny(processing, Task.Delay(TimeSpan.FromSeconds(10))) == processing;
+        var interruptedAfter = DateTime.UtcNow - cancelledAt;
+        await processing;
+
+        var row = await JobRowAsync(job);
+        Assert.True(finishedInTime);
+        // Сторож перевіряє щосекунди: перервано за кілька секунд, а не через 10 хв.
+        Assert.True(interruptedAfter < TimeSpan.FromSeconds(5));
+        Assert.Equal(1, host.Gemini.Calls);
+        Assert.Equal(DetectionJobStatuses.Cancelled, row.Status);
+        Assert.Null(row.Result);
+        Assert.Null(row.Error);
+        // Перерване скасуванням — не збій моделі: спроба не повторюється.
+        Assert.Equal(1, row.Attempts);
+        Assert.Empty(await ReadyItemsAsync(job));
+    }
+
+    [Fact]
+    public async Task Stopping_the_service_interrupts_gemini_and_returns_the_job_to_the_queue()
+    {
+        await using var host = await HostAsync();
+        host.Gemini.Delay = TimeSpan.FromMinutes(10);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+
+        using var stopping = new CancellationTokenSource();
+        var processing = host.Processor().RunOnceAsync(stopping.Token);
+        for (var i = 0; i < 100 && host.Gemini.Calls == 0; i++)
+            await Task.Delay(50);
+        await stopping.CancelAsync();
+        var finishedInTime = await Task.WhenAny(processing, Task.Delay(TimeSpan.FromSeconds(10))) == processing;
+        await processing;
+        var released = await JobRowAsync(job);
+
+        // Після перезапуску завдання береться знову й завершується.
+        host.Gemini.Delay = TimeSpan.Zero;
+        var taken = await host.Processor().RunOnceAsync(CancellationToken.None);
+        var done = await JobRowAsync(job);
+
+        Assert.True(finishedInTime);
+        Assert.Equal(DetectionJobStatuses.Queued, released.Status);
+        Assert.Null(released.LockedUntil);
+        Assert.Equal(0, released.Attempts);
+        Assert.Equal(1, taken);
+        Assert.Equal(DetectionJobStatuses.Succeeded, done.Status);
+        Assert.Equal(1, done.Attempts);
+        Assert.Equal(2, host.Gemini.Calls);
     }
 
     [Fact]

@@ -85,11 +85,19 @@ public class DetectionJobProcessor(
         });
         var started = DateTime.UtcNow;
 
+        // Поки йде робота (фото, промпт, Gemini), сторож кожні HeartbeatSeconds перевіряє в базі,
+        // чи завдання не скасували: тоді запит до Gemini переривається, а не дочікується.
+        // Перевірка статусу в базі — бо скасування приходить з API, можливо з іншого процесу.
+        var ownerCancelled = false;
+        using var work = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var watchStop = new CancellationTokenSource();
+        var watcher = WatchForCancelAsync();
+
         try
         {
             var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
             var photos = (await mediator.Send(
-                    new GetPhotoFilesBySessionCommand { PhotoSessionId = job.PhotoSessionId.Value }, cancellationToken))
+                    new GetPhotoFilesBySessionCommand { PhotoSessionId = job.PhotoSessionId.Value }, work.Token))
                 .Match(files => files, _ => (IReadOnlyList<(string FileName, byte[] Content)>)[]);
 
             if (photos.Count == 0)
@@ -100,11 +108,11 @@ public class DetectionJobProcessor(
             {
                 var gemini = scope.ServiceProvider.GetRequiredService<GeminiService>();
                 var prompt = await scope.ServiceProvider.GetRequiredService<DetectionPromptBuilder>()
-                    .BuildDetectionPromptAsync(cancellationToken);
+                    .BuildDetectionPromptAsync(work.Token);
                 var hash = CacheKey(photos, prompt, settings.PromptVersion, gemini.ModelName);
                 job.RememberImagesHash(hash);
 
-                var cached = await jobs.FindCachedResultAsync(hash, job.Id, cancellationToken);
+                var cached = await jobs.FindCachedResultAsync(hash, job.Id, work.Token);
                 if (cached is not null)
                 {
                     job.Succeed(cached, clock());
@@ -112,7 +120,7 @@ public class DetectionJobProcessor(
                 }
                 else
                 {
-                    var result = await gemini.DetectAsync(photos, prompt, cancellationToken);
+                    var result = await gemini.DetectAsync(photos, prompt, work.Token);
                     job.Succeed(ResultJson(result), clock());
                 }
             }
@@ -126,10 +134,28 @@ public class DetectionJobProcessor(
             // Ключ не задано: повтор не допоможе, застосунок перейде на ручний вибір.
             job.Fail("Розпізнавання не налаштовано.", clock());
         }
+        catch (OperationCanceledException) when (ownerCancelled)
+        {
+            // Статус cancelled уже поставило скасування; результату немає, push немає.
+            // Це не збій моделі: спроба не повторюється.
+            logger.LogInformation("Розпізнавання скасовано власником — запит до Gemini перервано.");
+            return;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Зупинка сервісу: завдання повертається в чергу, і ця спроба не зараховується.
+            await ReleaseAsync(jobs, job.Id, clock());
+            return;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Мережа, 5xx, таймаут — тимчасове: повтор з наростаючою паузою, потім dead.
             job.Retry(ex.GetType().Name, clock());
+        }
+        finally
+        {
+            await watchStop.CancelAsync();
+            await watcher;
         }
 
         var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
@@ -153,6 +179,54 @@ public class DetectionJobProcessor(
 
         logger.LogInformation("Завдання {Status} за {Ms} мс.", job.Status,
             (int)(DateTime.UtcNow - started).TotalMilliseconds);
+
+        async Task WatchForCancelAsync()
+        {
+            var period = TimeSpan.FromSeconds(Math.Max(1, settings.HeartbeatSeconds));
+            while (!watchStop.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(period, watchStop.Token);
+                    // Окремий контекст бази: основний зайнятий обробкою.
+                    using var watchScope = scopeFactory.CreateScope();
+                    watchScope.ServiceProvider.GetRequiredService<ITenantControl>().UseCompany(companyId);
+                    if (!await watchScope.ServiceProvider.GetRequiredService<IDetectionJobs>()
+                            .IsProcessingAsync(jobId, watchStop.Token))
+                    {
+                        ownerCancelled = true;
+                        await work.CancelAsync();
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) when (watchStop.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    // База недоступна — спробуємо на наступному кроці; обробка триває.
+                    logger.LogWarning(ex, "Не вдалося перевірити, чи розпізнавання не скасовано.");
+                }
+            }
+        }
+    }
+
+    /// <summary>Повертає перерване зупинкою завдання в чергу; не вдалось — його підбере оренда.</summary>
+    private async Task ReleaseAsync(IDetectionJobs jobs, Guid jobId, DateTime now)
+    {
+        try
+        {
+            // Токен зупинки вже скасовано — даємо базі кілька секунд окремо.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await jobs.ReleaseAsync(jobId, now, timeout.Token);
+            logger.LogInformation("Зупинка сервісу — розпізнавання перервано й повернуто в чергу; спробу не зараховано.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex,
+                "Зупинка сервісу — розпізнавання перервано, але повернути в чергу не вдалося; його підбере інший обробник після оренди.");
+        }
     }
 
     /// <summary>

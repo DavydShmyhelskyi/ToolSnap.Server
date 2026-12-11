@@ -40,6 +40,15 @@ public interface IDetectionJobs
 
     Task SaveAsync(CancellationToken cancellationToken);
 
+    /// <summary>Чи завдання досі «processing» (його не скасували й не завершили).</summary>
+    Task<bool> IsProcessingAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Повертає в чергу завдання, обробку якого перервала зупинка процесу: статус «queued», оренду
+    /// знято, лічильник спроб — назад на 1 (перерване — не спроба).
+    /// </summary>
+    Task ReleaseAsync(Guid id, DateTime now, CancellationToken cancellationToken);
+
     /// <summary>
     /// Скасовує завдання, що ще в черзі чи обробляється (завершене не змінюється), і в тій самій
     /// транзакції пропускає ще не надісланий push «результат готовий». Повторний виклик нічого

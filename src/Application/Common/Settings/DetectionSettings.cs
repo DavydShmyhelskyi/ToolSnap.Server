@@ -20,6 +20,12 @@ public class DetectionSettings
     /// <summary>Пауза між перевірками черги, с.</summary>
     public int PollSeconds { get; init; } = 1;
 
+    /// <summary>
+    /// Як часто обробник, поки чекає Gemini, перевіряє, чи завдання не скасовано власником, с.
+    /// Скасоване — запит до Gemini переривається.
+    /// </summary>
+    public int HeartbeatSeconds { get; init; } = 5;
+
     /// <summary>Скільки завдання належить одному процесу (оренда), хв.</summary>
     public int LeaseMinutes { get; init; } = 3;
 
