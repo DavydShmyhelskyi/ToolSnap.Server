@@ -129,12 +129,23 @@ public class DetectionQueueTests(ApiFactory factory)
         var gemini = new ScriptedGemini();
         var app = factory.WithWebHostBuilder(builder =>
         {
+            // Кожен хост має власний пул з'єднань, і неактивні з'єднання в ньому живуть ~5 хв.
+            // Хостів у цьому класі багато, тож без короткого строку весь набір тестів упирається
+            // в max_connections бази («too many clients already»).
+            builder.UseSetting("ConnectionStrings:DefaultConnection", ShortLivedPool);
             builder.UseSetting("Detection:WaitSeconds", waitSeconds.ToString());
             builder.ConfigureTestServices(services => services.AddHttpClient<GeminiService>()
                 .ConfigurePrimaryHttpMessageHandler(() => gemini));
         });
         return new Host(app, gemini);
     }
+
+    /// <summary>Тестова база з пулом, що швидко закриває неактивні з'єднання.</summary>
+    private static string ShortLivedPool => new Npgsql.NpgsqlConnectionStringBuilder(TestDatabase.ConnectionString)
+    {
+        ConnectionIdleLifetime = 2,
+        ConnectionPruningInterval = 1
+    }.ConnectionString;
 
     private static async Task<Guid> SessionWithPhotoAsync(HttpClient client)
     {
@@ -1050,12 +1061,16 @@ public class DetectionQueueTests(ApiFactory factory)
             builder.UseSetting("GeminiSettings:TimeoutSeconds", "90");
         }
 
-        await using var api = factory.WithWebHostBuilder(Configure);
+        await using var api = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:DefaultConnection", ShortLivedPool);
+            Configure(builder);
+        });
         var workerHasProcessor = false;
         await using var worker = new WebApplicationFactory<DetectionProgram>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", TestDatabase.ConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", ShortLivedPool);
             builder.UseSetting("Encryption:Key", TestDatabase.EncryptionKey);
             builder.UseSetting("GeminiSettings:ApiKey", "test-key");
             Configure(builder);
