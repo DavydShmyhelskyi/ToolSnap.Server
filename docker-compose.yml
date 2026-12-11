@@ -111,6 +111,10 @@ services:
       # Персональних даних сервіс не читає, але контекст бази вимагає ключ шифрування.
       Encryption__Key: ${ENCRYPTION_KEY}
       GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}
+      GeminiSettings__TimeoutSeconds: ${GEMINI_TIMEOUT_SECONDS:-120}
+      # Одночасні розпізнавання: усього в сервісі й від однієї компанії (docs/services.md).
+      Detection__MaxConcurrency: ${DETECTION_MAX_CONCURRENCY:-4}
+      Detection__MaxConcurrencyPerCompany: ${DETECTION_MAX_CONCURRENCY_PER_COMPANY:-2}
       FileStorage__Root: /data/uploads
     volumes:
       # Фото — лише для читання.

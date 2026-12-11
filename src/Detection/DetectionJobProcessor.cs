@@ -18,30 +18,72 @@ namespace ToolSnap.Detection;
 /// <summary>
 /// Розбирає чергу <c>detection_jobs</c>: захоплює завдання (<c>SKIP LOCKED</c> з орендою), читає
 /// фото, бере результат із кешу або викликає Gemini поза транзакцією, зберігає результат.
-/// Працює в сервісі розпізнавання, а з <c>BackgroundJobs:InProcess=true</c> — і в API.
+/// Працює в сервісі розпізнавання, а з <c>BackgroundJobs:InProcess=true</c> — і в API (той самий
+/// клас і ті самі налаштування <c>Detection:*</c>, тож поведінка однакова).
+/// Одночасно — до <c>MaxConcurrency</c> завдань у процесі й до <c>MaxConcurrencyPerCompany</c>
+/// від однієї компанії на всі процеси; повільне завдання не затримує захоплення інших.
 /// </summary>
-public class DetectionJobProcessor(
-    IServiceScopeFactory scopeFactory,
-    DetectionSettings settings,
-    ILogger<DetectionJobProcessor> logger) : BackgroundService
+public class DetectionJobProcessor : BackgroundService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly IServiceScopeFactory scopeFactory;
+    private readonly DetectionSettings settings;
+    private readonly ILogger<DetectionJobProcessor> logger;
+
+    public DetectionJobProcessor(IServiceScopeFactory scopeFactory, DetectionSettings settings,
+        ILogger<DetectionJobProcessor> logger)
+    {
+        // Хибне значення має зупинити запуск, а не тихо працювати інакше.
+        if (settings.Validate() is { } error)
+            throw new InvalidOperationException(error);
+        this.scopeFactory = scopeFactory;
+        this.settings = settings;
+        this.logger = logger;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var pause = TimeSpan.FromSeconds(Math.Max(1, settings.PollSeconds));
+        var running = new List<Task>();
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            foreach (var done in running.Where(x => x.IsCompleted).ToList())
             {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Збій черги розпізнавання.");
+                if (done.Exception is { } failure)
+                    logger.LogError(failure, "Збій обробки завдання розпізнавання.");
+                running.Remove(done);
             }
 
-            await Task.Delay(pause, stoppingToken);
+            // Вільні місця беруться одразу, не чекаючи, поки завершаться завдання в роботі.
+            if (running.Count < settings.MaxConcurrency)
+            {
+                try
+                {
+                    running.AddRange(await StartAsync(settings.MaxConcurrency - running.Count, stoppingToken));
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Збій черги розпізнавання.");
+                }
+            }
+
+            // Пауза до наступної перевірки черги або раніше — щойно звільниться місце.
+            await Task.WhenAny(running.Append(Task.Delay(pause, stoppingToken)));
+        }
+
+        // Зупинка: завдання в роботі переривають Gemini й повертаються в чергу.
+        try
+        {
+            await Task.WhenAll(running);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Збій обробки завдання розпізнавання під час зупинки.");
         }
     }
 
@@ -49,6 +91,14 @@ public class DetectionJobProcessor(
     /// плюс справжня тривалість обробки.</param>
     /// <returns>Скільки завдань оброблено за прохід.</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken, DateTime? at = null)
+    {
+        var started = await StartAsync(settings.MaxConcurrency, cancellationToken, at);
+        await Task.WhenAll(started);
+        return started.Count;
+    }
+
+    /// <summary>Захоплює до <paramref name="take"/> завдань і запускає їх обробку, не чекаючи кінця.</summary>
+    private async Task<IReadOnlyList<Task>> StartAsync(int take, CancellationToken cancellationToken, DateTime? at = null)
     {
         var now = at ?? DateTime.UtcNow;
         // Годинник завершення: мить захоплення + скільки реально минуло (без at — просто UtcNow).
@@ -60,13 +110,11 @@ public class DetectionJobProcessor(
             // Захоплення — системне: черга спільна для всіх компаній.
             scope.ServiceProvider.GetRequiredService<ITenantControl>().DisableIsolation();
             claimed = await scope.ServiceProvider.GetRequiredService<IDetectionJobs>().ClaimAsync(
-                now, Math.Max(1, settings.MaxConcurrency), TimeSpan.FromMinutes(settings.LeaseMinutes),
+                now, take, settings.EffectivePerCompany, TimeSpan.FromMinutes(settings.LeaseMinutes),
                 cancellationToken);
         }
 
-        // Не більше MaxConcurrency одночасних викликів Gemini: стільки й захоплено.
-        await Task.WhenAll(claimed.Select(job => ProcessAsync(job.Id, job.CompanyId, Clock, cancellationToken)));
-        return claimed.Count;
+        return claimed.Select(job => ProcessAsync(job.Id, job.CompanyId, Clock, cancellationToken)).ToList();
     }
 
     private async Task ProcessAsync(Guid jobId, Guid companyId, Func<DateTime> clock, CancellationToken cancellationToken)
@@ -85,10 +133,12 @@ public class DetectionJobProcessor(
         });
         var started = DateTime.UtcNow;
 
-        // Поки йде робота (фото, промпт, Gemini), сторож кожні HeartbeatSeconds перевіряє в базі,
-        // чи завдання не скасували: тоді запит до Gemini переривається, а не дочікується.
-        // Перевірка статусу в базі — бо скасування приходить з API, можливо з іншого процесу.
+        // Поки йде робота (фото, промпт, Gemini), сторож кожні HeartbeatSeconds подовжує оренду
+        // (heartbeat) і цим же запитом перевіряє в базі, чи завдання досі наше: скасоване власником
+        // чи перехоплене іншим обробником — запит до Gemini переривається, а не дочікується.
+        // Перевірка в базі — бо скасування приходить з API, можливо з іншого процесу.
         var ownerCancelled = false;
+        var lostLease = false;
         using var work = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var watchStop = new CancellationTokenSource();
         var watcher = WatchForCancelAsync();
@@ -141,10 +191,16 @@ public class DetectionJobProcessor(
             logger.LogInformation("Розпізнавання скасовано власником — запит до Gemini перервано.");
             return;
         }
+        catch (OperationCanceledException) when (lostLease)
+        {
+            // Оренду перехопив інший обробник (наша вважалась простроченою): результат зберігає він.
+            logger.LogWarning("Завдання вже обробляє інший обробник — запит до Gemini перервано.");
+            return;
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Зупинка сервісу: завдання повертається в чергу, і ця спроба не зараховується.
-            await ReleaseAsync(jobs, job.Id, clock());
+            await ReleaseAsync(jobs, job.Id, job.Attempts, clock());
             return;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -173,7 +229,7 @@ public class DetectionJobProcessor(
         }, cancellationToken);
         if (!saved)
         {
-            logger.LogInformation("Завдання скасовано під час обробки — результат відкинуто.");
+            logger.LogInformation("Завдання скасовано під час обробки або його перехопив інший обробник — результат відкинуто.");
             return;
         }
 
@@ -191,10 +247,15 @@ public class DetectionJobProcessor(
                     // Окремий контекст бази: основний зайнятий обробкою.
                     using var watchScope = scopeFactory.CreateScope();
                     watchScope.ServiceProvider.GetRequiredService<ITenantControl>().UseCompany(companyId);
-                    if (!await watchScope.ServiceProvider.GetRequiredService<IDetectionJobs>()
-                            .IsProcessingAsync(jobId, watchStop.Token))
+                    var watchJobs = watchScope.ServiceProvider.GetRequiredService<IDetectionJobs>();
+                    if (!await watchJobs.ExtendLeaseAsync(jobId, job.Attempts,
+                            clock() + TimeSpan.FromMinutes(settings.LeaseMinutes), watchStop.Token))
                     {
-                        ownerCancelled = true;
+                        var current = await watchJobs.ReadAsync(jobId, watchStop.Token);
+                        if (current?.Status == DetectionJobStatuses.Processing)
+                            lostLease = true;
+                        else
+                            ownerCancelled = true;
                         await work.CancelAsync();
                         return;
                     }
@@ -206,20 +267,20 @@ public class DetectionJobProcessor(
                 catch (Exception ex)
                 {
                     // База недоступна — спробуємо на наступному кроці; обробка триває.
-                    logger.LogWarning(ex, "Не вдалося перевірити, чи розпізнавання не скасовано.");
+                    logger.LogWarning(ex, "Не вдалося подовжити оренду розпізнавання; обробка триває.");
                 }
             }
         }
     }
 
     /// <summary>Повертає перерване зупинкою завдання в чергу; не вдалось — його підбере оренда.</summary>
-    private async Task ReleaseAsync(IDetectionJobs jobs, Guid jobId, DateTime now)
+    private async Task ReleaseAsync(IDetectionJobs jobs, Guid jobId, int attempt, DateTime now)
     {
         try
         {
             // Токен зупинки вже скасовано — даємо базі кілька секунд окремо.
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await jobs.ReleaseAsync(jobId, now, timeout.Token);
+            await jobs.ReleaseAsync(jobId, attempt, now, timeout.Token);
             logger.LogInformation("Зупинка сервісу — розпізнавання перервано й повернуто в чергу; спробу не зараховано.");
         }
         catch (Exception ex)

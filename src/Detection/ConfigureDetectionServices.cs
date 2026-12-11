@@ -11,12 +11,16 @@ public static class ConfigureDetectionServices
     /// <summary>Gemini, промпт із кешем і налаштування — без фонової обробки.</summary>
     public static IServiceCollection AddDetection(this IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(configuration.GetSection(GeminiSettings.SectionName).Get<GeminiSettings>()
-                                 ?? new GeminiSettings());
+        var gemini = configuration.GetSection(GeminiSettings.SectionName).Get<GeminiSettings>() ?? new GeminiSettings();
+        if (gemini.TimeoutSeconds is < 10 or > 600)
+            throw new InvalidOperationException(
+                $"GeminiSettings:TimeoutSeconds має бути від 10 до 600 (зараз {gemini.TimeoutSeconds}).");
+        services.TryAddSingleton(gemini);
         services.AddMemoryCache();
         services.AddScoped<DetectionPromptBuilder>();
         // Gemini з кількома фото відповідає довго; обрив — тимчасова помилка, черга повторить.
-        services.AddHttpClient<GeminiService>(client => client.Timeout = TimeSpan.FromSeconds(120));
+        services.AddHttpClient<GeminiService>((provider, client) =>
+            client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<GeminiSettings>().TimeoutSeconds));
         return services;
     }
 

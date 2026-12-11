@@ -9,6 +9,7 @@ using Application.Common.Interfaces;
 using Application.Common.Settings;
 using Domain.Models.Detection;
 using Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ToolSnap.Detection;
 using ToolSnap.Detection.Models;
 using Xunit;
+using DetectionProgram = ToolSnap.Detection.Worker.Program;
 
 namespace ToolSnap.IntegrationTests.Http;
 
@@ -31,9 +33,20 @@ public class DetectionQueueTests(ApiFactory factory)
     private sealed class ScriptedGemini : HttpMessageHandler
     {
         private int _calls;
+        private int _inFlight;
+        private int _maxInFlight;
         public int Calls => _calls;
+        public int InFlight => _inFlight;
+        /// <summary>Найбільше одночасних запитів за весь час.</summary>
+        public int MaxInFlight => _maxInFlight;
         public Queue<Func<HttpResponseMessage>> Script { get; } = new();
         public TimeSpan Delay { get; set; }
+
+        /// <summary>Затримка окремого виклику (номер від 1): напр., чекати, поки тест відпустить.</summary>
+        public Func<int, CancellationToken, Task>? Hold { get; set; }
+
+        /// <summary>Відповідь за номером виклику (замість <see cref="Script"/>).</summary>
+        public Func<int, HttpResponseMessage>? Respond { get; set; }
 
         public static HttpResponseMessage Ok(string toolType = "Дриль") => new(HttpStatusCode.OK)
         {
@@ -58,13 +71,27 @@ public class DetectionQueueTests(ApiFactory factory)
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref _calls);
-            if (Delay > TimeSpan.Zero)
-                await Task.Delay(Delay, cancellationToken);
-            Func<HttpResponseMessage>? next;
+            var call = Interlocked.Increment(ref _calls);
+            var inFlight = Interlocked.Increment(ref _inFlight);
             lock (Script)
-                next = Script.Count > 0 ? Script.Dequeue() : null;
-            return (next ?? (() => Ok()))();
+                _maxInFlight = Math.Max(_maxInFlight, inFlight);
+            try
+            {
+                if (Hold is not null)
+                    await Hold(call, cancellationToken);
+                if (Delay > TimeSpan.Zero)
+                    await Task.Delay(Delay, cancellationToken);
+                if (Respond is not null)
+                    return Respond(call);
+                Func<HttpResponseMessage>? next;
+                lock (Script)
+                    next = Script.Count > 0 ? Script.Dequeue() : null;
+                return (next ?? (() => Ok()))();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _inFlight);
+            }
         }
     }
 
@@ -77,10 +104,14 @@ public class DetectionQueueTests(ApiFactory factory)
             return client;
         }
 
-        public DetectionJobProcessor Processor(int concurrency = 2) => new(
+        public DetectionJobProcessor Processor(int concurrency = 2, int perCompany = 2, int leaseMinutes = 3) => new(
             App.Services.GetRequiredService<IServiceScopeFactory>(),
-            // Сторож скасування — щосекунди, щоб тести не чекали типових 5 с.
-            new DetectionSettings { MaxConcurrency = concurrency, HeartbeatSeconds = 1 },
+            // Сторож скасування (heartbeat) — щосекунди, щоб тести не чекали типових 5 с.
+            new DetectionSettings
+            {
+                MaxConcurrency = concurrency, MaxConcurrencyPerCompany = perCompany,
+                HeartbeatSeconds = 1, LeaseMinutes = leaseMinutes
+            },
             NullLogger<DetectionJobProcessor>.Instance);
 
         public ValueTask DisposeAsync() => App.DisposeAsync();
@@ -297,9 +328,10 @@ public class DetectionQueueTests(ApiFactory factory)
             await client.PostAsync($"photos-for-detection/detect/{session}", null);
         }
 
+        // Усі три завдання однієї компанії: ліміт компанії не має їх обмежити (тест про інше).
         var taken = await Task.WhenAll(
-            host.Processor(concurrency: 3).RunOnceAsync(CancellationToken.None),
-            host.Processor(concurrency: 3).RunOnceAsync(CancellationToken.None));
+            host.Processor(concurrency: 3, perCompany: 3).RunOnceAsync(CancellationToken.None),
+            host.Processor(concurrency: 3, perCompany: 3).RunOnceAsync(CancellationToken.None));
 
         Assert.Equal(3, taken.Sum());
     }
@@ -769,6 +801,284 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(DetectionJobStatuses.Succeeded, done.Status);
         Assert.Equal(1, done.Attempts);
         Assert.Equal(2, host.Gemini.Calls);
+    }
+
+    // ---- одночасна обробка (проблема 3) -----------------------------------------------------
+
+    private static async Task<Guid> NewJobAsync(HttpClient client)
+        => await JobIdAsync(await client.PostAsync(
+            $"photos-for-detection/detect/{await SessionWithPhotoAsync(client)}", null));
+
+    private static async Task<bool> EventuallyAsync(Func<Task<bool>> condition, int seconds = 15)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until)
+        {
+            if (await condition())
+                return true;
+            await Task.Delay(100);
+        }
+        return await condition();
+    }
+
+    private async Task<Dictionary<string, int>> StatusesAsync(Guid companyId)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DetectionJobs
+            .IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId)
+            .GroupBy(x => x.Status).ToDictionaryAsync(g => g.Key, g => g.Count());
+    }
+
+    private static int Count(Dictionary<string, int> statuses, string status)
+        => statuses.TryGetValue(status, out var n) ? n : 0;
+
+    [Fact]
+    public async Task A_slow_job_does_not_block_a_fast_one()
+    {
+        await using var host = await HostAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (call, ct) => call == 1 ? gate.Task.WaitAsync(ct) : Task.CompletedTask;
+        var a = await TestCompany.RegisterAsync(factory);
+        var b = await TestCompany.RegisterAsync(factory);
+        var slow = await NewJobAsync(host.Client(a.Owner.AccessToken));
+        var processor = host.Processor();
+        await processor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 1)));
+            var fast = await NewJobAsync(host.Client(b.Owner.AccessToken));
+
+            Assert.True(await EventuallyAsync(async () =>
+                (await JobRowAsync(fast)).Status == DetectionJobStatuses.Succeeded));
+            Assert.Equal(DetectionJobStatuses.Processing, (await JobRowAsync(slow)).Status);
+
+            gate.SetResult();
+            Assert.True(await EventuallyAsync(async () =>
+                (await JobRowAsync(slow)).Status == DetectionJobStatuses.Succeeded));
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await processor.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task No_more_than_max_concurrency_jobs_run_at_once()
+    {
+        await using var host = await HostAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (_, ct) => gate.Task.WaitAsync(ct);
+        var a = await TestCompany.RegisterAsync(factory);
+        var b = await TestCompany.RegisterAsync(factory);
+        var jobs = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+            jobs.Add(await NewJobAsync(host.Client(a.Owner.AccessToken)));
+        for (var i = 0; i < 2; i++)
+            jobs.Add(await NewJobAsync(host.Client(b.Owner.AccessToken)));
+        var processor = host.Processor(concurrency: 3, perCompany: 3);
+        await processor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 3)));
+            // Кілька проходів черги: четверте завдання не береться, поки зайняті три місця.
+            await Task.Delay(2500);
+            Assert.Equal(3, host.Gemini.Calls);
+            Assert.Equal(3, host.Gemini.InFlight);
+
+            gate.SetResult();
+            foreach (var job in jobs)
+                Assert.True(await EventuallyAsync(async () =>
+                    (await JobRowAsync(job)).Status == DetectionJobStatuses.Succeeded));
+            Assert.Equal(3, host.Gemini.MaxInFlight);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await processor.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task One_company_takes_at_most_its_share_and_another_company_still_gets_a_slot()
+    {
+        await using var host = await HostAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (_, ct) => gate.Task.WaitAsync(ct);
+        var busy = await TestCompany.RegisterAsync(factory);
+        var other = await TestCompany.RegisterAsync(factory);
+        var jobs = new List<Guid>();
+        for (var i = 0; i < 4; i++)
+            jobs.Add(await NewJobAsync(host.Client(busy.Owner.AccessToken)));
+        jobs.Add(await NewJobAsync(host.Client(other.Owner.AccessToken)));
+        var processor = host.Processor(concurrency: 4, perCompany: 2);
+        await processor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 3)));
+            await Task.Delay(2500);
+            var busyStatuses = await StatusesAsync(busy.Owner.CompanyId);
+            var otherStatuses = await StatusesAsync(other.Owner.CompanyId);
+
+            // Вільне четверте місце є, але третє завдання тієї ж компанії не береться.
+            Assert.Equal(3, host.Gemini.Calls);
+            Assert.Equal(2, Count(busyStatuses, DetectionJobStatuses.Processing));
+            Assert.Equal(2, Count(busyStatuses, DetectionJobStatuses.Queued));
+            Assert.Equal(1, Count(otherStatuses, DetectionJobStatuses.Processing));
+
+            gate.SetResult();
+            foreach (var job in jobs)
+                Assert.True(await EventuallyAsync(async () =>
+                    (await JobRowAsync(job)).Status == DetectionJobStatuses.Succeeded));
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await processor.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task The_company_limit_holds_across_two_processors()
+    {
+        await using var host = await HostAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (_, ct) => gate.Task.WaitAsync(ct);
+        var company = await TestCompany.RegisterAsync(factory);
+        for (var i = 0; i < 4; i++)
+            await NewJobAsync(host.Client(company.Owner.AccessToken));
+
+        var both = Task.WhenAll(
+            host.Processor(concurrency: 4, perCompany: 2).RunOnceAsync(CancellationToken.None),
+            host.Processor(concurrency: 4, perCompany: 2).RunOnceAsync(CancellationToken.None));
+        await Task.Delay(1500);
+        var statuses = await StatusesAsync(company.Owner.CompanyId);
+        gate.SetResult();
+        var taken = await both;
+
+        Assert.Equal(2, Count(statuses, DetectionJobStatuses.Processing));
+        Assert.Equal(2, taken.Sum());
+        Assert.Equal(2, host.Gemini.Calls);
+    }
+
+    [Fact]
+    public async Task Heartbeat_extends_the_lease_of_a_slow_job()
+    {
+        await using var host = await HostAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (_, ct) => gate.Task.WaitAsync(ct);
+        var company = await TestCompany.RegisterAsync(factory);
+        var job = await NewJobAsync(host.Client(company.Owner.AccessToken));
+
+        var processing = host.Processor(leaseMinutes: 1).RunOnceAsync(CancellationToken.None);
+        Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 1)));
+        var first = (await JobRowAsync(job)).LockedUntil;
+        await Task.Delay(2500);
+        var later = (await JobRowAsync(job)).LockedUntil;
+        gate.SetResult();
+        await processing;
+
+        Assert.NotNull(first);
+        Assert.True(later > first!.Value.AddSeconds(1));
+        Assert.Equal(DetectionJobStatuses.Succeeded, (await JobRowAsync(job)).Status);
+    }
+
+    [Fact]
+    public async Task A_job_taken_over_after_its_lease_expired_is_saved_only_by_the_new_owner()
+    {
+        await using var host = await HostAsync();
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gemini.Hold = (call, ct) => (call == 1 ? first : second).Task.WaitAsync(ct);
+        host.Gemini.Respond = call => ScriptedGemini.Ok(call == 1 ? "Перфоратор" : "Дриль");
+        var company = await TestCompany.RegisterAsync(factory);
+        var job = await NewJobAsync(host.Client(company.Owner.AccessToken));
+
+        var oldOwner = host.Processor(leaseMinutes: 1).RunOnceAsync(CancellationToken.None);
+        Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 1)));
+        // Інший процес бачить оренду простроченою (його годинник на 2 хв попереду) і перехоплює.
+        var newOwner = host.Processor().RunOnceAsync(CancellationToken.None, DateTime.UtcNow.AddMinutes(2));
+        Assert.True(await EventuallyAsync(() => Task.FromResult(host.Gemini.Calls == 2)));
+
+        // Старий власник помічає це на heartbeat і перериває свій запит, нічого не зберігши.
+        var oldStopped = await Task.WhenAny(oldOwner, Task.Delay(TimeSpan.FromSeconds(5))) == oldOwner;
+        first.SetResult();
+        await oldOwner;
+        var meanwhile = await JobRowAsync(job);
+        second.SetResult();
+        await newOwner;
+        var done = await (await host.Client(company.Owner.AccessToken).GetAsync($"detection-jobs/{job}"))
+            .ReadAsync<JsonElement>();
+
+        Assert.True(oldStopped);
+        Assert.Equal(DetectionJobStatuses.Processing, meanwhile.Status);
+        Assert.Null(meanwhile.Result);
+        Assert.Equal(2, meanwhile.Attempts);
+        Assert.Equal("succeeded", done.GetProperty("status").GetString());
+        Assert.Equal("Дриль", done.GetProperty("detections")[0].GetProperty("toolType").GetString());
+        Assert.True((await ReadyItemsAsync(job)).Count <= 1);
+    }
+
+    [Fact]
+    public void Detection_settings_are_validated()
+    {
+        Assert.Null(new DetectionSettings().Validate());
+        Assert.Equal(4, new DetectionSettings().MaxConcurrency);
+        Assert.Equal(2, new DetectionSettings().MaxConcurrencyPerCompany);
+        Assert.NotNull(new DetectionSettings { MaxConcurrency = 0 }.Validate());
+        Assert.NotNull(new DetectionSettings { MaxConcurrency = 33 }.Validate());
+        Assert.NotNull(new DetectionSettings { MaxConcurrencyPerCompany = 0 }.Validate());
+        Assert.NotNull(new DetectionSettings { HeartbeatSeconds = 0 }.Validate());
+        // Heartbeat має встигати щонайменше двічі за оренду.
+        Assert.NotNull(new DetectionSettings { HeartbeatSeconds = 40, LeaseMinutes = 1 }.Validate());
+        Assert.NotNull(new DetectionSettings { LeaseMinutes = 0 }.Validate());
+        // Ліміт компанії більший за загальний не діє, але й не ламає запуск.
+        Assert.Equal(1, new DetectionSettings { MaxConcurrency = 1 }.EffectivePerCompany);
+        Assert.Throws<InvalidOperationException>(() => new DetectionJobProcessor(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            new DetectionSettings { MaxConcurrency = 0 }, NullLogger<DetectionJobProcessor>.Instance));
+    }
+
+    [Fact]
+    public async Task The_api_and_the_detection_service_read_the_same_detection_settings()
+    {
+        void Configure(IWebHostBuilder builder)
+        {
+            builder.UseSetting("Detection:MaxConcurrency", "6");
+            builder.UseSetting("Detection:MaxConcurrencyPerCompany", "3");
+            builder.UseSetting("Detection:HeartbeatSeconds", "2");
+            builder.UseSetting("GeminiSettings:TimeoutSeconds", "90");
+        }
+
+        await using var api = factory.WithWebHostBuilder(Configure);
+        var workerHasProcessor = false;
+        await using var worker = new WebApplicationFactory<DetectionProgram>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", TestDatabase.ConnectionString);
+            builder.UseSetting("Encryption:Key", TestDatabase.EncryptionKey);
+            builder.UseSetting("GeminiSettings:ApiKey", "test-key");
+            Configure(builder);
+            builder.ConfigureTestServices(services =>
+            {
+                workerHasProcessor = services.Any(d => d.ImplementationType == typeof(DetectionJobProcessor));
+                // Обробку не запускаємо: вона брала б завдання спільної тестової бази.
+                foreach (var hosted in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)).ToList())
+                    services.Remove(hosted);
+            });
+        });
+
+        foreach (var services in new[] { api.Services, worker.Services })
+        {
+            var settings = services.GetRequiredService<DetectionSettings>();
+            Assert.Equal(6, settings.MaxConcurrency);
+            Assert.Equal(3, settings.MaxConcurrencyPerCompany);
+            Assert.Equal(2, settings.HeartbeatSeconds);
+            Assert.Null(settings.Validate());
+            var gemini = services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(GeminiService));
+            Assert.Equal(TimeSpan.FromSeconds(90), gemini.Timeout);
+        }
+        Assert.True(workerHasProcessor);
     }
 
     [Fact]

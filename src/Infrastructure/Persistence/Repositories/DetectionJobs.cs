@@ -42,28 +42,55 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
     public Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
         => context.DetectionJobs.CountAsync(x => x.CreatedAt >= since, cancellationToken);
 
+    /// <summary>Ключ advisory-блокування захоплення: усі процеси захоплюють по черзі.</summary>
+    private const long ClaimLockKey = 5_284_201_142;
+
+    /// <summary>Скільки найраніших готових завдань розглядати за одне захоплення.</summary>
+    private const int ClaimScan = 200;
+
     public async Task<IReadOnlyList<DetectionJob>> ClaimAsync(
-        DateTime now, int take, TimeSpan lease, CancellationToken cancellationToken)
+        DateTime now, int take, int perCompany, TimeSpan lease, CancellationToken cancellationToken)
     {
         // Виняток із правила «лише EF» (як і для notification_outbox): SKIP LOCKED і
         // UPDATE ... RETURNING у LINQ не виразити. Усі значення — параметри.
+        // Ліміт компанії рахується по всіх процесах (завдання з чинною орендою), тож захоплення
+        // йдуть по черзі під advisory-блокуванням транзакції: інакше два процеси одночасно
+        // побачили б вільні місця тієї самої компанії. SKIP LOCKED лишається для рядків,
+        // які саме зараз змінює скасування чи збереження результату.
         var leaseUntil = now + lease;
-        return await context.DetectionJobs
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ClaimLockKey})", cancellationToken);
+        var claimed = await context.DetectionJobs
             .FromSql($"""
-                UPDATE detection_jobs SET status = {DetectionJobStatuses.Processing},
-                       locked_until = {leaseUntil}, attempts = attempts + 1
-                WHERE id IN (
-                    SELECT id FROM detection_jobs
+                WITH active AS (
+                    SELECT company_id, count(*) AS busy FROM detection_jobs
+                    WHERE status = {DetectionJobStatuses.Processing} AND locked_until >= {now}
+                    GROUP BY company_id),
+                candidates AS (
+                    SELECT id, company_id, next_attempt_at FROM detection_jobs
                     WHERE (status = {DetectionJobStatuses.Queued} AND next_attempt_at <= {now})
                        OR (status = {DetectionJobStatuses.Processing} AND locked_until < {now})
                     ORDER BY next_attempt_at
-                    FOR UPDATE SKIP LOCKED
+                    LIMIT {ClaimScan}
+                    FOR UPDATE SKIP LOCKED),
+                ranked AS (
+                    SELECT c.id, c.next_attempt_at,
+                           coalesce(a.busy, 0)
+                           + row_number() OVER (PARTITION BY c.company_id ORDER BY c.next_attempt_at) AS slot
+                    FROM candidates c LEFT JOIN active a ON a.company_id = c.company_id)
+                UPDATE detection_jobs SET status = {DetectionJobStatuses.Processing},
+                       locked_until = {leaseUntil}, attempts = attempts + 1
+                WHERE id IN (
+                    SELECT id FROM ranked WHERE slot <= {perCompany}
+                    ORDER BY next_attempt_at
                     LIMIT {take})
                 RETURNING *
                 """)
             .IgnoreQueryFilters()
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return claimed;
     }
 
     public Task<string?> FindCachedResultAsync(string imagesHash, Guid exceptJobId, CancellationToken cancellationToken)
@@ -76,13 +103,15 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
 
     public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 
-    public Task<bool> IsProcessingAsync(Guid id, CancellationToken cancellationToken)
-        => context.DetectionJobs.AnyAsync(x => x.Id == id && x.Status == DetectionJobStatuses.Processing,
-            cancellationToken);
+    public async Task<bool> ExtendLeaseAsync(Guid id, int attempt, DateTime lockedUntil,
+        CancellationToken cancellationToken)
+        => await context.DetectionJobs
+            .Where(x => x.Id == id && x.Status == DetectionJobStatuses.Processing && x.Attempts == attempt)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.LockedUntil, lockedUntil), cancellationToken) > 0;
 
-    public Task ReleaseAsync(Guid id, DateTime now, CancellationToken cancellationToken)
+    public Task ReleaseAsync(Guid id, int attempt, DateTime now, CancellationToken cancellationToken)
         => context.DetectionJobs
-            .Where(x => x.Id == id && x.Status == DetectionJobStatuses.Processing)
+            .Where(x => x.Id == id && x.Status == DetectionJobStatuses.Processing && x.Attempts == attempt)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(x => x.Status, DetectionJobStatuses.Queued)
                 .SetProperty(x => x.LockedUntil, (DateTime?)null)
@@ -120,7 +149,7 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Блокуємо рядок: скасування, що прийде зараз, дочекається кінця цієї транзакції.
         var current = await context.Database
-            .SqlQuery<string>($"SELECT status AS \"Value\" FROM detection_jobs WHERE id = {job.Id} FOR UPDATE")
+            .SqlQuery<string>($"SELECT status AS \"Value\" FROM detection_jobs WHERE id = {job.Id} AND attempts = {job.Attempts} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
         if (current != DetectionJobStatuses.Processing)
         {

@@ -30,9 +30,10 @@ public interface IDetectionJobs
 
     /// <summary>
     /// Захоплює до <paramref name="take"/> завдань (усіх компаній): у черзі й з настанням часу
-    /// або з простроченою орендою. <c>FOR UPDATE SKIP LOCKED</c>, лічильник спроб +1.
+    /// або з простроченою орендою. <c>FOR UPDATE SKIP LOCKED</c>, лічильник спроб +1. Однієї
+    /// компанії в обробці (з чинною орендою, на всі процеси) — не більше <paramref name="perCompany"/>.
     /// </summary>
-    Task<IReadOnlyList<DetectionJob>> ClaimAsync(DateTime now, int take, TimeSpan lease,
+    Task<IReadOnlyList<DetectionJob>> ClaimAsync(DateTime now, int take, int perCompany, TimeSpan lease,
         CancellationToken cancellationToken);
 
     /// <summary>Готовий результат з тим самим ключем кешу (лише поточної компанії).</summary>
@@ -40,14 +41,18 @@ public interface IDetectionJobs
 
     Task SaveAsync(CancellationToken cancellationToken);
 
-    /// <summary>Чи завдання досі «processing» (його не скасували й не завершили).</summary>
-    Task<bool> IsProcessingAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Heartbeat: подовжує оренду до <paramref name="lockedUntil"/>, якщо завдання досі «processing»
+    /// і досі наше (та сама спроба <paramref name="attempt"/>, ніхто не перехопив).
+    /// </summary>
+    /// <returns><c>false</c> — скасоване, завершене чи перехоплене іншим обробником.</returns>
+    Task<bool> ExtendLeaseAsync(Guid id, int attempt, DateTime lockedUntil, CancellationToken cancellationToken);
 
     /// <summary>
     /// Повертає в чергу завдання, обробку якого перервала зупинка процесу: статус «queued», оренду
-    /// знято, лічильник спроб — назад на 1 (перерване — не спроба).
+    /// знято, лічильник спроб — назад на 1 (перерване — не спроба). Лише якщо спроба досі наша.
     /// </summary>
-    Task ReleaseAsync(Guid id, DateTime now, CancellationToken cancellationToken);
+    Task ReleaseAsync(Guid id, int attempt, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Скасовує завдання, що ще в черзі чи обробляється (завершене не змінюється), і в тій самій
@@ -58,8 +63,8 @@ public interface IDetectionJobs
     Task<bool> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Зберігає результат обробки, лише якщо завдання досі «processing» (його не скасували, поки
-    /// працював Gemini). Рядок блокується до кінця транзакції; <paramref name="alsoInTransaction"/>
+    /// Зберігає результат обробки, лише якщо завдання досі «processing» і досі наше — та сама спроба
+    /// (його не скасували й не перехопив інший обробник, поки працював Gemini). Рядок блокується до кінця транзакції; <paramref name="alsoInTransaction"/>
     /// виконується в тій самій транзакції (постановка push).
     /// </summary>
     /// <returns><c>false</c> — завдання вже скасоване чи завершене іншим процесом; нічого не збережено.</returns>
