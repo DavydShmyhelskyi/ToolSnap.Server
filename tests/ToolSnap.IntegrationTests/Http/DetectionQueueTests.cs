@@ -536,4 +536,111 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
     }
+
+    // ---- скасування ---------------------------------------------------------------------
+
+    private static async Task<JsonElement> CancelAsync(HttpClient client, Guid job, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        var response = await client.PatchAsync($"detection-jobs/{job}/cancel", null);
+        Assert.Equal(expected, response.StatusCode);
+        return expected == HttpStatusCode.OK ? await response.Content.ReadFromJsonAsync<JsonElement>() : default;
+    }
+
+    [Fact]
+    public async Task A_cancelled_job_is_not_processed_and_repeating_the_cancel_is_harmless()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+
+        var first = await CancelAsync(client, job);
+        var again = await CancelAsync(client, job);
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        var retry = await client.PostAsync($"photos-for-detection/detect/{session}", null);
+
+        Assert.Equal("cancelled", first.GetProperty("status").GetString());
+        Assert.True(first.GetProperty("cancelled").GetBoolean());
+        Assert.False(again.GetProperty("cancelled").GetBoolean());
+        Assert.Equal("cancelled", status.GetProperty("status").GetString());
+        Assert.Equal(0, host.Gemini.Calls);
+        Assert.Empty(await ReadyItemsAsync(job));
+        Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_finished_job_keeps_its_result()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        var cancel = await CancelAsync(client, job);
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+
+        Assert.False(cancel.GetProperty("cancelled").GetBoolean());
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+        Assert.Equal("Дриль", status.GetProperty("detections")[0].GetProperty("toolType").GetString());
+    }
+
+    [Fact]
+    public async Task Only_the_owner_can_cancel_someone_elses_job_is_404()
+    {
+        await using var host = await HostAsync();
+        var a = await TestCompany.RegisterAsync(factory);
+        var b = await TestCompany.RegisterAsync(factory);
+        var (_, worker) = await a.AddUserAsync("worker");
+        var owner = host.Client(a.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(owner);
+        var job = await JobIdAsync(await owner.PostAsync($"photos-for-detection/detect/{session}", null));
+
+        await CancelAsync(host.Client(b.Owner.AccessToken), job, HttpStatusCode.NotFound);
+        await CancelAsync(worker, job, HttpStatusCode.NotFound);
+        await CancelAsync(owner, Guid.NewGuid(), HttpStatusCode.NotFound);
+        var status = await (await owner.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+
+        Assert.Equal("queued", status.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Cancelling_after_the_result_is_ready_cancels_the_queued_push()
+    {
+        var (host, client, job, push, dispatcher) = await FinishedJobAsync();
+        await using var _host = host;
+        Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Pending, Assert.Single(await ReadyItemsAsync(job)).Status);
+
+        await CancelAsync(client, job);
+        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddSeconds(15));
+
+        Assert.Empty(push.Sent);
+        Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Skipped, Assert.Single(await ReadyItemsAsync(job)).Status);
+    }
+
+    [Fact]
+    public async Task Cancelling_while_gemini_works_discards_the_result_and_queues_no_push()
+    {
+        await using var host = await HostAsync();
+        host.Gemini.Delay = TimeSpan.FromMilliseconds(1500);
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+
+        var processing = host.Processor().RunOnceAsync(CancellationToken.None);
+        // Чекаємо, поки Gemini почне «думати».
+        for (var i = 0; i < 50 && host.Gemini.Calls == 0; i++)
+            await Task.Delay(50);
+        await CancelAsync(client, job);
+        await processing;
+
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        Assert.Equal(1, host.Gemini.Calls);
+        Assert.Equal("cancelled", status.GetProperty("status").GetString());
+        Assert.Empty(await ReadyItemsAsync(job));
+    }
 }

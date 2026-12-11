@@ -39,6 +39,23 @@ public interface IDetectionJobs
     Task<string?> FindCachedResultAsync(string imagesHash, Guid exceptJobId, CancellationToken cancellationToken);
 
     Task SaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Скасовує завдання, що ще в черзі чи обробляється (завершене не змінюється), і в тій самій
+    /// транзакції пропускає ще не надісланий push «результат готовий». Повторний виклик нічого
+    /// не ламає.
+    /// </summary>
+    /// <returns><c>true</c> — завдання щойно скасовано.</returns>
+    Task<bool> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Зберігає результат обробки, лише якщо завдання досі «processing» (його не скасували, поки
+    /// працював Gemini). Рядок блокується до кінця транзакції; <paramref name="alsoInTransaction"/>
+    /// виконується в тій самій транзакції (постановка push).
+    /// </summary>
+    /// <returns><c>false</c> — завдання вже скасоване чи завершене іншим процесом; нічого не збережено.</returns>
+    Task<bool> SaveIfStillProcessingAsync(DetectionJob job, Func<Task>? alsoInTransaction,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Денний ліміт розпізнавань (рішення 2): системне значення й окремі для компаній.</summary>

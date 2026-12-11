@@ -75,11 +75,32 @@ public class DetectionQueueService(
             return new OkObjectResult(SuccessBody(current));
         }
 
+        if (current.Status == DetectionJobStatuses.Cancelled)
+            return new ConflictObjectResult(new { error = "Розпізнавання скасовано.", jobId = current.Id });
+
         // Старий застосунок показує загальне повідомлення; «немає фото» було 404.
         return current.Error == "У сесії немає фото."
             ? new NotFoundObjectResult(new { error = current.Error, jobId = current.Id })
             : new ObjectResult(new { error = $"Розпізнавання не вдалося: {current.Error}", jobId = current.Id })
                 { StatusCode = StatusCodes.Status500InternalServerError };
+    }
+
+    /// <summary>
+    /// Скасування власником завдання (лише своє, у своїй компанії; чуже — 404). Ідемпотентне:
+    /// повторне скасування чи скасування завершеного — 200 без змін результату. Ще не надісланий
+    /// push «результат готовий» скасовується разом із завданням.
+    /// </summary>
+    public async Task<IActionResult> CancelAsync(Guid id, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        var job = await jobs.ReadAsync(id, cancellationToken);
+        if (job is null || user.GetUserId() != job.UserId.Value)
+            return new NotFoundResult();
+
+        var cancelledNow = await jobs.CancelAsync(id, DateTime.UtcNow, cancellationToken);
+        var current = await jobs.ReadAsync(id, cancellationToken) ?? job;
+        if (cancelledNow)
+            logger.LogInformation("Розпізнавання {JobId} скасовано власником.", id);
+        return new OkObjectResult(new { id = current.Id, status = current.Status, cancelled = cancelledNow });
     }
 
     /// <summary>Статус і результат; чужий <c>jobId</c> (інша компанія чи інший працівник) — 404.</summary>

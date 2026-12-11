@@ -71,7 +71,8 @@ public class DetectionJobProcessor(
         scope.ServiceProvider.GetRequiredService<ITenantControl>().UseCompany(companyId);
         var jobs = scope.ServiceProvider.GetRequiredService<IDetectionJobs>();
         var job = await jobs.GetAsync(jobId, cancellationToken);
-        if (job is null) return;
+        // Скасоване між захопленням і початком обробки — Gemini не викликаємо.
+        if (job is null || job.Status != DetectionJobStatuses.Processing) return;
 
         using var logScope = logger.BeginScope(new Dictionary<string, object>
         {
@@ -126,14 +127,23 @@ public class DetectionJobProcessor(
             job.Retry(ex.GetType().Name, now);
         }
 
-        if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null)
-            // Крок 7: push «результат готовий» — у тому самому SaveChanges, що й результат.
-            await scope.ServiceProvider.GetRequiredService<INotificationOutbox>().EnqueueNotBeforeAsync(
-                job.UserId, OutboxKinds.DetectionReady, ReadyDedupKey(job.Id), job.Id,
-                "Розпізнавання готове", "Перевірте знайдені інструменти й підтвердіть дію.",
-                ReadyRoute(job.Id), now + ReadyPushDelay, cancellationToken);
+        var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+        // Результат і push зберігаються, лише якщо завдання тим часом не скасували.
+        var saved = await jobs.SaveIfStillProcessingAsync(job, async () =>
+        {
+            if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null)
+                // Крок 7: push «результат готовий» — у тій самій транзакції, що й результат.
+                await outbox.EnqueueNotBeforeAsync(
+                    job.UserId, OutboxKinds.DetectionReady, ReadyDedupKey(job.Id), job.Id,
+                    "Розпізнавання готове", "Перевірте знайдені інструменти й підтвердіть дію.",
+                    ReadyRoute(job.Id), now + ReadyPushDelay, cancellationToken);
+        }, cancellationToken);
+        if (!saved)
+        {
+            logger.LogInformation("Завдання скасовано під час обробки — результат відкинуто.");
+            return;
+        }
 
-        await jobs.SaveAsync(cancellationToken);
         logger.LogInformation("Завдання {Status} за {Ms} мс.", job.Status,
             (int)(DateTime.UtcNow - started).TotalMilliseconds);
     }

@@ -75,6 +75,53 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
+
+    public async Task<bool> CancelAsync(Guid id, DateTime now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Фільтр компанії діє й тут: чуже завдання не зачепити.
+        var cancelled = await context.DetectionJobs
+            .Where(x => x.Id == id
+                        && (x.Status == DetectionJobStatuses.Queued || x.Status == DetectionJobStatuses.Processing))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.Status, DetectionJobStatuses.Cancelled)
+                .SetProperty(x => x.FinishedAt, now)
+                .SetProperty(x => x.LockedUntil, (DateTime?)null), cancellationToken) > 0;
+
+        // Push «результат готовий» уже в черзі, але ще не пішов — більше не потрібен.
+        var dedupKey = $"detection:{id}";
+        if (await context.DetectionJobs.AnyAsync(x => x.Id == id, cancellationToken))
+            await context.NotificationOutbox
+                .Where(x => x.DedupKey == dedupKey && x.Status == Domain.Models.Notifications.OutboxStatuses.Pending)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(x => x.Status, Domain.Models.Notifications.OutboxStatuses.Skipped)
+                    .SetProperty(x => x.LastError, "Розпізнавання скасовано."), cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return cancelled;
+    }
+
+    public async Task<bool> SaveIfStillProcessingAsync(DetectionJob job, Func<Task>? alsoInTransaction,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Блокуємо рядок: скасування, що прийде зараз, дочекається кінця цієї транзакції.
+        var current = await context.Database
+            .SqlQuery<string>($"SELECT status AS \"Value\" FROM detection_jobs WHERE id = {job.Id} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (current != DetectionJobStatuses.Processing)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            context.Entry(job).State = EntityState.Detached;
+            return false;
+        }
+
+        if (alsoInTransaction is not null)
+            await alsoInTransaction();
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
 }
 
 public class DetectionLimits(ApplicationDbContext context, DetectionSettings settings) : IDetectionLimits

@@ -14,6 +14,9 @@ public static class DetectionJobStatuses
 
     /// <summary>Вичерпано спроби після тимчасових збоїв.</summary>
     public const string Dead = "dead";
+
+    /// <summary>Скасовано власником до завершення: результат не потрібен, push не надсилається.</summary>
+    public const string Cancelled = "cancelled";
 }
 
 /// <summary>
@@ -73,7 +76,7 @@ public class DetectionJob : ITenantOwned
         };
 
     public bool IsFinished => Status is DetectionJobStatuses.Succeeded
-        or DetectionJobStatuses.Failed or DetectionJobStatuses.Dead;
+        or DetectionJobStatuses.Failed or DetectionJobStatuses.Dead or DetectionJobStatuses.Cancelled;
 
     public void RememberImagesHash(string hash) => ImagesHash = hash;
 

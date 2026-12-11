@@ -190,7 +190,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         "GET rentals/{}/items/{}/photos/{}", "POST rentals", "POST renters",
         "POST auth/admin-login/{}/approve", "POST auth/admin-login/{}/deny",
         // Чуже завдання розпізнавання → 404 і ліміти appdeveloper перевіряє DetectionQueueTests.
-        "GET detection-jobs/{}", "PUT system/detection-limit", "GET system/detection-limit/companies/{}",
+        "GET detection-jobs/{}", "PATCH detection-jobs/{}/cancel", "PUT system/detection-limit", "GET system/detection-limit/companies/{}",
         "PUT system/detection-limit/companies/{}", "DELETE system/detection-limit/companies/{}",
         "POST auth/admin-login/request", "POST auth/admin-login/complete", "POST auth/admin-login/lookup", "GET sync/problems/{}/file", "PATCH sync/problems/{}/resolve"
     ];
