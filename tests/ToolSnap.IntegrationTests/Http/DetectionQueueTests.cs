@@ -643,4 +643,56 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal("cancelled", status.GetProperty("status").GetString());
         Assert.Empty(await ReadyItemsAsync(job));
     }
+
+    [Fact]
+    public async Task Appdeveloper_sees_only_id_name_and_limit_of_companies()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+
+        var list = await (await dev.GetAsync("system/detection-limit/companies")).ReadAsync<List<JsonElement>>();
+        var one = await (await dev.GetAsync($"system/detection-limit/companies/{company.Owner.CompanyId}"))
+            .ReadAsync<JsonElement>();
+
+        // Лише ці поля — ні кількості людей чи інструментів, ні адрес, ні контактів.
+        string[] allowed = ["companyId", "name", "dailyLimit", "effectiveLimit"];
+        foreach (var row in list.Append(one))
+            Assert.Equal(allowed, row.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.Contains(list, r => r.GetProperty("companyId").GetGuid() == company.Owner.CompanyId);
+    }
+
+    [Theory]
+    [InlineData("users")]
+    [InlineData("tools")]
+    [InlineData("locations")]
+    [InlineData("vehicles")]
+    [InlineData("fleet-stats")]
+    [InlineData("tool-assignments")]
+    [InlineData("statistics/company")]
+    [InlineData("overdue-report")]
+    [InlineData("modules")]
+    [InlineData("subscription")]
+    [InlineData("photo-sessions")]
+    [InlineData("rentals")]
+    public async Task Appdeveloper_gets_403_on_company_data(string route)
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+
+        var response = await dev.GetAsync(route);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Appdeveloper_keeps_profile_limits_and_shared_dictionaries()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+
+        foreach (var route in new[] { "auth/profile", "system/detection-limit", "roles", "tool-statuses", "brands" })
+            Assert.Equal(HttpStatusCode.OK, (await dev.GetAsync(route)).StatusCode);
+        // Власник компанії під цей фільтр не потрапляє.
+        Assert.Equal(HttpStatusCode.OK, (await company.Client.GetAsync("users")).StatusCode);
+    }
 }

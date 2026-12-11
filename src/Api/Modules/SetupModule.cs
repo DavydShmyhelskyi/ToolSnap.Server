@@ -19,6 +19,8 @@ namespace Api.Modules
                options.Filters.Add<InUseExceptionFilter>();
                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
                options.Filters.Add<Api.Security.SubscriptionFilter>();
+               // Розробник застосунку — лише системні налаштування й спільні довідники.
+               options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();
                options.Filters.Add<Api.Security.ModuleFilter>();
             });
             services.AddCors();

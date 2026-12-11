@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Api.DTOs;
 using Xunit;
@@ -116,7 +116,9 @@ public class AccessRulesTests(ApiFactory factory)
         var statusByOwner = await company.Client.PostAsJsonAsync("tool-statuses",
             new CreateToolStatusDto($"status-{Guid.NewGuid():N}"));
         var deleteSystemRole = await developer.DeleteAsync($"roles/{await company.RoleIdAsync("worker")}");
-        var users = await (await developer.GetAsync("users")).ReadAsync<List<UserDto>>();
+        // Рішення 2 (2026-12-11): розробнику застосунку дані компаній закриті повністю — 403, а не
+        // «лише своя службова компанія» (раніше тут перевірялося, що в списку лише він сам).
+        var users = await developer.GetAsync("users");
         var foreignUser = await developer.GetAsync($"users/{company.Owner.Id}");
         var assignDeveloper = await company.Client.PostAsJsonAsync("users",
             await NewUser(company, "appdeveloper", developer));
@@ -124,8 +126,8 @@ public class AccessRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, byOwner.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, statusByOwner.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, deleteSystemRole.StatusCode);
-        Assert.Equal(ApiFactory.AppDeveloperEmail, Assert.Single(users).Email);
-        Assert.Equal(HttpStatusCode.NotFound, foreignUser.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, users.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, foreignUser.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, assignDeveloper.StatusCode);
     }
 
