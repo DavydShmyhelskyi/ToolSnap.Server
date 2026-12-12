@@ -10,6 +10,10 @@ public class ToolConfiguration : IEntityTypeConfiguration<Tool>
 {
     public void Configure(EntityTypeBuilder<Tool> builder)
     {
+            builder.Property(x => x.Nickname).HasMaxLength(Tool.NicknameLength);
+            builder.Property(x => x.NicknameNote).HasMaxLength(Tool.NicknameNoteLength);
+            builder.HasIndex(x => new { x.CompanyId, x.Nickname }).IsUnique().HasFilter("nickname IS NOT NULL");
+
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new ToolId(x));

@@ -82,7 +82,8 @@ public class GeminiService
                                     brand = new { type = "string", nullable = true },
                                     model = new { type = "string", nullable = true },
                                     confidence = new { type = "number" },
-                                    redFlagged = new { type = "boolean" }
+                                    redFlagged = new { type = "boolean" },
+                                    nickname = new { type = "string", nullable = true }
                                 },
                                 required = new[]
                          {

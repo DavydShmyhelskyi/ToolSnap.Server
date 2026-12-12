@@ -969,6 +969,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("chosen_model_id");
 
+                    b.Property<string>("ChosenNickname")
+                        .HasColumnType("text")
+                        .HasColumnName("chosen_nickname");
+
                     b.Property<DateTime?>("ClientAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("client_at");
@@ -2572,6 +2576,20 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("model_id");
 
+                    b.Property<string>("Nickname")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nickname");
+
+                    b.Property<bool>("NicknameInGemini")
+                        .HasColumnType("boolean")
+                        .HasColumnName("nickname_in_gemini");
+
+                    b.Property<string>("NicknameNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nickname_note");
+
                     b.Property<decimal>("Price")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("numeric(18,2)")
@@ -2597,6 +2615,11 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ToolStatusId")
                         .HasDatabaseName("ix_tools_tool_status_id");
+
+                    b.HasIndex("CompanyId", "Nickname")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tools_company_id_nickname")
+                        .HasFilter("nickname IS NOT NULL");
 
                     b.ToTable("tools", (string)null);
                 });

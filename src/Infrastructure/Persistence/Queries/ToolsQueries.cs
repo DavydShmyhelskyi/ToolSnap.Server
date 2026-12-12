@@ -42,6 +42,14 @@ namespace Infrastructure.Persistence.Queries
 
         // Distinct brands actually present in inventory - used to prune the
         // Gemini detection prompt to models of stocked brands only.
+        public async Task<IReadOnlyList<Tool>> GetWithGeminiNicknameAsync(int take,
+            CancellationToken cancellationToken) =>
+            await context.Tools.AsNoTracking().Include(t => t.Model)
+                .Where(t => t.NicknameInGemini && t.Nickname != null)
+                .OrderBy(t => t.Nickname)
+                .Take(take)
+                .ToListAsync(cancellationToken);
+
         public async Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken)
         {
             return await context.Tools

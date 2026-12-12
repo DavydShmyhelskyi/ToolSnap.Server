@@ -10,7 +10,8 @@ namespace ToolSnap.Detection.Models
         [property: JsonPropertyName("brand")] string? Brand,
         [property: JsonPropertyName("model")] string? Model,
         [property: JsonPropertyName("confidence")] float Confidence,
-        [property: JsonPropertyName("redFlagged")] bool RedFlagged);
+        [property: JsonPropertyName("redFlagged")] bool RedFlagged,
+        [property: JsonPropertyName("nickname")] string? Nickname = null);
 
     public record ToolDetectionResult(
         string RawJson,

@@ -32,6 +32,7 @@ public static class AttentionCodes
     public const string UnsureModel = "unsure_model";
     public const string NotVerified = "not_verified";
     public const string VerifyPending = "verify_pending";
+    public const string NicknameMismatch = "nickname_mismatch";
 }
 
 public static class AttentionSeverities
@@ -46,6 +47,7 @@ public static class AttentionSeverities
         AttentionCodes.WrongTool or AttentionCodes.WrongModel or AttentionCodes.MockLocation => Red,
         AttentionCodes.UnsureModel or AttentionCodes.FarFromLocation or AttentionCodes.NoLocation
             or AttentionCodes.TimeGap or AttentionCodes.LowQuality => Orange,
+        AttentionCodes.NicknameMismatch => Yellow,
         _ => Gray
     };
 }
@@ -78,6 +80,9 @@ public class ActionEvidence : ITenantOwned
     public Guid? ChosenModelId { get; init; }
 
     public Guid? DetectedToolId { get; init; }
+
+    /// <summary>Кличка вибраного інструмента на момент дії — щоб звірити з розпізнаною.</summary>
+    public string? ChosenNickname { get; init; }
 }
 
 /// <summary>

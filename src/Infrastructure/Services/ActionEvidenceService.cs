@@ -157,6 +157,7 @@ public class ActionEvidenceService(
             DistanceMeters = distance,
             UsageValue = input.Usage,
             ChosenModelId = tool?.ModelId.Value,
+            ChosenNickname = tool?.Nickname,
             DetectedToolId = record.DetectedToolId
         }, cancellationToken);
 
@@ -183,8 +184,8 @@ public class ActionEvidenceService(
         // Інструмент звіряємо з власним розпізнаванням; техніку Gemini не звіряє.
         if (tool is not null && hasPhotos)
         {
-            var verdict = await VerifyAsync(session!, tool.ModelId.Value, record.DetectedToolId, input.ActorId,
-                cancellationToken);
+            var verdict = await VerifyAsync(session!, tool.ModelId.Value, tool.Nickname, record.DetectedToolId,
+                input.ActorId, cancellationToken);
             if (verdict is { } found)
                 flags.Add(found);
         }
@@ -256,12 +257,12 @@ public class ActionEvidenceService(
 
     // ---------------------------------------------------------------- звірка з Gemini
 
-    private record Candidate(string? ToolType, string? Brand, string? Model, float Confidence);
+    private record Candidate(string? ToolType, string? Brand, string? Model, float Confidence, string? Nickname = null);
 
     private record Envelope(List<Candidate>? Detections);
 
     private async Task<(string Code, string? Details)?> VerifyAsync(PhotoSession session, Guid modelId,
-        Guid? detectedToolId, Guid actorId, CancellationToken cancellationToken)
+        string? nickname, Guid? detectedToolId, Guid actorId, CancellationToken cancellationToken)
     {
         var job = await jobs.GetBySessionAsync(session.Id, cancellationToken);
         if (job is null)
@@ -277,7 +278,7 @@ public class ActionEvidenceService(
         }
 
         if (job.Status == DetectionJobStatuses.Succeeded)
-            return await CompareAsync(job.Result, modelId, detectedToolId, cancellationToken);
+            return await CompareAsync(job.Result, modelId, nickname, detectedToolId, cancellationToken);
         return job.IsFinished ? (AttentionCodes.NotVerified, null) : (AttentionCodes.VerifyPending, null);
     }
 
@@ -298,8 +299,8 @@ public class ActionEvidenceService(
                 continue;
 
             (string Code, string? Details)? verdict = job.Status == DetectionJobStatuses.Succeeded
-                ? await CompareAsync(job.Result, evidence.ChosenModelId!.Value, evidence.DetectedToolId,
-                    cancellationToken)
+                ? await CompareAsync(job.Result, evidence.ChosenModelId!.Value, evidence.ChosenNickname,
+                    evidence.DetectedToolId, cancellationToken)
                 : (AttentionCodes.NotVerified, null);
             if (verdict is { } found)
             {
@@ -319,7 +320,7 @@ public class ActionEvidenceService(
 
     /// <summary><c>null</c> — вибраний інструмент збігається з розпізнаним.</summary>
     private async Task<(string Code, string? Details)?> CompareAsync(string? resultJson, Guid modelId,
-        Guid? detectedToolId, CancellationToken cancellationToken)
+        string? nickname, Guid? detectedToolId, CancellationToken cancellationToken)
     {
         var candidates = resultJson is null
             ? []
@@ -341,11 +342,16 @@ public class ActionEvidenceService(
                 || Same(c.Brand, chosen.Brand));
 
         var exact = candidates.Where(c => TypeAndBrand(c) && Same(c.Model, chosen.Title))
-            .OrderByDescending(c => c.Confidence).FirstOrDefault();
+            .OrderByDescending(c => Same(c.Nickname, nickname)).ThenByDescending(c => c.Confidence).FirstOrDefault();
         var best = exact ?? candidates.Where(TypeAndBrand).OrderByDescending(c => c.Confidence).FirstOrDefault()
             ?? candidates.OrderByDescending(c => c.Confidence).First();
 
         await StoreRecognizedAsync(detectedToolId, best, cancellationToken);
+
+        // Тип, бренд і модель ті самі, а кличка на фото інша — жовта позначка.
+        var otherNickname = !string.IsNullOrWhiteSpace(best.Nickname) && !Same(best.Nickname, nickname)
+            ? (AttentionCodes.NicknameMismatch, (string?)best.Nickname)
+            : ((string Code, string? Details)?)null;
 
         var recognized = string.Join(" ", new[] { best.ToolType, best.Brand, best.Model }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -353,11 +359,11 @@ public class ActionEvidenceService(
             return (AttentionCodes.WrongTool, recognized);
         // Конкретної моделі в обліку немає — звіряти нема з чим.
         if (chosen.IsGeneric)
-            return null;
+            return otherNickname;
 
         var sure = best.Confidence >= settings.ConfidenceThreshold;
         if (exact is not null)
-            return sure ? null : (AttentionCodes.UnsureModel, recognized);
+            return sure ? otherNickname : (AttentionCodes.UnsureModel, recognized);
         return sure && !string.IsNullOrWhiteSpace(best.Model)
             ? (AttentionCodes.WrongModel, recognized)
             : (AttentionCodes.UnsureModel, recognized);

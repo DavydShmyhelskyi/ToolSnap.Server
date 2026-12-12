@@ -17,6 +17,25 @@ namespace Domain.Models.Tools
         public decimal Price { get; private set; }
         public DateTime CreatedAt { get; }
 
+        public const int NicknameLength = 60;
+        public const int NicknameNoteLength = 300;
+
+        /// <summary>Кличка, унікальна в компанії.</summary>
+        public string? Nickname { get; private set; }
+
+        /// <summary>Пояснення: за чим інструмент упізнати.</summary>
+        public string? NicknameNote { get; private set; }
+
+        /// <summary>Чи передавати кличку в запит розпізнавання.</summary>
+        public bool NicknameInGemini { get; private set; }
+
+        public void SetNickname(string? nickname, string? note, bool inGemini)
+        {
+            Nickname = nickname;
+            NicknameNote = note;
+            NicknameInGemini = nickname is not null && inGemini;
+        }
+
         // navigation properties
         public ToolStatus? ToolStatus { get; private set; }
         public IEnumerable<ToolPhoto> ToolPhotos { get; private set; } = new List<ToolPhoto>();
