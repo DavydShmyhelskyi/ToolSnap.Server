@@ -6,6 +6,22 @@ namespace Application.Common.Localization;
 /// </summary>
 public static class SystemDictionaryNames
 {
+    private const string Generic = " (generic)";
+
+    /// <summary>Англійська назва системного запису; службові моделі — за назвою типу.</summary>
+    public static bool TryEnglish(string title, out string english)
+    {
+        var generic = title.EndsWith(Generic, StringComparison.Ordinal);
+        if (!English.TryGetValue(generic ? title[..^Generic.Length] : title, out var name))
+        {
+            english = title;
+            return false;
+        }
+
+        english = generic ? name + Generic : name;
+        return true;
+    }
+
     public static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
     {
         // ролі

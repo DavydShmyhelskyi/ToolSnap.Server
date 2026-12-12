@@ -38,7 +38,7 @@ public class TranslationsController(ApplicationDbContext context) : ControllerBa
         var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (language == LanguageCodes.English)
             foreach (var (id, title) in await SystemTitlesAsync(cancellationToken))
-                if (SystemDictionaryNames.English.TryGetValue(title, out var english))
+                if (SystemDictionaryNames.TryEnglish(title, out var english))
                     entries[$"dict.{id}"] = english;
 
         foreach (var row in await context.Translations.AsNoTracking()
@@ -113,6 +113,13 @@ public class TranslationsController(ApplicationDbContext context) : ControllerBa
             .Select(x => (x.Id.Value, x.Title)));
         rows.AddRange((await context.VehicleDocumentTypes.IgnoreQueryFilters().AsNoTracking()
                 .Where(x => x.CompanyId == null).ToListAsync(cancellationToken))
+            .Select(x => (x.Id.Value, x.Title)));
+        // Службові моделі «тип (generic)» називаються за системним типом чи категорією.
+        rows.AddRange((await context.Models.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.IsGeneric).ToListAsync(cancellationToken))
+            .Select(x => (x.Id.Value, x.Title)));
+        rows.AddRange((await context.VehicleModels.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.IsGeneric).ToListAsync(cancellationToken))
             .Select(x => (x.Id.Value, x.Title)));
         return rows;
     }
