@@ -97,7 +97,36 @@ public class ToolRulesTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Reminder_is_marked_sent_only_after_a_successful_send()
+    public async Task Deadline_reminder_shows_exact_kyiv_time_not_invariant_date()
+    {
+        var now = DateTime.UtcNow;
+        var dueAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc)
+            .AddMinutes(30);
+        var taken = await TakeToolAsync(dueAt);
+        var job = new DeadlineCheckerJob(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance);
+
+        await job.RunAsync(CancellationToken.None);
+
+        using var scope = factory.Services.CreateScope();
+        var item = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .AsNoTracking()
+            .SingleAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}");
+        var kyiv = Application.Common.Settings.NotificationTime.Resolve("Europe/Kyiv");
+        var expected = TimeZoneInfo.ConvertTimeFromUtc(dueAt, kyiv)
+            .ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.StartsWith($"Повернути до {expected}. Видано ", item.Body);
+        Assert.DoesNotContain("/", item.Body);
+        Assert.DoesNotContain("хв", item.Body);
+    }
+
+    // Нова семантика (docs/services.md, рішення 1, 2026-12-10): нагадування вважається
+    // надісланим у мить постановки в чергу. Раніше цей тест перевіряв «позначено лише після
+    // доставки» (Reminder_is_marked_sent_only_after_a_successful_send); тепер доставку з
+    // повторами веде сервіс сповіщень, а позначка й запис у черзі пишуться в одній транзакції.
+    [Fact]
+    public async Task Reminder_is_marked_sent_together_with_queueing_even_if_push_fails()
     {
         var taken = await TakeToolAsync(dueAt: DateTime.UtcNow.AddMinutes(30));
         var token = $"token-{Guid.NewGuid():N}";
@@ -110,28 +139,58 @@ public class ToolRulesTests(ApiFactory factory)
         var job = new DeadlineCheckerJob(
             host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance);
 
-        async Task<DateTime?> SentAtAsync()
+        async Task<(DateTime? SentAt, int Queued)> StateAsync()
         {
             using var scope = host.Services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var all = await context.ToolAssignments.IgnoreQueryFilters().AsNoTracking()
                 .Where(a => a.UserId == new Domain.Models.Users.UserId(taken.Company.Owner.Id))
                 .ToListAsync();
-            return Assert.Single(all).ReminderSentAt;
+            var assignment = Assert.Single(all);
+            var queued = await context.NotificationOutbox.AsNoTracking()
+                .CountAsync(x => x.DedupKey == $"deadline:{assignment.Id.Value}");
+            return (assignment.ReminderSentAt, queued);
         }
 
         var dispatcher = new NotificationDispatcherJob(
             host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance);
 
-        // Нагадування ставиться в чергу, невдала відправка його не позначає.
         await job.RunAsync(CancellationToken.None);
+        var afterQueue = await StateAsync();
+        // Невдала доставка позначку не знімає; повторний прохід не ставить друге нагадування.
         await dispatcher.RunAsync(CancellationToken.None);
-        var afterFailure = await SentAtAsync();
+        await job.RunAsync(CancellationToken.None);
+        var afterSecondPass = await StateAsync();
 
-        push.Online = true;
-        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddMinutes(5));
+        Assert.NotNull(afterQueue.SentAt);
+        Assert.Equal(1, afterQueue.Queued);
+        Assert.NotNull(afterSecondPass.SentAt);
+        Assert.Equal(1, afterSecondPass.Queued);
+    }
 
-        Assert.Null(afterFailure);
-        Assert.NotNull(await SentAtAsync());
+    [Fact]
+    public async Task Reminder_queued_before_the_change_gets_its_mark_on_the_next_scan()
+    {
+        // Записи, поставлені за старою семантикою: у черзі вже є, а позначки у видачі немає.
+        var taken = await TakeToolAsync(dueAt: DateTime.UtcNow.AddMinutes(30));
+        using (var scope = factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>().DisableIsolation();
+            await scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.Repositories.INotificationOutbox>()
+                .EnqueueAsync(new Domain.Models.Users.UserId(taken.Company.Owner.Id), "deadline",
+                    $"deadline:{taken.AssignmentId}", taken.AssignmentId, "Т", "Т", "/tools", CancellationToken.None);
+        }
+        var job = new DeadlineCheckerJob(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance);
+
+        await job.RunAsync(CancellationToken.None);
+
+        using var check = factory.Services.CreateScope();
+        var context = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var assignment = await context.ToolAssignments.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(a => a.Id == new Domain.Models.ToolAssignments.ToolAssignmentId(taken.AssignmentId));
+        Assert.NotNull(assignment.ReminderSentAt);
+        Assert.Equal(1, await context.NotificationOutbox.AsNoTracking()
+            .CountAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}"));
     }
 }

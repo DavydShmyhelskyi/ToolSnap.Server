@@ -8,13 +8,21 @@ namespace Infrastructure.Persistence.Repositories
 {
     public class NotificationOutbox(ApplicationDbContext context) : INotificationOutbox
     {
-        public async Task<bool> EnqueueAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
+        public Task<bool> EnqueueAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
             string title, string body, string route, CancellationToken cancellationToken)
+            => AddAsync(NotificationOutboxItem.New(userId, kind, dedupKey, referenceId, title, body, route),
+                cancellationToken);
+
+        public Task<bool> EnqueueNotBeforeAsync(UserId userId, string kind, string dedupKey, Guid? referenceId,
+            string title, string body, string route, DateTime notBefore, CancellationToken cancellationToken)
+            => AddAsync(NotificationOutboxItem.NewNotBefore(userId, kind, dedupKey, referenceId, title, body, route,
+                notBefore), cancellationToken);
+
+        private async Task<bool> AddAsync(NotificationOutboxItem item, CancellationToken cancellationToken)
         {
-            if (await context.NotificationOutbox.AnyAsync(x => x.DedupKey == dedupKey, cancellationToken))
+            if (await context.NotificationOutbox.AnyAsync(x => x.DedupKey == item.DedupKey, cancellationToken))
                 return false;
 
-            var item = NotificationOutboxItem.New(userId, kind, dedupKey, referenceId, title, body, route);
             try
             {
                 await context.NotificationOutbox.AddAsync(item, cancellationToken);
@@ -36,6 +44,29 @@ namespace Infrastructure.Persistence.Repositories
                 .OrderBy(x => x.NextAttemptAt)
                 .Take(take)
                 .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<NotificationOutboxItem>> ClaimDueAsync(
+            DateTime now, int take, TimeSpan lease, CancellationToken cancellationToken)
+        {
+            // Виняток із правила «лише EF»: SKIP LOCKED і UPDATE ... RETURNING у LINQ не
+            // виразити (план docs/services.md, рішення 5). Усі значення — параметри.
+            var leaseUntil = now + lease;
+            var items = await context.NotificationOutbox
+                .FromSql($"""
+                    UPDATE notification_outbox SET next_attempt_at = {leaseUntil}
+                    WHERE id IN (
+                        SELECT id FROM notification_outbox
+                        WHERE status = {OutboxStatuses.Pending} AND next_attempt_at <= {now}
+                        ORDER BY next_attempt_at
+                        FOR UPDATE SKIP LOCKED
+                        LIMIT {take})
+                    RETURNING *
+                    """)
+                .IgnoreQueryFilters()
+                .AsTracking()
+                .ToListAsync(cancellationToken);
+            return items.OrderBy(x => x.CreatedAt).ToList();
+        }
 
         public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
     }

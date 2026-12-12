@@ -1,4 +1,4 @@
-using Domain.Models.Roles;
+﻿using Domain.Models.Roles;
 using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -62,13 +62,16 @@ namespace Application.Entities.Authentication.Commands
             if (request.Client == SessionClients.Admin && !adminLogin.AllowPassword)
                 return new AdminPasswordLoginDisabledException();
 
-            // Адмін-панель — лише для замовника й адміністратора.
+            // Адмін-панель — для замовника й адміністратора; розробник застосунку бачить у ній
+            // лише системні налаштування (ліміт розпізнавань), даних компаній — ні.
             if (request.Client == SessionClients.Admin
-                && roleName is not (RoleNames.Owner or RoleNames.Admin))
+                && roleName is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
                 return new AdminPanelForbiddenException();
 
-            // До першої оплати панель закрита: замовник лише в демо на телефоні.
+            // До першої оплати панель закрита: замовник лише в демо на телефоні. Розробник
+            // застосунку належить службовій компанії без підписки й даних компаній не бачить.
             if (request.Client == SessionClients.Admin
+                && roleName != RoleNames.AppDeveloper
                 && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
                 return new SubscriptionRequiredException();
 

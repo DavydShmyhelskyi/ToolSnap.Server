@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -37,7 +37,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IDetectedToolQueries detectedToolQueries,
         IToolsQueries toolsQueries,
         IUsersQueries usersQueries,
-        ILocationsQueries locationsQueries)
+        ILocationsQueries locationsQueries,
+        IRentalQueries rentalQueries)
         : IRequestHandler<CreateToolAssignmentsCommand, Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public async Task<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>> Handle(
@@ -61,6 +62,8 @@ namespace Application.Entities.ToolAssignments.Commands
                 var toolOpt = await toolsQueries.GetByIdAsync(toolId, cancellationToken);
                 if (toolOpt.IsNone)
                     return new ToolNotFoundForToolAssignmentException(toolId);
+                if (await rentalQueries.IsRentedAsync(toolId, cancellationToken))
+                    return new ToolRentedException();
 
                 var user = await usersQueries.GetByIdAsync(userId, cancellationToken);
                 if (user.IsNone)

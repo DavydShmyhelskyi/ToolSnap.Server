@@ -1,4 +1,4 @@
-﻿using Api.Services.GemeniAiService.Models;
+﻿using ToolSnap.Detection.Models;
 using Application.Common.Settings;
 using Application.Entities.PhotoSessions.Commands;
 using MediatR;
@@ -7,7 +7,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 
-namespace Api.Services.GemeniAiService;
+namespace ToolSnap.Detection;
 
 public class GeminiService
 {
@@ -111,6 +111,11 @@ public class GeminiService
             "application/json");
 
         var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
+        // Обмеження частоти Gemini: черга повторить завдання після Retry-After.
+        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            throw new GeminiRateLimitedException(
+                response.Headers.RetryAfter?.Delta
+                ?? (response.Headers.RetryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : null));
         response.EnsureSuccessStatusCode();
 
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -124,6 +129,34 @@ public class GeminiService
             .GetString()
             ?? "No response from Gemini";
     }
+
+    /// <summary>
+    /// Розпізнавання вже завантажених фото з готовим промптом (черга розпізнавання сама
+    /// читає фото й рахує ключ кешу).
+    /// </summary>
+    public virtual async Task<ToolDetectionResult> DetectAsync(
+        IReadOnlyList<(string FileName, byte[] Content)> photos,
+        string prompt,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new ChatWithImagesRequest
+        {
+            Prompt = prompt,
+            Images = photos
+                .Select(p => new ImageContent
+                {
+                    Content = p.Content,
+                    MimeType = GetMimeType(p.FileName),
+                    FileName = p.FileName
+                })
+                .ToList()
+        };
+
+        var rawJson = await ChatWithImagesAsync(request, cancellationToken);
+        return ToolDetectionResult.FromGeminiText(rawJson);
+    }
+
+    public string ModelName => _settings.Model;
 
     // ===== Бізнес-кейс: детекція інструментів =====
     public async Task<ToolDetectionResult> DetectToolsFromSessionAsync(
@@ -171,4 +204,11 @@ public class GeminiService
             ? type
             : "application/octet-stream";
     }
+}
+
+/// <summary>Gemini відповів 429: повторити після <see cref="RetryAfter"/> (якщо вказано).</summary>
+public class GeminiRateLimitedException(TimeSpan? retryAfter)
+    : Exception("Gemini обмежив частоту запитів (429).")
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter is { } d && d > TimeSpan.Zero ? d : null;
 }

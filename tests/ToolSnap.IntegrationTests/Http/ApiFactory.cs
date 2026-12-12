@@ -1,4 +1,4 @@
-using Api.Services.GemeniAiService;
+using ToolSnap.Detection;
 using Application.Common.Interfaces.Services;
 using Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.Hosting;
@@ -49,9 +49,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureTestServices(services =>
         {
-            var job = services.Single(d =>
-                d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(DeadlineCheckerJob));
-            services.Remove(job);
+            // Перевірку строків і розсилку тести запускають самі (RunAsync), щоб фоновий прохід
+            // не захопив записи черги посеред тесту. Без прапорця BackgroundJobs:InProcess
+            // розсилка може бути не зареєстрована — тоді прибирати нічого.
+            foreach (var job in services.Where(d => d.ServiceType == typeof(IHostedService)
+                         && (d.ImplementationType == typeof(DeadlineCheckerJob)
+                             || d.ImplementationType == typeof(NotificationDispatcherJob)
+                             || d.ImplementationType == typeof(DetectionJobProcessor))).ToList())
+                services.Remove(job);
 
             services.AddHttpClient<GeminiService>()
                 .ConfigurePrimaryHttpMessageHandler(() => new RefusingHandler());

@@ -19,6 +19,7 @@ namespace Api.Controllers
     public class SubscriptionController(
         ISender sender,
         ISubscriptionAccess access,
+        IModuleAccess modules,
         ICurrentTenant tenant,
         SubscriptionSettings settings) : ControllerBase
     {
@@ -27,7 +28,10 @@ namespace Api.Controllers
         [Authorize]
         [ProducesResponseType(typeof(SubscriptionDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<SubscriptionDto>> Get(CancellationToken cancellationToken)
-            => Ok(SubscriptionDto.From(await access.GetAsync(tenant.CompanyId, cancellationToken), settings));
+            => Ok(SubscriptionDto.From(
+                await access.GetAsync(tenant.CompanyId, cancellationToken),
+                settings,
+                await modules.EnabledAsync(tenant.CompanyId, cancellationToken)));
 
         /// <summary>Оплата періоду. Лише замовник; суму визначає сервер.</summary>
         [HttpPost("pay")]
@@ -42,9 +46,10 @@ namespace Api.Controllers
                 return BadRequest("Період: month, quarter або year.");
 
             var result = await sender.Send(new PaySubscriptionCommand { Period = period }, cancellationToken);
+            var enabled = await modules.EnabledAsync(tenant.CompanyId, cancellationToken);
 
             return result.Match<ActionResult<SubscriptionDto>>(
-                status => Ok(SubscriptionDto.From(status, settings)),
+                status => Ok(SubscriptionDto.From(status, settings, enabled)),
                 error => StatusCode(
                     error is PaymentUnavailableException
                         ? StatusCodes.Status503ServiceUnavailable

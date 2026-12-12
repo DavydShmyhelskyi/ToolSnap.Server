@@ -34,6 +34,45 @@ ToolSnap — система обліку інструментів і техні�
 ASP.NET Core 10, Clean Architecture + CQRS (MediatR), FluentValidation, Entity Framework Core 10,
 PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admin SDK.
 
+## Архітектура
+
+Основний API — **модульний моноліт**: користувачі, інструменти, техніка, синхронізація й
+модулі компанії змінюються разом, ділять транзакції та одну модель даних. Розділяти їх
+означало б розподілені транзакції без жодної користі.
+
+Окремими процесами (.NET Worker Service) виносяться лише дві частини, які працюють довго,
+залежать від зовнішнього платного чи ненадійного сервісу і не потрібні для відповіді
+користувачу «тут і зараз»:
+
+- **сервіс сповіщень** — читає чергу `notification_outbox` (шаблон Transactional Outbox),
+  надсилає push через Firebase і повторює невдалі спроби;
+- **сервіс розпізнавання** — бере завдання з черги, звертається до Gemini, зберігає
+  результат, обмежує частоту запитів до платного API і має денний ліміт на компанію.
+
+Вони спілкуються з API через таблиці-черги в тій самій PostgreSQL (`FOR UPDATE SKIP LOCKED`),
+без брокера повідомлень: transactional outbox однаково потрібен, а брокер лише додав би ще
+одну ланку. Кожен процес отримує лише свої секрети й може падати, перезапускатися й
+оновлюватись, не зачіпаючи API. Це не мікросервіси з власними базами, а два фонові процеси
+над спільною базою; міграції робить лише API.
+
+План, контракти, порівняння черг і ризики — [docs/services.md](docs/services.md).
+
+Як це запускається:
+
+- **Локально (як раніше):** лише API. З `BackgroundJobs:InProcess=true` (типово) розсилка
+  сповіщень і обробка черги розпізнавання працюють усередині API — окремі процеси не потрібні.
+- **На одній машині через `docker compose`:** `db`, `api`, `notifications`, `detection`,
+  спільний том `uploads` (сервісу розпізнавання — лише для читання). У compose
+  `BackgroundJobs__InProcess=false`, і цю роботу виконують окремі контейнери. Кожен процес
+  підключається до бази своєю роллю з мінімальними правами й отримує лише свої секрети.
+
+Розпізнавання тепер завжди йде через чергу `detection_jobs`: `POST photos-for-detection/detect/{id}`
+ставить завдання (повторний виклик — те саме, без другого платного запиту), чекає результату
+до 50 с (новий застосунок — `?wait=5`) і повертає або результат у старому форматі, або `202` з
+`jobId`; стан — `GET detection-jobs/{id}`. Денний ліміт на компанію (типово 50) змінює
+розробник застосунку в адмін-панелі. Коли результат готовий, а застосунок його ще не забрав,
+приходить push з переходом на екран підтвердження.
+
 ## Швидкий старт
 
 1. Встановіть .NET SDK 10 і Docker.
@@ -84,6 +123,34 @@ dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-корист
 `Seed:AppDeveloperEmail` і `Seed:AppDeveloperPassword`. Іншим способом ця роль не
 призначається.
 
+### Усе разом у docker compose
+
+```powershell
+Copy-Item .env.example .env      # задайте значення: паролі, JWT_SECRET, ключі шифрування
+docker compose up -d --build
+docker compose ps                # api, notifications, detection — healthy
+```
+
+- Секрети — лише у `.env` (він у `.gitignore`) або змінних середовища; зразок — `.env.example`.
+- Ключ Firebase — файл `deploy/firebase/service-account.json` (або тека з `FIREBASE_KEY_DIR`);
+  без нього сервіс сповіщень працює, але `/health/ready` показує «Firebase не налаштовано».
+- Ролі бази створює `deploy/db/init/01-roles.sh` (лише на новому томі), права на таблиці видає
+  одноразовий сервіс `db-grants` (`deploy/db/grants.sql`) після міграцій API.
+- Перевірка стану: `GET /health/live` і `GET /health/ready` у кожного процесу.
+- Зупинити, не видаляючи дані: `docker compose stop`.
+
+### Фонові сервіси окремо від API (локально)
+
+```powershell
+dotnet run --project src/Workers/ToolSnap.Notifications.Worker   # http://127.0.0.1:5031/health/ready
+dotnet run --project src/Workers/ToolSnap.Detection.Worker       # http://127.0.0.1:5032/health/ready
+```
+
+Секрети кожного — у його User Secrets (`--project src/Workers/...`): рядок підключення,
+`Encryption:Key`, для сповіщень — `Firebase:ServiceAccountPath`, для розпізнавання —
+`GeminiSettings:ApiKey` і `FileStorage:Root` (тека `uploads` API). Щоб API не робив ту саму
+роботу, задайте йому `BackgroundJobs:InProcess=false`.
+
 ### Тести
 
 Інтеграційні тести (`tests/ToolSnap.IntegrationTests`) працюють з окремою базою
@@ -121,8 +188,13 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Po
 - `src/Application/` — CQRS-команди й запити, валідація, правила;
 - `src/Domain/` — сутності та їхні правила;
 - `src/Infrastructure/` — PostgreSQL, міграції EF Core, репозиторії, фонові завдання, Firebase;
+- `src/Detection/` — розпізнавання (Gemini, промпт, обробка черги `detection_jobs`);
+- `src/Workers/` — окремі процеси: `ToolSnap.Notifications.Worker`, `ToolSnap.Detection.Worker`
+  і спільна бібліотека `ToolSnap.Workers.Common` (health-checks, JSON-логи);
+- `deploy/` — ініціалізація ролей бази й права для docker compose, тека ключа Firebase;
 - `tests/` — інтеграційні тести;
-- `docs/` — безпека, офлайн-режим, Firebase, iOS, проєктування модулів.
+- `docs/` — безпека, офлайн-режим, Firebase, iOS, проєктування модулів, фонові сервіси,
+  перевірка UI/UX.
 
 ## Ліцензія
 

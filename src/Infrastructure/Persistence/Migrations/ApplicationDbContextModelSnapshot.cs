@@ -100,6 +100,131 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("detected_tools", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("DailyLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_limit");
+
+                    b.HasKey("CompanyId")
+                        .HasName("pk_company_detection_limits");
+
+                    b.ToTable("company_detection_limits", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.DetectionJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("ContractVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("contract_version");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("ImagesHash")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("images_hash");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("PhotoSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_session_id");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result");
+
+                    b.Property<DateTime?>("ResultSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("result_seen_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(12)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_detection_jobs");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_detection_jobs_company_id");
+
+                    b.HasIndex("ImagesHash")
+                        .HasDatabaseName("ix_detection_jobs_images_hash");
+
+                    b.HasIndex("PhotoSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_detection_jobs_photo_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_detection_jobs_user_id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_detection_jobs_company_id_created_at");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_detection_jobs_status_next_attempt_at");
+
+                    b.ToTable("detection_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.SystemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key")
+                        .HasName("pk_system_settings");
+
+                    b.ToTable("system_settings", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Files.StoredFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -286,6 +411,42 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("location_types", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Modules.CompanyModule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<Guid?>("EnabledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enabled_by");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("module");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_modules");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_company_modules_company_id");
+
+                    b.HasIndex("CompanyId", "Module")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_modules_company_id_module");
+
+                    b.ToTable("company_modules", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Notifications.NotificationOutboxItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -458,6 +619,222 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_photo_sessions_company_id");
 
                     b.ToTable("photo_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Deposit")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("deposit");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rentals");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rentals_company_id");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_rentals_created_by");
+
+                    b.HasIndex("RenterId")
+                        .HasDatabaseName("ix_rentals_renter_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_rentals_status");
+
+                    b.ToTable("rentals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rentals_due_after_start", "due_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("DailyPrice")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("daily_price");
+
+                    b.Property<string>("DamageNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("damage_note");
+
+                    b.Property<DateTime?>("HandedOverAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handed_over_at");
+
+                    b.Property<Guid?>("HandedOverPhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handed_over_photo_file_id");
+
+                    b.Property<bool>("IsDamaged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_damaged");
+
+                    b.Property<Guid>("RentalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rental_id");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<Guid?>("ReturnedPhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("returned_photo_file_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rental_items");
+
+                    b.HasIndex("HandedOverPhotoFileId")
+                        .HasDatabaseName("ix_rental_items_handed_over_photo_file_id");
+
+                    b.HasIndex("RentalId")
+                        .HasDatabaseName("ix_rental_items_rental_id");
+
+                    b.HasIndex("ReturnedPhotoFileId")
+                        .HasDatabaseName("ix_rental_items_returned_photo_file_id");
+
+                    b.HasIndex("ToolId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rental_items_tool_id_open")
+                        .HasFilter("returned_at IS NULL");
+
+                    b.ToTable("rental_items", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("varchar(15)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<Guid>("RentalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rental_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rental_payments");
+
+                    b.HasIndex("PaidAt")
+                        .HasDatabaseName("ix_rental_payments_paid_at");
+
+                    b.HasIndex("RecordedBy")
+                        .HasDatabaseName("ix_rental_payments_recorded_by");
+
+                    b.HasIndex("RentalId")
+                        .HasDatabaseName("ix_rental_payments_rental_id");
+
+                    b.ToTable("rental_payments", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Renter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DocumentNote")
+                        .HasColumnType("text")
+                        .HasColumnName("document_note");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_renters");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_renters_company_id");
+
+                    b.ToTable("renters", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Models.Roles.Role", b =>
@@ -2152,6 +2529,322 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("vehicle_transfers", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_reports");
+
+                    b.HasIndex("ReviewedBy")
+                        .HasDatabaseName("ix_work_reports_reviewed_by");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_work_reports_shift_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_work_reports_status");
+
+                    b.HasIndex("LocationId", "OccurredAt")
+                        .HasDatabaseName("ix_work_reports_location_id_occurred_at");
+
+                    b.HasIndex("UserId", "OccurredAt")
+                        .HasDatabaseName("ix_work_reports_user_id_occurred_at");
+
+                    b.ToTable("work_reports", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_report_comments");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_work_report_comments_author_id");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_work_report_comments_report_id");
+
+                    b.ToTable("work_report_comments", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_report_photos");
+
+                    b.HasIndex("FileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_report_photos_file_id");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_work_report_photos_report_id");
+
+                    b.ToTable("work_report_photos", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportTool", b =>
+                {
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.HasKey("ReportId", "ToolId")
+                        .HasName("pk_work_report_tools");
+
+                    b.HasIndex("ToolId")
+                        .HasDatabaseName("ix_work_report_tools_tool_id");
+
+                    b.ToTable("work_report_tools", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_breaks");
+
+                    b.HasIndex("ShiftId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_breaks_shift_id_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("work_breaks", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double?>("EndLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("end_latitude");
+
+                    b.Property<double?>("EndLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("end_longitude");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("source");
+
+                    b.Property<double?>("StartLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("start_latitude");
+
+                    b.Property<double?>("StartLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("start_longitude");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_shifts");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_work_shifts_location_id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_work_shifts_started_at");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_shifts_user_id_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("UserId", "StartedAt")
+                        .HasDatabaseName("ix_work_shifts_user_id_started_at");
+
+                    b.ToTable("work_shifts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_shifts_ended_after_started", "ended_at IS NULL OR ended_at > started_at");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShiftEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid>("EditedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by");
+
+                    b.Property<DateTime?>("NewEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_ended_at");
+
+                    b.Property<DateTime>("NewStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_started_at");
+
+                    b.Property<DateTime?>("OldEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("old_ended_at");
+
+                    b.Property<DateTime>("OldStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("old_started_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_shift_edits");
+
+                    b.HasIndex("EditedBy")
+                        .HasDatabaseName("ix_work_shift_edits_edited_by");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_work_shift_edits_shift_id");
+
+                    b.ToTable("work_shift_edits", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.DetectedTools.DetectedTool", b =>
                 {
                     b.HasOne("Domain.Models.ToolInfo.Model", "Model")
@@ -2170,6 +2863,40 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_detection_limits_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.DetectionJob", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_companies_company_id");
+
+                    b.HasOne("Domain.Models.PhotoSessions.PhotoSession", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_photo_sessions_photo_session_id");
+
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_detection_jobs_users_user_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Imports.ImportBatch", b =>
@@ -2208,6 +2935,16 @@ namespace Infrastructure.Persistence.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_location_types_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Modules.CompanyModule", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_modules_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Notifications.NotificationOutboxItem", b =>
@@ -2258,6 +2995,96 @@ namespace Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_photo_sessions_companies_company_id");
 
                     b.Navigation("ActionType");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_companies_company_id");
+
+                    b.HasOne("Domain.Models.Users.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_users_created_by");
+
+                    b.HasOne("Domain.Models.Rentals.Renter", "Renter")
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rentals_renters_renter_id");
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Renter");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalItem", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("HandedOverPhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rental_items_files_handed_over_photo_file_id");
+
+                    b.HasOne("Domain.Models.Rentals.Rental", "Rental")
+                        .WithMany("Items")
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_items_rentals_rental_id");
+
+                    b.HasOne("Domain.Models.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnedPhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rental_items_files_returned_photo_file_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_items_tools_tool_id");
+
+                    b.Navigation("Rental");
+
+                    b.Navigation("Tool");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.RentalPayment", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_payments_users_recorded_by");
+
+                    b.HasOne("Domain.Models.Rentals.Rental", "Rental")
+                        .WithMany("Payments")
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rental_payments_rentals_rental_id");
+
+                    b.Navigation("Rental");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Renter", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_renters_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Subscriptions.Payment", b =>
@@ -2876,6 +3703,158 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("ToUser");
                 });
 
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.HasOne("Domain.Models.Locations.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_reports_locations_location_id");
+
+                    b.HasOne("Domain.Models.Users.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_reports_users_reviewed_by");
+
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_work_reports_work_shifts_shift_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_reports_users_user_id");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportComment", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_comments_users_author_id");
+
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Comments")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_comments_work_reports_report_id");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportPhoto", b =>
+                {
+                    b.HasOne("Domain.Models.Files.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_photos_files_file_id");
+
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Photos")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_photos_work_reports_report_id");
+
+                    b.Navigation("File");
+
+                    b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReportTool", b =>
+                {
+                    b.HasOne("Domain.Models.WorkReports.WorkReport", "Report")
+                        .WithMany("Tools")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_tools_work_reports_report_id");
+
+                    b.HasOne("Domain.Models.Tools.Tool", "Tool")
+                        .WithMany()
+                        .HasForeignKey("ToolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_report_tools_tools_tool_id");
+
+                    b.Navigation("Report");
+
+                    b.Navigation("Tool");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkBreak", b =>
+                {
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", "Shift")
+                        .WithMany("Breaks")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_breaks_work_shifts_shift_id");
+
+                    b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.HasOne("Domain.Models.Locations.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shifts_locations_location_id");
+
+                    b.HasOne("Domain.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shifts_users_user_id");
+
+                    b.Navigation("Location");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShiftEdit", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", "Editor")
+                        .WithMany()
+                        .HasForeignKey("EditedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shift_edits_users_edited_by");
+
+                    b.HasOne("Domain.Models.WorkTime.WorkShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_shift_edits_work_shifts_shift_id");
+
+                    b.Navigation("Editor");
+
+                    b.Navigation("Shift");
+                });
+
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
                 {
                     b.Navigation("ToolAssignments");
@@ -2896,6 +3875,13 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("DetectedTools");
 
                     b.Navigation("PhotosForDetection");
+                });
+
+            modelBuilder.Entity("Domain.Models.Rentals.Rental", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Domain.Models.Roles.Role", b =>
@@ -2982,6 +3968,20 @@ namespace Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Domain.Models.Vehicles.VehicleStatus", b =>
                 {
                     b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkReports.WorkReport", b =>
+                {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Photos");
+
+                    b.Navigation("Tools");
+                });
+
+            modelBuilder.Entity("Domain.Models.WorkTime.WorkShift", b =>
+                {
+                    b.Navigation("Breaks");
                 });
 #pragma warning restore 612, 618
         }

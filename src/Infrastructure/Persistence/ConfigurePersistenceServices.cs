@@ -16,13 +16,19 @@ namespace Infrastructure.Persistence;
 
 public static class ConfigurePersistenceServices
 {
-    public static void AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="requireLookupKey">
+    /// <c>false</c> — для окремих сервісів, яким досить <c>Encryption:Key</c> (див. docs/services.md).
+    /// </param>
+    public static void AddPersistenceServices(this IServiceCollection services, IConfiguration configuration,
+        bool requireLookupKey = true)
     {
         var dataSourceBuilder = new NpgsqlDataSourceBuilder(configuration.GetConnectionString("DefaultConnection"));
         dataSourceBuilder.EnableDynamicJson();
         var dataSource = dataSourceBuilder.Build();
 
-        services.AddSingleton(PersonalDataProtector.FromConfiguration(configuration));
+        services.AddSingleton(requireLookupKey
+            ? PersonalDataProtector.FromConfiguration(configuration)
+            : PersonalDataProtector.FromConfigurationLookupOptional(configuration));
         services.AddDbContext<ApplicationDbContext>(options => options
             .UseNpgsql(
                 dataSource,
@@ -46,6 +52,24 @@ public static class ConfigurePersistenceServices
         services.AddScoped<IAdminLoginRepository>(provider => provider.GetRequiredService<AdminLoginRepository>());
         services.AddScoped<SubscriptionRepository>();
         services.AddScoped<ISubscriptionRepository>(provider => provider.GetRequiredService<SubscriptionRepository>());
+        services.AddScoped<WorkShiftRepository>();
+        services.AddScoped<IWorkShiftRepository>(provider => provider.GetRequiredService<WorkShiftRepository>());
+        services.AddScoped<WorkShiftQueries>();
+        services.AddScoped<IWorkShiftQueries>(provider => provider.GetRequiredService<WorkShiftQueries>());
+        services.AddScoped<WorkReportRepository>();
+        services.AddScoped<IWorkReportRepository>(provider => provider.GetRequiredService<WorkReportRepository>());
+        services.AddScoped<WorkReportQueries>();
+        services.AddScoped<IWorkReportQueries>(provider => provider.GetRequiredService<WorkReportQueries>());
+        services.AddScoped<RentalRepository>();
+        services.AddScoped<IRentalRepository>(provider => provider.GetRequiredService<RentalRepository>());
+        services.AddScoped<RentalQueries>();
+        services.AddScoped<IRentalQueries>(provider => provider.GetRequiredService<RentalQueries>());
+        services.AddScoped<CompanyModuleRepository>();
+        services.AddScoped<ICompanyModuleRepository>(provider => provider.GetRequiredService<CompanyModuleRepository>());
+        services.AddScoped<DetectionJobs>();
+        services.AddScoped<IDetectionJobs>(provider => provider.GetRequiredService<DetectionJobs>());
+        services.AddScoped<DetectionLimits>();
+        services.AddScoped<IDetectionLimits>(provider => provider.GetRequiredService<DetectionLimits>());
         services.AddScoped<NotificationOutbox>();
         services.AddScoped<INotificationOutbox>(provider => provider.GetRequiredService<NotificationOutbox>());
         services.AddScoped<SyncActionRepository>();

@@ -1,4 +1,8 @@
+using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
+using Application.Entities.Rentals.Commands;
+using Application.Entities.WorkReports.Commands;
+using Application.Entities.WorkShifts.Commands;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.FuelLogs.Commands;
 using Application.Entities.PhotoForDetections.Commands;
@@ -102,9 +106,66 @@ public class SyncActionExecutor(
                 t => t.Id.Value),
             SyncActionTypes.FuelAdd => await AddFuelAsync(action, occurredAt, userId, ct),
             SyncActionTypes.LiabilityClaim => await SubmitClaimAsync(action, userId, ct),
+            SyncActionTypes.ShiftStart => Result(await sender.Send(new StartWorkShiftCommand
+            {
+                UserId = me,
+                LocationId = data.LocationId ?? Guid.Empty,
+                At = occurredAt,
+                Latitude = data.Latitude,
+                Longitude = data.Longitude,
+                Note = data.Note
+            }, ct), s => s.Id),
+            SyncActionTypes.ShiftEnd => Result(await sender.Send(new EndWorkShiftCommand
+            {
+                UserId = me, At = occurredAt, Latitude = data.Latitude, Longitude = data.Longitude
+            }, ct), s => s.Id),
+            SyncActionTypes.BreakStart or SyncActionTypes.BreakEnd => Result(await sender.Send(
+                new ToggleWorkBreakCommand
+                {
+                    UserId = me, At = occurredAt, Start = action.Type == SyncActionTypes.BreakStart
+                }, ct), s => s.Id),
+            SyncActionTypes.ReportCreate => Result(await sender.Send(new CreateWorkReportCommand
+            {
+                UserId = me,
+                LocationId = data.LocationId ?? Guid.Empty,
+                At = occurredAt,
+                Note = data.Note ?? "",
+                Latitude = data.Latitude,
+                Longitude = data.Longitude,
+                ToolIds = data.ToolIds ?? [],
+                Photos = action.Files
+                    .Where(f => f.Kind == SyncFile.Photo)
+                    .Select(f => new WorkReportPhotoUpload(f.Name, f.ContentType, f.Content))
+                    .ToList()
+            }, ct), r => r.Id),
+            // Коментар до звіту, створеного ще без мережі, знає його лише за попередньою дією.
+            SyncActionTypes.ReportComment => Result(await sender.Send(new CommentWorkReportCommand
+            {
+                ReportId = data.ReportId ?? dependencyResult ?? Guid.Empty,
+                AuthorId = me,
+                Privileged = false,
+                Text = data.Note ?? ""
+            }, ct), r => r.Id),
+            SyncActionTypes.RentalHandover => Result(await sender.Send(new HandOverRentalItemCommand
+            {
+                ItemId = data.RentalItemId ?? Guid.Empty, At = occurredAt, Photo = RentalPhotoOf(action)
+            }, ct), r => r.Id),
+            SyncActionTypes.RentalReturn => Result(await sender.Send(new ReturnRentalItemCommand
+            {
+                ItemId = data.RentalItemId ?? Guid.Empty,
+                At = occurredAt,
+                Damaged = data.Damaged,
+                DamageNote = data.DamageNote,
+                Photo = RentalPhotoOf(action)
+            }, ct), r => r.Id),
             _ => SyncOutcome.Rejected("Сервер не знає такої дії. Оновіть застосунок.")
         };
     }
+
+    private static RentalPhoto? RentalPhotoOf(PhoneAction action) =>
+        action.Files.FirstOrDefault(f => f.Kind == SyncFile.Photo) is { } file
+            ? new RentalPhoto(file.Name, file.ContentType, file.Content)
+            : null;
 
     private async Task<SyncOutcome> TakeToolAsync(
         PhoneAction action, DateTime occurredAt, UserId userId, CancellationToken ct)
@@ -345,6 +406,14 @@ public class SyncActionExecutor(
             SyncActionTypes.VehicleTransferCancel => "Скасувати передачу техніки",
             SyncActionTypes.FuelAdd => $"Заправка {data.Liters} л на {data.Amount} грн",
             SyncActionTypes.LiabilityClaim => "Квитанція про відшкодування",
+            SyncActionTypes.ShiftStart => "Почати зміну",
+            SyncActionTypes.ShiftEnd => "Закінчити зміну",
+            SyncActionTypes.BreakStart => "Почати перерву",
+            SyncActionTypes.BreakEnd => "Закінчити перерву",
+            SyncActionTypes.ReportCreate => $"Фотозвіт ({action.Files.Count} фото)",
+            SyncActionTypes.ReportComment => "Коментар до фотозвіту",
+            SyncActionTypes.RentalHandover => "Видати в оренду",
+            SyncActionTypes.RentalReturn => data.Damaged ? "Прийняти з оренди з пошкодженням" : "Прийняти з оренди",
             _ => action.Type
         };
 
@@ -367,11 +436,12 @@ public class SyncActionExecutor(
             value => SyncOutcome.Applied(id(value)),
             error => error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
                 ? SyncOutcome.Retry()
-                : SyncOutcome.Rejected(Explain(error)));
+                : SyncOutcome.Rejected(error is RuleViolationException ? error.Message : Explain(error)));
 
     private static string Explain(Exception error) => error.GetType().Name switch
     {
         "ToolAlreadyTakenException" => "Інструмент уже взято.",
+        "ToolRentedException" => "Інструмент в оренді в клієнта.",
         "VehicleAlreadyAssignedException" => "Техніку вже взято.",
         "ToolTransferNotPendingException" or "VehicleTransferNotPendingException"
             => "Передачу вже опрацьовано або скасовано.",

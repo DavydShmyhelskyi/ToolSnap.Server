@@ -63,7 +63,7 @@ namespace Api.Controllers
                     card.PerDay.Select(d => new StatsDayDto(d.Day, d.Takes, d.Returns)).ToList()));
         }
 
-        private static StatsPeriod? Period(DateOnly? from, DateOnly? to)
+        internal static StatsPeriod? Period(DateOnly? from, DateOnly? to)
         {
             var end = (to ?? DateOnly.FromDateTime(DateTime.UtcNow)).AddDays(1);
             var start = from ?? end.AddDays(-30);

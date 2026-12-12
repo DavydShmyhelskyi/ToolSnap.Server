@@ -1,0 +1,131 @@
+# ToolSnap на одній машині: база, API, сервіс сповіщень і сервіс розпізнавання.
+# Секрети — лише зі змінних середовища (файл .env поруч, поза git; зразок — .env.example).
+#
+#   cp .env.example .env      # заповнити значення
+#   docker compose up -d --build
+#   docker compose ps         # api, notifications і detection мають стати healthy
+#
+# Міграції й початкові дані робить лише API; сервіси чекають, поки схема стане актуальною.
+
+name: toolsnap
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD у .env}
+      POSTGRES_DB: ${POSTGRES_DB:-toolsnap}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?задайте API_DB_PASSWORD у .env}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?задайте NOTIFICATIONS_DB_PASSWORD у .env}
+      DETECTION_DB_PASSWORD: ${DETECTION_DB_PASSWORD:?задайте DETECTION_DB_PASSWORD у .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_api;Password=${API_DB_PASSWORD}
+      Jwt__Secret: ${JWT_SECRET:?задайте JWT_SECRET у .env}
+      Encryption__Key: ${ENCRYPTION_KEY:?задайте ENCRYPTION_KEY у .env}
+      Encryption__LookupKey: ${ENCRYPTION_LOOKUP_KEY:?задайте ENCRYPTION_LOOKUP_KEY у .env}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-admin@toolsnap.local}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+      Cors__AdminOrigins__0: ${ADMIN_ORIGIN:-}
+      # Доставку сповіщень і розпізнавання роблять окремі сервіси; ключ Gemini API не потрібен.
+      BackgroundJobs__InProcess: "false"
+      FileStorage__Root: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "${API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "dotnet", "Api.dll", "--health-check"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  # Одноразово: права сервісів на таблиці, коли API вже застосував міграції.
+  db-grants:
+    image: postgres:16
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-toolsnap}
+    volumes:
+      - ./deploy/db/grants.sql:/grants.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/grants.sql"]
+    restart: "no"
+
+  notifications:
+    build:
+      context: .
+      dockerfile: src/Workers/ToolSnap.Notifications.Worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_notifications;Password=${NOTIFICATIONS_DB_PASSWORD}
+      # Лише ключ шифрування (розшифрувати FID); ключ пошуку цьому сервісу не потрібен.
+      Encryption__Key: ${ENCRYPTION_KEY}
+      Firebase__ServiceAccountPath: /run/firebase/service-account.json
+    volumes:
+      - ${FIREBASE_KEY_DIR:-./deploy/firebase}:/run/firebase:ro
+    healthcheck:
+      test: ["CMD", "dotnet", "ToolSnap.Notifications.Worker.dll", "--health-check"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  detection:
+    build:
+      context: .
+      dockerfile: src/Workers/ToolSnap.Detection.Worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_detection;Password=${DETECTION_DB_PASSWORD}
+      # Персональних даних сервіс не читає, але контекст бази вимагає ключ шифрування.
+      Encryption__Key: ${ENCRYPTION_KEY}
+      GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}
+      GeminiSettings__TimeoutSeconds: ${GEMINI_TIMEOUT_SECONDS:-120}
+      # Одночасні розпізнавання: усього в сервісі й від однієї компанії (docs/services.md).
+      Detection__MaxConcurrency: ${DETECTION_MAX_CONCURRENCY:-4}
+      Detection__MaxConcurrencyPerCompany: ${DETECTION_MAX_CONCURRENCY_PER_COMPANY:-2}
+      FileStorage__Root: /data/uploads
+    volumes:
+      # Фото — лише для читання.
+      - uploads:/data/uploads:ro
+    healthcheck:
+      test: ["CMD", "dotnet", "ToolSnap.Detection.Worker.dll", "--health-check"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  db-data:
+  uploads:

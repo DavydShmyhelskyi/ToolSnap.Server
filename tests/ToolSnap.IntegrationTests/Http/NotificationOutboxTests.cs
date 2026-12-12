@@ -172,4 +172,66 @@ public class NotificationOutboxTests(ApiFactory factory)
         Assert.Equal("fid-late", Assert.Single(setup.Push.Sent.Where(s => s.Device == "fid-late")
             .TakeLast(1)).Device);
     }
+
+    /// <summary>Push, що відповідає повільно: обидва споживачі встигають почати прохід.</summary>
+    private sealed class SlowPush : INotificationService
+    {
+        private int _count;
+        public int Count => _count;
+
+        public async Task<PushOutcome> SendPushAsync(string deviceId, PushMessage message, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _count);
+            await Task.Delay(300, cancellationToken);
+            return PushOutcome.Delivered;
+        }
+    }
+
+    [Fact]
+    public async Task Two_dispatchers_running_at_once_send_each_notification_once()
+    {
+        var setup = await NewAsync(PushOutcome.Delivered);
+        var push = new SlowPush();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddScoped<INotificationService>(_ => push)));
+        var keys = Enumerable.Range(0, 5).Select(i => $"pair:{i}:{Guid.NewGuid():N}").ToList();
+        foreach (var key in keys)
+            await EnqueueAsync(setup with { Host = host }, key);
+
+        NotificationDispatcherJob Dispatcher() => new(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance);
+        var results = await Task.WhenAll(
+            Dispatcher().RunAsync(CancellationToken.None),
+            Dispatcher().RunAsync(CancellationToken.None));
+
+        Assert.Equal(keys.Count, results.Sum());
+        Assert.Equal(keys.Count, push.Count);
+        foreach (var key in keys)
+            Assert.Equal(OutboxStatuses.Sent, (await ItemAsync(setup, key)).Status);
+    }
+
+    [Fact]
+    public async Task A_claimed_item_is_taken_by_another_dispatcher_after_the_lease_expires()
+    {
+        var setup = await NewAsync(PushOutcome.Delivered);
+        var key = $"lease:{Guid.NewGuid():N}";
+        await EnqueueAsync(setup, key);
+        var clock = DateTime.UtcNow;
+
+        // «Процес» захопив запис і впав, не обробивши його.
+        using (var scope = setup.Host.Services.CreateScope())
+        {
+            var claimed = await scope.ServiceProvider.GetRequiredService<INotificationOutbox>()
+                .ClaimDueAsync(clock, 50, NotificationDispatcherJob.Lease, CancellationToken.None);
+            Assert.Contains(claimed, x => x.DedupKey == key);
+        }
+
+        var duringLease = await setup.Dispatcher.RunAsync(CancellationToken.None, clock.AddSeconds(30));
+        var sentDuringLease = setup.Push.Sent.Count(s => s.Device == setup.Device);
+        await setup.Dispatcher.RunAsync(CancellationToken.None, clock + NotificationDispatcherJob.Lease + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(0, sentDuringLease);
+        Assert.Equal(OutboxStatuses.Sent, (await ItemAsync(setup, key)).Status);
+        Assert.Single(setup.Push.Sent, s => s.Device == setup.Device);
+    }
 }

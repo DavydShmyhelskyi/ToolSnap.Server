@@ -30,6 +30,7 @@ namespace Api.Controllers
         SyncSnapshotBuilder snapshot,
         ICurrentTenant tenant,
         ISubscriptionAccess subscription,
+        IModuleAccess modules,
         SubscriptionSettings subscriptionSettings) : ControllerBase
     {
         private const int MaxActions = 50;
@@ -67,7 +68,8 @@ namespace Api.Controllers
 
             var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
             return Ok(new SyncResponseDto(cursor, since is null, results, changed, deleted,
-                SubscriptionDto.From(status, subscriptionSettings)));
+                SubscriptionDto.From(status, subscriptionSettings,
+                    await modules.EnabledAsync(tenant.CompanyId, cancellationToken))));
         }
 
         /// <summary>Черга вимкненого пристрою: приймається на перегляд, не виконується.</summary>

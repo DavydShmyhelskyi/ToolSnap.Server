@@ -24,6 +24,21 @@ public partial class ApplicationDbContext
     public DbSet<Domain.Models.Subscriptions.Subscription> Subscriptions { get; set; }
     public DbSet<Domain.Models.Users.AdminLoginRequest> AdminLoginRequests { get; set; }
     public DbSet<Domain.Models.Subscriptions.Payment> Payments { get; set; }
+    public DbSet<Domain.Models.Modules.CompanyModule> CompanyModules { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkShift> WorkShifts { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkBreak> WorkBreaks { get; set; }
+    public DbSet<Domain.Models.WorkTime.WorkShiftEdit> WorkShiftEdits { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReport> WorkReports { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportPhoto> WorkReportPhotos { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportTool> WorkReportTools { get; set; }
+    public DbSet<Domain.Models.WorkReports.WorkReportComment> WorkReportComments { get; set; }
+    public DbSet<Domain.Models.Rentals.Renter> Renters { get; set; }
+    public DbSet<Domain.Models.Rentals.Rental> Rentals { get; set; }
+    public DbSet<Domain.Models.Rentals.RentalItem> RentalItems { get; set; }
+    public DbSet<Domain.Models.Rentals.RentalPayment> RentalPayments { get; set; }
+    public DbSet<Domain.Models.Detection.DetectionJob> DetectionJobs { get; set; }
+    public DbSet<Domain.Models.Detection.CompanyDetectionLimit> CompanyDetectionLimits { get; set; }
+    public DbSet<Domain.Models.Detection.SystemSetting> SystemSettings { get; set; }
 
     private void RecordSyncChanges()
     {
@@ -91,6 +106,26 @@ public partial class ApplicationDbContext
                 break;
             case Location location:
                 yield return (SyncSectionNames.Locations, location.Id.Value);
+                break;
+            case Domain.Models.WorkTime.WorkShift shift:
+                yield return (SyncSectionNames.WorkShifts, shift.Id);
+                break;
+            case Domain.Models.WorkTime.WorkBreak pause:
+                yield return (SyncSectionNames.WorkShifts, pause.ShiftId);
+                break;
+            case Domain.Models.WorkReports.WorkReport report:
+                yield return (SyncSectionNames.WorkReports, report.Id);
+                break;
+            case Domain.Models.WorkReports.WorkReportComment comment:
+                yield return (SyncSectionNames.WorkReports, comment.ReportId);
+                break;
+            case Domain.Models.Rentals.Rental rental:
+                yield return (SyncSectionNames.Rentals, rental.Id);
+                break;
+            case Domain.Models.Rentals.RentalItem item:
+                yield return (SyncSectionNames.Rentals, item.RentalId);
+                // Чи вільний інструмент — частина його картки на телефоні.
+                yield return (SyncSectionNames.Tools, item.ToolId.Value);
                 break;
             case User user:
                 yield return (SyncSectionNames.Users, user.Id.Value);

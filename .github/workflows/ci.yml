@@ -33,3 +33,17 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release --blame-hang-timeout 300s
+
+  # Образи для docker compose: лише збірка, без публікації в реєстр.
+  docker-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Перевірка docker-compose.yml (зі зразком .env)
+        run: docker compose --env-file .env.example config --quiet
+      - name: Образ API
+        run: docker build -f src/Api/Dockerfile -t toolsnap-api:ci .
+      - name: Образ сервісу сповіщень
+        run: docker build -f src/Workers/ToolSnap.Notifications.Worker/Dockerfile -t toolsnap-notifications:ci .
+      - name: Образ сервісу розпізнавання
+        run: docker build -f src/Workers/ToolSnap.Detection.Worker/Dockerfile -t toolsnap-detection:ci .

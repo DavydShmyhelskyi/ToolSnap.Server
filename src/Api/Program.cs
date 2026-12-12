@@ -1,12 +1,16 @@
 using System.Text;
 using Api.Modules;
 using Api.Security;
-using Api.Services.GemeniAiService;
 using Application;
 using Application.Common.Settings;
 using Infrastructure;
+using ToolSnap.Detection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+
+// Healthcheck у docker compose: процес лише опитує сам себе й виходить.
+if (await HealthModule.TryRunHealthProbeAsync(args) is { } probe)
+    return probe;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -54,7 +58,11 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddHttpClient<GeminiService>();
+builder.Services.AddDetection(builder.Configuration);
+// Як і розсилка: черга розпізнавання обробляється в API, якщо немає окремого сервісу.
+if (ConfigureInfrastructureServices.BackgroundJobsInProcess(builder.Configuration))
+    builder.Services.AddDetectionProcessor();
+builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();
 
@@ -100,7 +108,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapApiHealth();
 
 app.Run();
+return 0;
 
 public partial class Program { }

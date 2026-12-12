@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Application.Common;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -101,7 +101,7 @@ public class ReviewAdminLoginCommandHandler(
         ReviewAdminLoginCommand command, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } userId
-            || currentUser.Role is not (RoleNames.Owner or RoleNames.Admin))
+            || currentUser.Role is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
             return new AdminLoginForbiddenException("Підтверджувати вхід може лише замовник чи адміністратор.");
 
         var now = DateTime.UtcNow;
@@ -173,10 +173,12 @@ public class CompleteAdminLoginCommandHandler(
             return new AdminLoginDeniedException();
 
         var role = (await roles.GetByIdAsync(user.RoleId, cancellationToken)).MatchUnsafe(r => r.Title, () => null);
-        if (role is not (RoleNames.Owner or RoleNames.Admin))
-            return new AdminLoginForbiddenException("Панель лише для замовника й адміністратора.");
+        if (role is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
+            return new AdminLoginForbiddenException("Панель лише для замовника, адміністратора й розробника застосунку.");
 
-        if ((await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
+        // Розробник застосунку — службова компанія без підписки (див. SubscriptionFilter).
+        if (role != RoleNames.AppDeveloper
+            && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
             return new AdminLoginSubscriptionException();
 
         request.Consume();

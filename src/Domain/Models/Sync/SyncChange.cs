@@ -19,6 +19,9 @@ public static class SyncSectionNames
     public const string VehicleAssignments = "vehicleAssignments";
     public const string VehicleTransfers = "vehicleTransfers";
     public const string FuelLogs = "fuelLogs";
+    public const string WorkShifts = "workShifts";
+    public const string WorkReports = "workReports";
+    public const string Rentals = "rentals";
 }
 
 /// <summary>
