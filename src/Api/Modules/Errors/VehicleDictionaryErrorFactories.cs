@@ -9,7 +9,7 @@ namespace Api.Modules.Errors;
 public static class VehicleBrandErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleBrandException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -25,7 +25,7 @@ public static class VehicleBrandErrorFactory
 public static class VehicleStatusErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleStatusException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -41,7 +41,7 @@ public static class VehicleStatusErrorFactory
 public static class VehicleCategoryErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleCategoryException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -57,7 +57,7 @@ public static class VehicleCategoryErrorFactory
 public static class VehicleDocumentTypeErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleDocumentTypeException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

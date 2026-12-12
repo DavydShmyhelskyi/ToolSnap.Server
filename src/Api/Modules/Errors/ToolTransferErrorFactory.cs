@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class ToolTransferErrorFactory
 {
     public static ObjectResult ToObjectResult(this ToolTransferException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

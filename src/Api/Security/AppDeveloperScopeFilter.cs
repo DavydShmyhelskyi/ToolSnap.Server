@@ -16,7 +16,7 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
 {
     /// <summary>Маршрути (шаблони), відкриті розробнику застосунку.</summary>
     [GeneratedRegex(
-        "^(auth|system|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
+        "^(auth|system|translations|languages|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
         @"|^users/\{[^}]+\}/(change-password|fcm-token)$")]
     public static partial Regex AllowedRoutes();
 

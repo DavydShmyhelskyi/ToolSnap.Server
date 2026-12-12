@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class LocationErrorFactory
 {
     public static ObjectResult ToObjectResult(this LocationException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

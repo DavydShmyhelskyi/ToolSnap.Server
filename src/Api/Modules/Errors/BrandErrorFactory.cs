@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class BrandErrorFactory
 {
     public static ObjectResult ToObjectResult(this BrandException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

@@ -1,3 +1,4 @@
+using Api.Modules.Errors;
 using Api.DTOs;
 using Api.Security;
 using Application.Common.Exceptions;
@@ -89,7 +90,7 @@ namespace Api.Controllers
 
             return await result.MatchAsync<ActionResult<WorkShiftDto>>(
                 async _ => Ok(WorkShiftDto.FromDomain((await queries.GetAsync(id, cancellationToken))!)),
-                error => error is RecordNotFoundException ? NotFound(error.Message) : BadRequest(error.Message));
+                error => error is RecordNotFoundException ? NotFound(ApiError.From(error)) : BadRequest(ApiError.From(error)));
         }
 
         /// <summary>Табель за період: години по працівниках і днях.</summary>

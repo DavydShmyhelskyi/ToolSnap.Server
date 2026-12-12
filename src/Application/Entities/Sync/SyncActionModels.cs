@@ -106,4 +106,5 @@ public record SyncActionResult(
     string Status,
     string? Error = null,
     string? HolderName = null,
-    DateTime? HolderSince = null);
+    DateTime? HolderSince = null,
+    string? Code = null);

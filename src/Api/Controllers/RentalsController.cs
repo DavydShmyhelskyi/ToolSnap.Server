@@ -1,3 +1,4 @@
+using Api.Modules.Errors;
 using Api.DTOs;
 using Api.Security;
 using Application.Common.Exceptions;
@@ -214,7 +215,7 @@ namespace Api.Controllers
                 Refuse);
 
         private ActionResult<RentalDto> Refuse(RuleViolationException error) =>
-            error is RecordNotFoundException ? NotFound(error.Message) : BadRequest(error.Message);
+            error is RecordNotFoundException ? NotFound(ApiError.From(error)) : BadRequest(ApiError.From(error));
     }
 
     /// <summary>Клієнти оренди (не користувачі системи).</summary>
@@ -241,7 +242,7 @@ namespace Api.Controllers
             }, cancellationToken);
             return result.Match<ActionResult<RenterDto>>(
                 renter => Ok(RenterDto.FromDomain(renter)),
-                error => BadRequest(error.Message));
+                error => BadRequest(ApiError.From(error)));
         }
     }
 }

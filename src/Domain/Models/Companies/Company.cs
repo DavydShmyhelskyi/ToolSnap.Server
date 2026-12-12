@@ -9,6 +9,9 @@ namespace Domain.Models.Companies
         public string Name { get; private set; }
         public DateTime CreatedAt { get; }
 
+        /// <summary>Мова за замовчуванням для працівників компанії.</summary>
+        public string LanguageCode { get; set; } = "uk";
+
         private Company(Guid id, string name, DateTime createdAt)
         {
             Id = id;

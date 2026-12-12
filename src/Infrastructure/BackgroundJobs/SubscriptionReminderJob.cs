@@ -2,6 +2,8 @@ using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Settings;
+using Application.Common.Interfaces.Services;
+using Application.Common.Localization;
 using Domain.Models.Roles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -59,12 +61,14 @@ namespace Infrastructure.BackgroundJobs
                 if (now < first) continue;
 
                 var slot = (int)((now - first).TotalDays / Math.Max(settings.ReminderEveryDays, 1));
-                var (title, body) = Text(settings, subscription.ActiveUntil, now, zone);
 
                 foreach (var owner in (await users.GetAllAsync(cancellationToken))
                              .Where(u => u.CompanyId == subscription.CompanyId && u.IsActive
                                          && u.Role?.Title == RoleNames.Owner))
                 {
+                    var language = await scope.ServiceProvider.GetRequiredService<IUserLanguage>()
+                        .OfAsync(owner.Id, cancellationToken);
+                    var (title, body) = Text(settings, subscription.ActiveUntil, now, zone, language);
                     if (await outbox.EnqueueAsync(
                             owner.Id, "subscription",
                             $"subscription:{subscription.CompanyId:N}:{subscription.ActiveUntil:yyyyMMdd}:{slot}",
@@ -79,9 +83,19 @@ namespace Infrastructure.BackgroundJobs
         }
 
         public static (string Title, string Body) Text(
-            SubscriptionSettings settings, DateTime until, DateTime now, TimeZoneInfo zone)
+            SubscriptionSettings settings, DateTime until, DateTime now, TimeZoneInfo zone, string? language = null)
         {
             var graceEnds = until.AddDays(settings.GraceDays);
+            var english = NotificationTexts.IsEnglish(language);
+            if (english)
+                return now <= until
+                    ? ("Your subscription ends soon",
+                        $"Paid until {NotificationTime.FormatDate(until, zone)}. Renew to keep everything as is.")
+                    : now <= graceEnds
+                        ? ("Your subscription has ended",
+                            $"Everything works fully for one more month, until {NotificationTime.FormatDate(graceEnds, zone)}. Then access will be limited.")
+                        : ("Access is limited",
+                            "The subscription is not paid. Viewing and returning tools work, new check-outs need payment.");
             if (now <= until)
                 return ("Підписка скоро закінчується",
                     $"Оплачено до {NotificationTime.FormatDate(until, zone)}. Продовжіть, щоб нічого не змінилось.");

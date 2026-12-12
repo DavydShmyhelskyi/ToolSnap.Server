@@ -35,6 +35,13 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("timezone('utc', now())");
 
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("varchar(5)")
+                        .HasDefaultValue("uk")
+                        .HasColumnName("language_code");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("varchar(255)")
@@ -474,6 +481,73 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_import_batches_company_id_type_file_hash");
 
                     b.ToTable("import_batches", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Localization.Language", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("varchar(5)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("pk_languages");
+
+                    b.ToTable("languages", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "uk",
+                            Name = "Українська"
+                        },
+                        new
+                        {
+                            Code = "en",
+                            Name = "English"
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.Localization.Translation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasColumnType("varchar(5)")
+                        .HasColumnName("language_code");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_translations");
+
+                    b.HasIndex("LanguageCode", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_translations_language_code_key");
+
+                    b.ToTable("translations", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>
@@ -1875,6 +1949,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AccentColor")
+                        .HasColumnType("varchar(7)")
+                        .HasColumnName("accent_color");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -1910,6 +1988,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<string>("LanguageCode")
+                        .HasColumnType("varchar(5)")
+                        .HasColumnName("language_code");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision")
                         .HasColumnName("latitude");
@@ -1944,6 +2026,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
+
+                    b.Property<string>("Theme")
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("theme");
 
                     b.Property<string>("Username")
                         .HasColumnType("varchar(32)")
@@ -3107,6 +3193,16 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_import_batches_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Localization.Translation", b =>
+                {
+                    b.HasOne("Domain.Models.Localization.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_translations_languages_language_code");
                 });
 
             modelBuilder.Entity("Domain.Models.Locations.Location", b =>

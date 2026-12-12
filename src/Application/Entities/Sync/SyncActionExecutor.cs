@@ -1,5 +1,6 @@
 using Application.Common.Availability;
 using Application.Common.Evidence;
+using Application.Common.Localization;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Rentals.Commands;
@@ -32,7 +33,8 @@ public record SyncOutcome(
     string? Error = null,
     Guid? ResultId = null,
     string? HolderName = null,
-    DateTime? HolderSince = null)
+    DateTime? HolderSince = null,
+    string? Code = null)
 {
     public static SyncOutcome Applied(Guid? resultId = null) => new(SyncStatuses.Applied, ResultId: resultId);
     public static SyncOutcome Rejected(string error) => new(SyncStatuses.Rejected, error);
@@ -192,7 +194,7 @@ public class SyncActionExecutor(
             return SyncOutcome.Rejected("Локацію не знайдено.");
 
         if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
-            return SyncOutcome.Rejected(MissingPhoto);
+            return NoPhoto;
 
         var detected = await DetectedToolAsync(action, tool, userId, "take", ct);
         if (detected is null)
@@ -228,7 +230,7 @@ public class SyncActionExecutor(
             return SyncOutcome.Rejected("Опишіть пошкодження інструмента.");
 
         if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
-            return SyncOutcome.Rejected(MissingPhoto);
+            return NoPhoto;
 
         var detected = await DetectedToolAsync(action, tool, userId, "return", ct);
         if (detected is null)
@@ -262,6 +264,7 @@ public class SyncActionExecutor(
     }
 
     private const string MissingPhoto = "Додайте фото: без нього дію не приймаємо.";
+    private static SyncOutcome NoPhoto => SyncOutcome.Rejected(MissingPhoto) with { Code = "photo_required" };
 
     private static bool HasEvidencePhotos(PhoneAction action) =>
         action.Files.Any(f => SyncFile.Evidence.Contains(f.Kind));
@@ -347,7 +350,7 @@ public class SyncActionExecutor(
         Func<ActionEvidenceInput, Task<SyncOutcome>> accept, CancellationToken ct)
     {
         if (action.Data.PhotoSessionId is null && !HasEvidencePhotos(action))
-            return SyncOutcome.Rejected(MissingPhoto);
+            return NoPhoto;
 
         var session = await SessionAsync(action, userId, actionTitle, ct);
         return session is null
@@ -364,7 +367,7 @@ public class SyncActionExecutor(
         if (active is not null)
             return await TakenByAsync("Техніку вже взято.", active.UserId, active.TakenAt, ct);
         if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
-            return SyncOutcome.Rejected(MissingPhoto);
+            return NoPhoto;
 
         var session = await SessionAsync(action, userId, "take", ct);
         if (session is null)
@@ -390,7 +393,7 @@ public class SyncActionExecutor(
         if (active is null || active.UserId != userId)
             return SyncOutcome.Rejected("Техніка вже не числиться за вами.");
         if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
-            return SyncOutcome.Rejected(MissingPhoto);
+            return NoPhoto;
 
         var session = await SessionAsync(action, userId, "return", ct);
         if (session is null)
@@ -515,7 +518,7 @@ public class SyncActionExecutor(
                 ? SyncOutcome.Retry()
                 : SyncOutcome.Rejected(error is RuleViolationException
                     || error.GetType().Name.EndsWith("EvidenceException", StringComparison.Ordinal)
-                        ? error.Message : Explain(error)));
+                        ? error.Message : Explain(error)) with { Code = ErrorCodes.Of(error).Code });
 
     private static string Explain(Exception error) => error.GetType().Name switch
     {

@@ -174,6 +174,9 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         "POST auth/profile/photo", "POST users", "POST photo-sessions",
         // Чужі позначки й докази перевіряє EvidenceTests.
         "PATCH attention-flags/{}/review", "GET attention-flags/evidence/{}/{}",
+        // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).
+        "GET translations/{}", "PUT translations/{}", "DELETE translations/{}", "PUT auth/preferences",
+        "PUT auth/company-language",
         // Чужі ідентифікатори в синхронізації та проблеми чужої компанії перевіряє SyncTests.
         "POST sync", "POST sync/review", "POST subscription/pay",
         // Запити входу в панель не належать компанії, поки їх не підтвердить користувач; перевіряє AdminLoginTests.

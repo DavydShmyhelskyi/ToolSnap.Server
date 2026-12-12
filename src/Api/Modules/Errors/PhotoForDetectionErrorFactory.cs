@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class PhotoForDetectionErrorFactory
 {
     public static ObjectResult ToObjectResult(this PhotoForDetectionException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

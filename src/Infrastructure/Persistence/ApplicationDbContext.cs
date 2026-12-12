@@ -88,6 +88,8 @@ public partial class ApplicationDbContext(
     public bool TenantIsolationDisabled => currentTenant.IsolationDisabled;
 
     public DbSet<Company> Companies { get; set; }
+    public DbSet<Domain.Models.Localization.Language> Languages { get; set; }
+    public DbSet<Domain.Models.Localization.Translation> Translations { get; set; }
     public DbSet<StoredFile> Files { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Location> Locations { get; set; }

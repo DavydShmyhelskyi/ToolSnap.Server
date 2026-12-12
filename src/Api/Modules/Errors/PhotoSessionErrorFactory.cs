@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class PhotoSessionErrorFactory
 {
     public static ObjectResult ToObjectResult(this PhotoSessionException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

@@ -10,6 +10,7 @@ public class CompanyConfiguration : IEntityTypeConfiguration<Company>
     public void Configure(EntityTypeBuilder<Company> builder)
     {
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.LanguageCode).HasColumnType("varchar(5)").HasDefaultValue("uk").IsRequired();
 
         builder.Property(x => x.Name)
             .HasColumnType("varchar(255)")
