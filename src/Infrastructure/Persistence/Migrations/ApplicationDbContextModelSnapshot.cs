@@ -1091,6 +1091,19 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_user_id");
+
                     b.Property<string>("DamageNote")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -1150,6 +1163,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_tool_assignments");
+
+                    b.HasIndex("CancelledByUserId")
+                        .HasDatabaseName("ix_tool_assignments_cancelled_by_user_id");
 
                     b.HasIndex("DamagePhotoFileId")
                         .HasDatabaseName("ix_tool_assignments_damage_photo_file_id");
@@ -1395,7 +1411,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "ToolAssignmentId" }, "ix_tool_liabilities_assignment_open")
                         .IsUnique()
                         .HasDatabaseName("ix_tool_liabilities_assignment_open")
-                        .HasFilter("closed_at IS NULL");
+                        .HasFilter("closed_at IS NULL AND status = 0");
 
                     b.HasIndex(new[] { "Status" }, "ix_tool_liabilities_debt_open")
                         .HasDatabaseName("ix_tool_liabilities_debt_open")
@@ -3136,6 +3152,12 @@ namespace Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Domain.Models.ToolAssignments.ToolAssignment", b =>
                 {
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tool_assignments_users_cancelled_by_user_id");
+
                     b.HasOne("Domain.Models.Files.StoredFile", "DamagePhoto")
                         .WithMany()
                         .HasForeignKey("DamagePhotoFileId")

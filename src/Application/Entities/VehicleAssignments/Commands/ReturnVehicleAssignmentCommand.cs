@@ -19,7 +19,8 @@ namespace Application.Entities.VehicleAssignments.Commands
     public class ReturnVehicleAssignmentCommandHandler(
         IVehicleOperationQueries operationQueries,
         IVehicleAssignmentRepository repository,
-        ILocationsQueries locationsQueries)
+        ILocationsQueries locationsQueries,
+        IVehicleTransferRepository transferRepository)
         : IRequestHandler<ReturnVehicleAssignmentCommand, Either<VehicleAssignmentException, VehicleAssignment>>
     {
         public async Task<Either<VehicleAssignmentException, VehicleAssignment>> Handle(
@@ -50,7 +51,10 @@ namespace Application.Entities.VehicleAssignments.Commands
             try
             {
                 entity.Return(locationId, at);
-                return await repository.UpdateAsync(entity, cancellationToken);
+                var result = await repository.UpdateAsync(entity, cancellationToken);
+                // Запит на передачу, що чекає відповіді, без закріплення не має сенсу.
+                await transferRepository.CancelForAssignmentAsync(entity.Id, cancellationToken);
+                return result;
             }
             catch (Exception ex)
             {

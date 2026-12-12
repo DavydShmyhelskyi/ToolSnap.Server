@@ -35,6 +35,7 @@ namespace Application.Entities.ToolAssignments.Commands
         IDetectedToolQueries detectedToolQueries,
         IToolAssignmentsRepository repository,
         IToolLiabilityRepository liabilityRepository,
+        IToolTransferRepository pendingTransfers,
         IApplicationDbContext dbContext)
         : IRequestHandler<ReturnToolAssignmentsCommand, Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
@@ -56,6 +57,10 @@ namespace Application.Entities.ToolAssignments.Commands
                     return new ToolAssignmentNotFoundException(toolAssignmentId);
 
                 var toolAssignment = toolAssignmentOpt.Match(a => a, () => throw new InvalidOperationException());
+
+                // Перевіряємо всі позиції до того, як змінити першу: пакет або весь, або ніяк.
+                if (toolAssignment.ReturnedAt is not null)
+                    return new ToolAssignmentAlreadyReturnedException(toolAssignmentId);
 
                 var location = await locationsQueries.GetByIdAsync(locationId, cancellationToken);
                 if (location.IsNone)
@@ -79,6 +84,8 @@ namespace Application.Entities.ToolAssignments.Commands
 
                 foreach (var assignmentId in assignmentIds)
                 {
+                    await pendingTransfers.CancelForAssignmentAsync(assignmentId, cancellationToken);
+
                     var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(assignmentId, cancellationToken);
                     await liabilityOpt.IfSomeAsync(async liability =>
                     {

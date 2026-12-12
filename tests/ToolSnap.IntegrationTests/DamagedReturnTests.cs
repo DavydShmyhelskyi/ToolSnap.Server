@@ -58,6 +58,7 @@ public sealed class DamagedReturnTests : DbTestBase
         new DetectedToolQueries(Context),
         new ToolAssignmentsRepository(Context),
         new ToolLiabilityRepository(Context),
+        new ToolTransferRepository(Context),
         new NoTransaction());
 
     private AttachToolAssignmentDamagePhotoCommandHandler PhotoHandler(IFileStorage storage) => new(

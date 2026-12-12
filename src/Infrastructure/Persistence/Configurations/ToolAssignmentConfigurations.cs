@@ -88,6 +88,16 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
         builder.Property(x => x.ReminderSentAt)
             .HasConversion(new DateTimeUtcConverter());
 
+        builder.Property(x => x.CancelledAt)
+            .HasConversion(new DateTimeUtcConverter());
+        builder.Property(x => x.CancelledByUserId)
+            .HasConversion(x => x!.Value, x => new UserId(x));
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.CancelledByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Property(x => x.CancelReason).HasMaxLength(1000);
+
         builder.Ignore(x => x.IsOverdue);
 
         // Partial indexes for the hot "active assignment" predicates. The plain

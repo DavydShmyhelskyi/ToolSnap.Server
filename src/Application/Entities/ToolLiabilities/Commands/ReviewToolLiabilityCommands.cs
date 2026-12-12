@@ -156,7 +156,7 @@ namespace Application.Entities.ToolLiabilities.Commands
 
             // «На руках» та історію повернень/передач видаляти не можна.
             if (entity.Status is ToolLiabilityStatus.Open or ToolLiabilityStatus.Returned
-                or ToolLiabilityStatus.Transferred)
+                or ToolLiabilityStatus.Transferred or ToolLiabilityStatus.Cancelled)
                 return new ToolLiabilityNotEditableException(id);
 
             try

@@ -25,6 +25,10 @@ namespace Application.Entities.ToolAssignments.Exceptions
     public class ToolRentedException()
         : ToolAssignmentException(ToolAssignmentId.Empty(), "Інструмент в оренді в клієнта.");
 
+    /// <summary>Інструмент втрачено або він на обслуговуванні.</summary>
+    public class ToolUnavailableException(ToolId toolId)
+        : ToolAssignmentException(ToolAssignmentId.Empty(), $"Інструмент '{toolId}' втрачено або він на обслуговуванні.");
+
     public class UnhandledToolAssignmentException(ToolAssignmentId id, Exception? innerException = null)
         : ToolAssignmentException(id, "Unexpected error occured", innerException);
 

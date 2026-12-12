@@ -31,6 +31,9 @@ namespace Application.Entities.VehicleTransfers.Exceptions
     public class UserNotFoundForTransferException(UserId userId)
         : VehicleTransferException(VehicleTransferId.Empty(), $"User '{userId}' was not found.");
 
+    public class VehicleTransferAssignmentClosedException(VehicleTransferId id)
+        : VehicleTransferException(id, "Техніку вже повернуто: прийняти передачу не можна.");
+
     public class UnhandledVehicleTransferException(VehicleTransferId id, Exception? innerException = null)
         : VehicleTransferException(id, "Unexpected error occured", innerException);
 }

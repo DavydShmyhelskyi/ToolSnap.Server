@@ -27,6 +27,11 @@ namespace Domain.Models.ToolAssignments
         public string? DamageNote { get; private set; }
         public StoredFileId? DamagePhotoFileId { get; private set; }
 
+        // Помилкова видача: її не видаляють, а скасовують — хто, коли й чому.
+        public DateTime? CancelledAt { get; private set; }
+        public UserId? CancelledByUserId { get; private set; }
+        public string? CancelReason { get; private set; }
+
         // computed — not persisted
         public bool IsOverdue => DueAt.HasValue && ReturnedAt == null && DueAt.Value < DateTime.UtcNow;
 
@@ -87,6 +92,20 @@ namespace Domain.Models.ToolAssignments
             ReturnedLocationId = returnedLocationId;
             ReturnedDetectedToolId = returnedDetectedToolId;
             ReturnedAt = at ?? DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Видача закривається, інструмент «повертається» туди, звідки його взяли.
+        /// Ні поверненням, ні використанням у статистиці це не вважається.
+        /// </summary>
+        public void Cancel(UserId by, string reason)
+        {
+            var now = DateTime.UtcNow;
+            ReturnedAt = now;
+            ReturnedLocationId = TakenLocationId;
+            CancelledAt = now;
+            CancelledByUserId = by;
+            CancelReason = reason.Trim();
         }
 
         /// <summary>Позначає повернення як пошкоджене (після <see cref="Return"/>).</summary>

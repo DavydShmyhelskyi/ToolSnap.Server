@@ -65,7 +65,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         ("PATCH", "locations/{id}/activate", null),
         ("PATCH", "locations/{id}/deactivate", null),
         ("GET", "tool-assignments/{id}", null),
-        ("DELETE", "tool-assignments/{id}", null),
+        ("PATCH", "tool-assignments/{id}/cancel", """{"reason":"чуже"}"""),
         ("PATCH", "tool-assignments/{id}/return", """{"returnedLocationId":"@ownLocation","returnedDetectedToolId":"@ownDetected"}"""),
         ("PATCH", "tool-assignments/{id}/due", """{"dueAt":"2099-01-01T00:00:00Z"}"""),
         ("GET", "tool-assignments/{id}/damage-photo", null),

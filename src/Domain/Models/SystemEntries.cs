@@ -15,6 +15,10 @@ namespace Domain.Models
         public static readonly IReadOnlyList<string> ToolStatuses =
             ["доступний", "використовується", "на обслуговуванні", "втрачений"];
 
+        /// <summary>Статуси, з якими інструмент не видають, не передають і не здають в оренду.</summary>
+        public static readonly IReadOnlyList<string> BlockedToolStatuses =
+            ["на обслуговуванні", "втрачений"];
+
         public static readonly IReadOnlyList<string> VehicleStatuses =
             ["в роботі", "на то", "в ремонті", "простій", "списана"];
     }

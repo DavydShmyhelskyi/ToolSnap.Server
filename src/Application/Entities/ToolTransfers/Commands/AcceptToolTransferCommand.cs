@@ -1,6 +1,7 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Availability;
 using Application.Entities.ToolTransfers.Exceptions;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
@@ -25,6 +26,7 @@ namespace Application.Entities.ToolTransfers.Commands
         IToolLiabilityQueries liabilityQueries,
         IToolLiabilityRepository liabilityRepository,
         IToolsQueries toolsQueries,
+        IToolStatusQueries toolStatuses,
         IApplicationDbContext dbContext)
         : IRequestHandler<AcceptToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
@@ -60,6 +62,15 @@ namespace Application.Entities.ToolTransfers.Commands
             if (assignment.IsNone)
                 return new ToolAssignmentNotFoundForToolTransferException(transfer.ToolAssignmentId);
 
+            var current = assignment.MatchUnsafe(a => a, () => null)!;
+            if (current.ReturnedAt is not null)
+                return new ToolTransferAssignmentClosedException(transfer.Id);
+
+            var currentTool = (await toolsQueries.GetByIdAsync(current.ToolId, cancellationToken))
+                .MatchUnsafe(t => t, () => null);
+            if (currentTool is not null && await toolStatuses.IsBlockedAsync(currentTool, cancellationToken))
+                return new ToolUnavailableForTransferException(transfer.Id);
+
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -78,6 +89,11 @@ namespace Application.Entities.ToolTransfers.Commands
 
                         await openLiability.IfSomeAsync(async liability =>
                         {
+                            // Пошкодження без рішення чи вже оформлений борг лишаються
+                            // за тим, на кому виникли: передача їх не закриває.
+                            if (liability.Status != ToolLiabilityStatus.Open)
+                                return;
+
                             liability.CloseAsTransferred();
                             await liabilityRepository.UpdateAsync(liability, cancellationToken);
                         });

@@ -17,7 +17,11 @@ namespace Api.DTOs
         // Повернення з пошкодженням: позначка для історії, опис і фото.
         bool IsDamaged = false,
         string? DamageNote = null,
-        Guid? DamagePhotoFileId = null)
+        Guid? DamagePhotoFileId = null,
+        // Скасована помилкова видача: у статистиці це не повернення й не використання.
+        DateTime? CancelledAt = null,
+        Guid? CancelledByUserId = null,
+        string? CancelReason = null)
     {
         public static ToolAssignmentDto FromDomain(ToolAssignment toolAssignment) =>
             new(
@@ -34,7 +38,10 @@ namespace Api.DTOs
                 toolAssignment.IsOverdue,
                 toolAssignment.IsDamaged,
                 toolAssignment.DamageNote,
-                toolAssignment.DamagePhotoFileId?.Value);
+                toolAssignment.DamagePhotoFileId?.Value,
+                toolAssignment.CancelledAt,
+                toolAssignment.CancelledByUserId?.Value,
+                toolAssignment.CancelReason);
     }
 
     public record CreateToolAssignmentDto(
@@ -80,4 +87,6 @@ namespace Api.DTOs
         IReadOnlyList<ReturnToolAssignmentsBatchItemDto> Items);
 
     public record SetToolAssignmentDueDto(DateTime? DueAt);
+
+    public record CancelToolAssignmentDto(string Reason);
 }

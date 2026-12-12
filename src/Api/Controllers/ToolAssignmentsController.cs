@@ -11,6 +11,7 @@ using Domain.Models.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Api.Controllers
 {
@@ -148,23 +149,30 @@ namespace Api.Controllers
                 () => NotFound());
         }
 
-        [HttpDelete("{id:guid}")]
+        /// <summary>Скасовує помилкову видачу. Видалення немає: запис лишається в історії.</summary>
+        [HttpPatch("{id:guid}/cancel")]
         [Authorize(Policy = Policies.CompanyAdmin)]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> Delete(
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<ToolAssignmentDto>> Cancel(
             Guid id,
+            [FromBody] CancelToolAssignmentDto request,
             CancellationToken cancellationToken)
         {
-            var command = new DeleteToolAssignmentCommand
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Вкажіть причину скасування.");
+
+            var result = await sender.Send(new CancelToolAssignmentCommand
             {
-                ToolAssignmentId = id
-            };
+                ToolAssignmentId = id,
+                CancelledBy = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+                Reason = request.Reason
+            }, cancellationToken);
 
-            var result = await sender.Send(command, cancellationToken);
-
-            return result.Match<IActionResult>(
-                _ => NoContent(),
+            return result.Match<ActionResult<ToolAssignmentDto>>(
+                toolAssignment => Ok(ToolAssignmentDto.FromDomain(toolAssignment)),
                 error => error.ToObjectResult());
         }
 

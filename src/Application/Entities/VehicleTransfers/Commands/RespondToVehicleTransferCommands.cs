@@ -61,6 +61,9 @@ namespace Application.Entities.VehicleTransfers.Commands
             if (assignment.IsNone)
                 return new VehicleTransferNotFoundException(transferId);
 
+            if (assignment.Exists(a => a.ReturnedAt is not null))
+                return new VehicleTransferAssignmentClosedException(transferId);
+
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {

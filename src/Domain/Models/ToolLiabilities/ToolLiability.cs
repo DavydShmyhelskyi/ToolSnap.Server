@@ -142,6 +142,14 @@ namespace Domain.Models.ToolLiabilities
             ClosedAt = DateTime.UtcNow;
         }
 
+        /// <summary>Видачу скасовано як помилкову: відповідальності немає, суми теж.</summary>
+        public void CloseAsCancelled()
+        {
+            Status = ToolLiabilityStatus.Cancelled;
+            CompensationAmount = null;
+            ClosedAt = DateTime.UtcNow;
+        }
+
         /// <summary>Інструмент передано іншому працівнику: борг переходить на нове зобовʼязання.</summary>
         public void CloseAsTransferred()
         {

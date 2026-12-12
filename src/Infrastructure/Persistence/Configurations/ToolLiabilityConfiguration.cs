@@ -63,12 +63,13 @@ public class ToolLiabilityConfiguration : IEntityTypeConfiguration<ToolLiability
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_tool_assignment_id")
             .HasDatabaseName("ix_tool_liabilities_tool_assignment_id");
 
-        // Одне ВІДКРИТЕ зобовʼязання на призначення. Історія 1:N лишається
+        // Одна ПОТОЧНА (Open) відповідальність на призначення; невирішені борги попередників
+        // можуть лишатися відкритими поряд. Історія 1:N лишається
         // можливою: при передачі старе закривається (Transferred), нове
         // відкривається на нового носія — обидва на тому самому призначенні.
         builder.HasIndex(x => x.ToolAssignmentId, "ix_tool_liabilities_assignment_open")
             .HasDatabaseName("ix_tool_liabilities_assignment_open")
-            .HasFilter("closed_at IS NULL")
+            .HasFilter("closed_at IS NULL AND status = 0")
             .IsUnique();
 
         builder.HasIndex(x => x.UserId, "ix_tool_liabilities_user_id")

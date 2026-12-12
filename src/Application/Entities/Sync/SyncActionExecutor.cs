@@ -1,3 +1,4 @@
+using Application.Common.Availability;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Rentals.Commands;
@@ -53,7 +54,8 @@ public class SyncActionExecutor(
     IActionTypeQueries actionTypeQueries,
     IPhotoSessionsQueries photoSessionQueries,
     IToolLiabilityQueries liabilityQueries,
-    IDetectedToolRepository detectedTools)
+    IDetectedToolRepository detectedTools,
+    IToolStatusQueries toolStatuses)
 {
     private const int MaxFileBytes = 10 * 1024 * 1024;
 
@@ -176,9 +178,12 @@ public class SyncActionExecutor(
             return SyncOutcome.Rejected("Інструмент не знайдено.");
 
         // Перемагає дія, яку сервер отримав першою; другий бачить, хто випередив.
-        var last = Value(await assignmentQueries.GetLastByToolAsync(tool.Id, ct));
-        if (last is { ReturnedAt: null })
-            return await TakenByAsync("Інструмент уже взято.", last.UserId, last.TakenAt, ct);
+        var active = Value(await assignmentQueries.GetActiveByToolAsync(tool.Id, ct));
+        if (active is not null)
+            return await TakenByAsync("Інструмент уже взято.", active.UserId, active.TakenAt, ct);
+        // Перевіряємо до створення фотосесії, щоб не лишати зайвих записів.
+        if (await toolStatuses.IsBlockedAsync(tool, ct))
+            return SyncOutcome.Rejected("Інструмент втрачено або він на обслуговуванні.");
 
         var location = Value(await locationsQueries.GetByIdAsync(new LocationId(data.LocationId ?? Guid.Empty), ct));
         if (location is null)
@@ -442,6 +447,11 @@ public class SyncActionExecutor(
     {
         "ToolAlreadyTakenException" => "Інструмент уже взято.",
         "ToolRentedException" => "Інструмент в оренді в клієнта.",
+        "ToolUnavailableException" or "ToolUnavailableForTransferException"
+            => "Інструмент втрачено або він на обслуговуванні.",
+        "ToolTransferAssignmentClosedException" or "VehicleTransferAssignmentClosedException"
+            => "Це вже повернуто: прийняти передачу не можна.",
+        "ToolAssignmentAlreadyReturnedException" => "Інструмент уже повернуто.",
         "VehicleAlreadyAssignedException" => "Техніку вже взято.",
         "ToolTransferNotPendingException" or "VehicleTransferNotPendingException"
             => "Передачу вже опрацьовано або скасовано.",

@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Domain.Models.Vehicles;
 
 namespace Infrastructure.Persistence.Repositories
@@ -17,6 +18,17 @@ namespace Infrastructure.Persistence.Repositories
             context.VehicleTransfers.Update(entity);
             await context.SaveChangesAsync(cancellationToken);
             return entity;
+        }
+
+        public async Task CancelForAssignmentAsync(
+            VehicleAssignmentId assignmentId, CancellationToken cancellationToken)
+        {
+            var pending = await context.VehicleTransfers
+                .Where(t => t.VehicleAssignmentId == assignmentId && t.Status == VehicleTransferStatus.Pending)
+                .ToListAsync(cancellationToken);
+            foreach (var transfer in pending)
+                transfer.Cancel();
+            await context.SaveChangesAsync(cancellationToken);
         }
 
         public async Task<VehicleTransfer> DeleteAsync(VehicleTransfer entity, CancellationToken cancellationToken)

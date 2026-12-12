@@ -38,6 +38,12 @@ namespace Application.Entities.ToolTransfers.Exceptions
     public class ToolAssignmentNotFoundForToolTransferException(ToolAssignmentId assignmentId)
         : ToolTransferException(ToolTransferId.Empty(), $"Tool assignment with id '{assignmentId}' was not found.");
 
+    public class ToolTransferAssignmentClosedException(ToolTransferId id)
+        : ToolTransferException(id, "Інструмент уже повернуто: прийняти передачу не можна.");
+
+    public class ToolUnavailableForTransferException(ToolTransferId id)
+        : ToolTransferException(id, "Інструмент втрачено або він на обслуговуванні.");
+
     public class UnhandledToolTransferException(ToolTransferId id, Exception? innerException = null)
         : ToolTransferException(id, "Unexpected error occurred.", innerException);
 }

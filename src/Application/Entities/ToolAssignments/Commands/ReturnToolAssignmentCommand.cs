@@ -33,6 +33,7 @@ namespace Application.Entities.ToolAssignments.Commands
         IDetectedToolQueries detectedToolQueries,
         IToolAssignmentsRepository repository,
         IToolLiabilityRepository liabilityRepository,
+        IToolTransferRepository pendingTransfers,
         IApplicationDbContext dbContext)
         : IRequestHandler<ReturnToolAssignmentCommand, Either<ToolAssignmentException, ToolAssignment>>
     {
@@ -56,6 +57,10 @@ namespace Application.Entities.ToolAssignments.Commands
             if (detectedTool.IsNone)
                 return new DetectedToolNotFoundForToolAssignmentException(detectedToolId);
 
+            // Друге повернення переписало б, коли й куди інструмент повернули насправді.
+            if (toolAssignment.Exists(ta => ta.ReturnedAt is not null))
+                return new ToolAssignmentAlreadyReturnedException(toolAssignmentId);
+
             return await toolAssignment.MatchAsync(
                 ta => SetReturnedLocation(ta, toolAssignmentId, locationId, detectedToolId, request, cancellationToken),
                 () => new ToolAssignmentNotFoundException(toolAssignmentId));
@@ -76,6 +81,7 @@ namespace Application.Entities.ToolAssignments.Commands
                 if (request.Damaged)
                     entity.MarkDamaged(request.DamageNote);
                 var result = await repository.UpdateAsync(entity, cancellationToken);
+                await pendingTransfers.CancelForAssignmentAsync(toolAssignmentId, cancellationToken);
 
                 var liabilityOpt = await liabilityQueries.GetOpenByToolAssignmentIdAsync(toolAssignmentId, cancellationToken);
                 await liabilityOpt.IfSomeAsync(async liability =>

@@ -80,6 +80,7 @@ public static class VehicleTransferErrorFactory
                 UserNotFoundForTransferException => StatusCodes.Status404NotFound,
                 VehicleNotAssignedToUserException => StatusCodes.Status400BadRequest,
                 VehicleTransferNotPendingException => StatusCodes.Status409Conflict,
+                VehicleTransferAssignmentClosedException => StatusCodes.Status409Conflict,
                 VehicleTransferAlreadyPendingException => StatusCodes.Status409Conflict,
                 VehicleTransferUnauthorizedException => StatusCodes.Status403Forbidden,
                 UnhandledVehicleTransferException => StatusCodes.Status500InternalServerError,
