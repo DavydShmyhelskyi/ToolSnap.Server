@@ -27,7 +27,9 @@ namespace Api.DTOs
         DateTime? ReviewedAt,
         IReadOnlyList<WorkReportPhotoDto> Photos,
         IReadOnlyList<Guid> ToolIds,
-        IReadOnlyList<WorkReportCommentDto> Comments)
+        IReadOnlyList<WorkReportCommentDto> Comments,
+        // Позначка «відредаговано».
+        DateTime? EditedAt = null)
     {
         public static WorkReportDto FromDomain(WorkReport report) => new(
             report.Id,
@@ -43,9 +45,10 @@ namespace Api.DTOs
             report.Status,
             report.Reviewer?.FullName,
             report.ReviewedAt,
-            report.Photos.OrderBy(p => p.Position).Select(p => new WorkReportPhotoDto(p.Id, p.Position)).ToList(),
+            report.Photos.Where(p => p.RemovedAt == null).OrderBy(p => p.Position).Select(p => new WorkReportPhotoDto(p.Id, p.Position)).ToList(),
             report.Tools.Select(t => t.ToolId.Value).ToList(),
-            report.Comments.OrderBy(c => c.CreatedAt).Select(WorkReportCommentDto.FromDomain).ToList());
+            report.Comments.OrderBy(c => c.CreatedAt).Select(WorkReportCommentDto.FromDomain).ToList(),
+            report.EditedAt);
     }
 
     public record ReviewWorkReportDto(string Status, string? Comment);

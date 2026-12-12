@@ -1,3 +1,4 @@
+using Application.Common.Availability;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -92,6 +93,7 @@ public class CreateRentalCommandHandler(
     IRentalQueries rentalQueries,
     IToolsQueries tools,
     IToolAssignmentQueries assignments,
+    IToolStatusQueries toolStatuses,
     IApplicationDbContext dbContext,
     ICurrentTenant tenant)
     : IRequestHandler<CreateRentalCommand, Either<RuleViolationException, Rental>>
@@ -108,8 +110,9 @@ public class CreateRentalCommandHandler(
             var tool = (await tools.GetByIdAsync(toolId, cancellationToken)).MatchUnsafe(t => t, () => null);
             if (tool is null)
                 return new RecordNotFoundException("Інструмент не знайдено.");
-            var last = (await assignments.GetLastByToolAsync(toolId, cancellationToken)).MatchUnsafe(a => a, () => null);
-            if (last is { ReturnedAt: null })
+            if (await toolStatuses.IsBlockedAsync(tool, cancellationToken))
+                return new RuleViolationException($"Інструмент {tool.SerialNumber} втрачено або він на обслуговуванні.");
+            if ((await assignments.GetActiveByToolAsync(toolId, cancellationToken)).IsSome)
                 return new RuleViolationException($"Інструмент {tool.SerialNumber} зараз на руках у працівника.");
             if (await rentalQueries.IsRentedAsync(toolId, cancellationToken))
                 return new RuleViolationException($"Інструмент {tool.SerialNumber} уже в іншій оренді.");

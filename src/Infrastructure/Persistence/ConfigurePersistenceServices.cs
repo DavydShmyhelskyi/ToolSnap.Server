@@ -68,6 +68,7 @@ public static class ConfigurePersistenceServices
         services.AddScoped<ICompanyModuleRepository>(provider => provider.GetRequiredService<CompanyModuleRepository>());
         services.AddScoped<DetectionJobs>();
         services.AddScoped<IDetectionJobs>(provider => provider.GetRequiredService<DetectionJobs>());
+        services.AddScoped<Application.Common.Interfaces.Services.IUserLanguage, Infrastructure.Services.UserLanguage>();
         services.AddScoped<DetectionLimits>();
         services.AddScoped<IDetectionLimits>(provider => provider.GetRequiredService<DetectionLimits>());
         services.AddScoped<NotificationOutbox>();

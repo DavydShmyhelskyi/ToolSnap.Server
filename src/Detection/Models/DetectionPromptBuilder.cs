@@ -9,6 +9,7 @@ namespace ToolSnap.Detection.Models
         // Cache key is company-scoped: each tenant has its own catalog and the
         // queries below are tenant-filtered by the global filter.
         private static readonly TimeSpan PromptCacheTtl = TimeSpan.FromMinutes(5);
+        private const int MaxNicknames = 60;
 
         private readonly IBrandQueries _brandQueries;
         private readonly IModelQueries _modelQueries;
@@ -38,12 +39,33 @@ namespace ToolSnap.Detection.Models
         {
             var cacheKey = $"gemini:detection-prompt:{_currentTenant.CompanyId}";
 
-            if (_cache.TryGetValue(cacheKey, out string? cachedPrompt) && cachedPrompt is not null)
-                return cachedPrompt;
+            if (!_cache.TryGetValue(cacheKey, out string? prompt) || prompt is null)
+            {
+                prompt = await BuildFreshPromptAsync(cancellationToken);
+                _cache.Set(cacheKey, prompt, PromptCacheTtl);
+            }
 
-            var prompt = await BuildFreshPromptAsync(cancellationToken);
-            _cache.Set(cacheKey, prompt, PromptCacheTtl);
-            return prompt;
+            // Клички не кешуються: зміну мають бачити всі процеси (API і воркер) одразу.
+            return prompt + await BuildNicknameBlockAsync(cancellationToken);
+        }
+
+        private async Task<string> BuildNicknameBlockAsync(CancellationToken cancellationToken)
+        {
+            var tools = await _toolsQueries.GetWithGeminiNicknameAsync(MaxNicknames, cancellationToken);
+            if (tools.Count == 0)
+                return "";
+
+            var models = (await _modelQueries.GetAllAsync(cancellationToken)).ToDictionary(m => m.Id, m => m.Title);
+            var lines = tools.Select(t =>
+                $"- {t.Nickname}: {models.GetValueOrDefault(t.ModelId)}"
+                + (t.NicknameNote is null ? "" : $"; {t.NicknameNote.ReplaceLineEndings(" ")}"));
+
+            return $@"
+
+Some individual tools have nicknames (nickname: model; distinguishing feature):
+{string.Join(Environment.NewLine, lines)}
+Set nickname ONLY when the distinguishing feature of exactly one listed tool is clearly
+visible; return that nickname exactly as written. Otherwise return null.";
         }
 
         private async Task<string> BuildFreshPromptAsync(

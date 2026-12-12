@@ -65,7 +65,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         ("PATCH", "locations/{id}/activate", null),
         ("PATCH", "locations/{id}/deactivate", null),
         ("GET", "tool-assignments/{id}", null),
-        ("DELETE", "tool-assignments/{id}", null),
+        ("PATCH", "tool-assignments/{id}/cancel", """{"reason":"чуже"}"""),
         ("PATCH", "tool-assignments/{id}/return", """{"returnedLocationId":"@ownLocation","returnedDetectedToolId":"@ownDetected"}"""),
         ("PATCH", "tool-assignments/{id}/due", """{"dueAt":"2099-01-01T00:00:00Z"}"""),
         ("GET", "tool-assignments/{id}/damage-photo", null),
@@ -172,6 +172,25 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     [
         "POST auth/register", "POST auth/login", "POST auth/refresh", "POST auth/revoke",
         "POST auth/profile/photo", "POST users", "POST photo-sessions",
+        // Чужі позначки й докази перевіряє EvidenceTests.
+        "PATCH attention-flags/{}/review", "GET attention-flags/evidence/{}/{}",
+        // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).
+        "GET translations/{}", "PUT translations/{}", "DELETE translations/{}", "PUT auth/preferences",
+        "PUT auth/company-language",
+        // Клички перевіряє NicknameTests (чужий інструмент — 404).
+        "PUT tools/{}/nickname",
+        // Правки своїх змін і звітів перевіряє WorkEditsTests (чужий запис — 404).
+        "PUT edit-policy", "POST work-shifts/manual", "PATCH work-shifts/{}/own", "PATCH work-reports/{}",
+        "POST work-reports/{}/photos", "DELETE work-reports/{}/photos/{}", "GET work-reports/{}/edits",
+        // Репорти й контури перевіряє DamageReportTests; чужі репорти — нижче там само за компанією.
+        "GET damage-reports/{}", "POST damage-reports", "PATCH damage-reports/{}/decide",
+        "POST damage-reports/{}/acknowledge", "POST damage-reports/{}/invoice", "GET damage-reports/{}/invoice",
+        "GET tools/{}/holders", "POST contours", "DELETE contours/{}", "PUT contours/vehicle-categories/{}",
+        "PUT contours/tool-types/{}",
+        // Доступ розробника та запити перевіряє DeveloperAccessTests (чужий запис — 404 за компанією).
+        "DELETE developer-access/{}", "POST developer-access", "POST developer/redeem",
+        "POST developer/companies/{}/enter", "GET developer/requests/{}/file", "PATCH developer/requests/{}",
+        "POST developer-requests", "GET developer-requests/{}/file",
         // Чужі ідентифікатори в синхронізації та проблеми чужої компанії перевіряє SyncTests.
         "POST sync", "POST sync/review", "POST subscription/pay",
         // Запити входу в панель не належать компанії, поки їх не підтвердить користувач; перевіряє AdminLoginTests.

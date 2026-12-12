@@ -1,6 +1,8 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Settings;
+using Application.Common.Interfaces.Services;
+using Application.Common.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -59,6 +61,8 @@ namespace Infrastructure.BackgroundJobs
                 try
                 {
                     assignment.MarkReminderSent();
+                    var language = await scope.ServiceProvider.GetRequiredService<IUserLanguage>()
+                        .OfAsync(assignment.UserId, cancellationToken);
                     // Час повернення — точний, а не «через N хв»: сповіщення може піти пізніше,
                     // ніж поставлене в чергу (повтори, немає пристрою), і відносне число застаріє.
                     if (await outbox.EnqueueAsync(
@@ -66,8 +70,8 @@ namespace Infrastructure.BackgroundJobs
                             "deadline",
                             $"deadline:{assignment.Id.Value}",
                             assignment.Id.Value,
-                            "Час повертати інструмент",
-                            DeadlineText(assignment.TakenAt, assignment.DueAt!.Value, zone),
+                            NotificationTexts.DeadlineTitle(language),
+                            DeadlineText(assignment.TakenAt, assignment.DueAt!.Value, zone, language),
                             "/tools",
                             cancellationToken))
                         sent++;
@@ -92,8 +96,9 @@ namespace Infrastructure.BackgroundJobs
         }
 
         /// <summary>«Повернути до 09.12.2026 21:30. Видано 09.12.2026 08:15.» у поясі <paramref name="zone"/>.</summary>
-        public static string DeadlineText(DateTime takenAt, DateTime dueAt, TimeZoneInfo zone)
-            => $"Повернути до {NotificationTime.FormatDateTime(dueAt, zone)}. " +
-               $"Видано {NotificationTime.FormatDateTime(takenAt, zone)}.";
+        public static string DeadlineText(
+            DateTime takenAt, DateTime dueAt, TimeZoneInfo zone, string? language = null)
+            => NotificationTexts.DeadlineBody(language,
+                NotificationTime.FormatDateTime(dueAt, zone), NotificationTime.FormatDateTime(takenAt, zone));
     }
 }

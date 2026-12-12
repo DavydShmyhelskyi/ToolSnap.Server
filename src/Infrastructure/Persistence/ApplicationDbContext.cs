@@ -88,6 +88,18 @@ public partial class ApplicationDbContext(
     public bool TenantIsolationDisabled => currentTenant.IsolationDisabled;
 
     public DbSet<Company> Companies { get; set; }
+    public DbSet<Domain.Models.EditPolicy.CompanyEditPolicy> CompanyEditPolicies { get; set; }
+    public DbSet<Domain.Models.EditPolicy.WorkReportEdit> WorkReportEdits { get; set; }
+    public DbSet<Domain.Models.Damage.DamageReport> DamageReports { get; set; }
+    public DbSet<Domain.Models.Damage.DamageAcknowledgement> DamageAcknowledgements { get; set; }
+    public DbSet<Domain.Models.Damage.Contour> Contours { get; set; }
+    public DbSet<Domain.Models.Damage.ContourChoice> ContourChoices { get; set; }
+    public DbSet<Domain.Models.Damage.VehiclePhotoRule> VehiclePhotoRules { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperGrant> DeveloperGrants { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperAudit> DeveloperAudit { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperRequest> DeveloperRequests { get; set; }
+    public DbSet<Domain.Models.Localization.Language> Languages { get; set; }
+    public DbSet<Domain.Models.Localization.Translation> Translations { get; set; }
     public DbSet<StoredFile> Files { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Location> Locations { get; set; }
@@ -108,6 +120,8 @@ public partial class ApplicationDbContext(
     public DbSet<ToolSubtype> ToolSubtypes { get; set; }
     public DbSet<PhotoSession> PhotoSessions { get; set; }
     public DbSet<PhotoForDetection> PhotosForDetection { get; set; }
+    public DbSet<Domain.Models.Evidence.ActionEvidence> ActionEvidence { get; set; }
+    public DbSet<Domain.Models.Evidence.AttentionFlag> AttentionFlags { get; set; }
     public DbSet<DetectedTool> DetectedTools { get; set; }
     public DbSet<ToolTransfer> ToolTransfers { get; set; }
     public DbSet<ToolLiability> ToolLiabilities { get; set; }

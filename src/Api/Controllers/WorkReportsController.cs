@@ -1,3 +1,4 @@
+using Api.Modules.Errors;
 using Api.DTOs;
 using Api.Security;
 using Application.Common.Exceptions;
@@ -124,6 +125,6 @@ namespace Api.Controllers
             Guid id, LanguageExt.Either<RuleViolationException, WorkReport> result, CancellationToken cancellationToken) =>
             await result.MatchAsync<ActionResult<WorkReportDto>>(
                 async _ => Ok(WorkReportDto.FromDomain((await queries.GetAsync(id, cancellationToken))!)),
-                error => error is RecordNotFoundException ? NotFound(error.Message) : BadRequest(error.Message));
+                error => error is RecordNotFoundException ? NotFound(ApiError.From(error)) : BadRequest(ApiError.From(error)));
     }
 }

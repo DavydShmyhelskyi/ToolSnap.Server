@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class AuthenticationErrorFactory
 {
     public static ObjectResult ToObjectResult(this AuthenticationException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

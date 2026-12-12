@@ -11,6 +11,7 @@ using Domain.Models.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Api.Controllers
 {
@@ -28,8 +29,21 @@ namespace Api.Controllers
         public async Task<ActionResult<IReadOnlyList<ToolAssignmentDto>>> GetToolAssignments(
             [FromQuery(Name = "_start")] int? start,
             [FromQuery(Name = "_end")] int? end,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? toolId = null,
+            [FromQuery] Guid? userId = null,
+            [FromQuery] string? state = null)
         {
+            if (toolId is not null || userId is not null || !string.IsNullOrEmpty(state))
+            {
+                var (from, count) = Modules.Pagination.IsRequested(start, end)
+                    ? Modules.Pagination.ToRange(start!.Value, end!.Value)
+                    : (0, 500);
+                var (found, matching) = await queries.FilterAsync(toolId, userId, state, from, count, cancellationToken);
+                Modules.Pagination.SetContentRange(Response, from, found.Count, matching);
+                return Ok(found.Select(ToolAssignmentDto.FromDomain).ToList());
+            }
+
             if (Modules.Pagination.IsRequested(start, end))
             {
                 var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
@@ -81,7 +95,8 @@ namespace Api.Controllers
                 ToolId = request.ToolId,
                 UserId = request.UserId,
                 LocationId = request.TakenLocationId,
-                DueAt = request.DueAt
+                DueAt = request.DueAt,
+                Evidence = request.Evidence.ToInput(User)
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -148,23 +163,30 @@ namespace Api.Controllers
                 () => NotFound());
         }
 
-        [HttpDelete("{id:guid}")]
+        /// <summary>Скасовує помилкову видачу. Видалення немає: запис лишається в історії.</summary>
+        [HttpPatch("{id:guid}/cancel")]
         [Authorize(Policy = Policies.CompanyAdmin)]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ToolAssignmentDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> Delete(
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<ToolAssignmentDto>> Cancel(
             Guid id,
+            [FromBody] CancelToolAssignmentDto request,
             CancellationToken cancellationToken)
         {
-            var command = new DeleteToolAssignmentCommand
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Вкажіть причину скасування.");
+
+            var result = await sender.Send(new CancelToolAssignmentCommand
             {
-                ToolAssignmentId = id
-            };
+                ToolAssignmentId = id,
+                CancelledBy = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+                Reason = request.Reason
+            }, cancellationToken);
 
-            var result = await sender.Send(command, cancellationToken);
-
-            return result.Match<IActionResult>(
-                _ => NoContent(),
+            return result.Match<ActionResult<ToolAssignmentDto>>(
+                toolAssignment => Ok(ToolAssignmentDto.FromDomain(toolAssignment)),
                 error => error.ToObjectResult());
         }
 
@@ -189,7 +211,8 @@ namespace Api.Controllers
                 ReturnedDetectedToolId = request.ReturnedDetectedToolId,
                 Damaged = request.Damaged,
                 CompensationAmount = request.CompensationAmount,
-                DamageNote = request.DamageNote
+                DamageNote = request.DamageNote,
+                Evidence = request.Evidence.ToInput(User)
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -215,6 +238,7 @@ namespace Api.Controllers
 
             var command = new CreateToolAssignmentsCommand
             {
+                Evidence = request.Evidence.ToInput(User),
                 Items = request.Items
                     .Select(item => new CreateToolAssignmentsCommandItem
                     {
@@ -363,6 +387,7 @@ namespace Api.Controllers
 
             var command = new ReturnToolAssignmentsCommand
             {
+                Evidence = request.Evidence.ToInput(User),
                 Items = request.Items
                     .Select(item => new ReturnToolAssignmentsCommandItem
                     {

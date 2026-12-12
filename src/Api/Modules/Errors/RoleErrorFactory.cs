@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class RoleErrorFactory
 {
     public static ObjectResult ToObjectResult(this RoleException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

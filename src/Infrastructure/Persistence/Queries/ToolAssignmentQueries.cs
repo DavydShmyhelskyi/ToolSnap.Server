@@ -27,6 +27,37 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<(IReadOnlyList<ToolAssignment> Page, int Total)> FilterAsync(
+            Guid? toolId, Guid? userId, string? state, int skip, int take, CancellationToken cancellationToken)
+        {
+            var query = context.ToolAssignments.AsNoTracking();
+            if (toolId is { } tool)
+            {
+                var key = new ToolId(tool);
+                query = query.Where(a => a.ToolId == key);
+            }
+
+            if (userId is { } user)
+            {
+                var key = new UserId(user);
+                query = query.Where(a => a.UserId == key);
+            }
+
+            var now = DateTime.UtcNow;
+            query = state switch
+            {
+                "issued" => query.Where(a => a.ReturnedAt == null),
+                "overdue" => query.Where(a => a.ReturnedAt == null && a.DueAt < now),
+                "returned" => query.Where(a => a.ReturnedAt != null && a.CancelledAt == null),
+                _ => query
+            };
+
+            var total = await query.CountAsync(cancellationToken);
+            var page = await query.OrderByDescending(a => a.TakenAt).ThenBy(a => a.Id)
+                .Skip(skip).Take(take).ToListAsync(cancellationToken);
+            return (page, total);
+        }
+
         public async Task<int> CountAsync(CancellationToken cancellationToken)
         {
             return await context.ToolAssignments.CountAsync(cancellationToken);
@@ -64,8 +95,16 @@ namespace Infrastructure.Persistence.Queries
         {
             var toolAssignment = await context.ToolAssignments
                 .Where(ta => ta.ToolId == toolId)
-                .OrderByDescending(ta => ta.Id)
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
                 .FirstOrDefaultAsync(cancellationToken);
+            return toolAssignment != null ? Option<ToolAssignment>.Some(toolAssignment) : Option<ToolAssignment>.None;
+        }
+
+        public async Task<Option<ToolAssignment>> GetActiveByToolAsync(ToolId toolId, CancellationToken cancellationToken)
+        {
+            var toolAssignment = await context.ToolAssignments
+                .FirstOrDefaultAsync(ta => ta.ToolId == toolId && ta.ReturnedAt == null, cancellationToken);
             return toolAssignment != null ? Option<ToolAssignment>.Some(toolAssignment) : Option<ToolAssignment>.None;
         }
 
@@ -86,7 +125,8 @@ namespace Infrastructure.Persistence.Queries
         {
             var toolAssignment = await context.ToolAssignments
                 .Where(ta => ta.UserId == userId && ta.ToolId == toolId)
-                .OrderByDescending(ta => ta.Id)
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
                 .FirstOrDefaultAsync(cancellationToken);
 
             return toolAssignment != null
@@ -105,7 +145,8 @@ namespace Infrastructure.Persistence.Queries
                     ta.ReturnedAt == null &&
                     ta.ReturnedLocationId == null &&
                     ta.ReturnedDetectedToolId == null)
-                .OrderByDescending(ta => ta.Id)
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
                 .FirstOrDefaultAsync(cancellationToken);
 
             return toolAssignment != null
@@ -127,7 +168,8 @@ namespace Infrastructure.Persistence.Queries
         {
             var toolAssignment = await context.ToolAssignments
                 .Where(ta => ta.TakenDetectedToolId == takenDetectedToolId)
-                .OrderByDescending(ta => ta.Id)
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
                 .FirstOrDefaultAsync(cancellationToken);
             return toolAssignment != null ? Option<ToolAssignment>.Some(toolAssignment) : Option<ToolAssignment>.None;
         }
@@ -136,7 +178,8 @@ namespace Infrastructure.Persistence.Queries
         {
             var toolAssignment = await context.ToolAssignments
                 .Where(ta => ta.ReturnedDetectedToolId == returnedDetectedToolId)
-                .OrderByDescending(ta => ta.Id)
+                .OrderByDescending(ta => ta.TakenAt)
+                .ThenBy(ta => ta.Id)
                 .FirstOrDefaultAsync(cancellationToken);
             return toolAssignment != null ? Option<ToolAssignment>.Some(toolAssignment) : Option<ToolAssignment>.None;
         }

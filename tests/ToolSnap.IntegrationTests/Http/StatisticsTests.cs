@@ -28,7 +28,9 @@ public class StatisticsTests(ApiFactory factory)
     private static async Task SendAsync(HttpClient client, string type, Guid tool, Guid location, DateTime at)
     {
         var action = new SyncActionDto(Guid.NewGuid(), type, at, null,
-            new SyncActionData { ToolId = tool, LocationId = location }, []);
+            new SyncActionData { ToolId = tool, LocationId = location },
+            [new SyncFileDto("photo", "p.png", "image/png",
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")]);
         var response = await (await client.PostAsJsonAsync("sync", new SyncRequestDto(null, [action])))
             .ReadAsync<SyncResponseDto>();
         Assert.Equal("applied", response.Results.Single().Status);

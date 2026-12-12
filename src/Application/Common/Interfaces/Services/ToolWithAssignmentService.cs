@@ -11,7 +11,9 @@ using Application.Entities.ToolPhotos.Commands;
 using Application.Entities.Tools.Commands;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.Locations;
+using Domain.Models;
 using Domain.Models.Tools;
+using Domain.Models.ToolInfo;
 using Domain.Models.Users;
 using LanguageExt;
 using MediatR;
@@ -23,12 +25,15 @@ namespace Application.Services
         private readonly IMediator _mediator;
         private readonly ILocationsQueries _locationsQueries;
         private readonly IUsersQueries _usersQueries;
+        private readonly IToolStatusQueries _toolStatuses;
 
         public ToolWithAssignmentService(
             IMediator mediator,
             ILocationsQueries locationsQueries,
-            IUsersQueries usersQueries)
+            IUsersQueries usersQueries,
+            IToolStatusQueries toolStatuses)
         {
+            _toolStatuses = toolStatuses;
             _mediator = mediator;
             _locationsQueries = locationsQueries;
             _usersQueries = usersQueries;
@@ -67,6 +72,15 @@ namespace Application.Services
                 if ((await _usersQueries.GetByIdAsync(ownerId, cancellationToken)).IsNone)
                 {
                     return new UserNotFoundForToolAssignmentException(ownerId);
+                }
+
+                // Такий інструмент не видати, тож відмовляємо до створення: інакше лишився б
+                // інструмент із фото, але без видачі.
+                var status = await _toolStatuses.GetByIdAsync(
+                    new ToolStatusId(toolStatusId), cancellationToken);
+                if (status.Exists(s => SystemEntries.BlockedToolStatuses.Contains(s.Title)))
+                {
+                    return new ToolUnavailableException(ToolId.Empty());
                 }
 
                 var location = locationOpt.Match(l => l, () => throw new InvalidOperationException());
@@ -117,7 +131,8 @@ namespace Application.Services
                 {
                     Latitude = location.Latitude,
                     Longitude = location.Longitude,
-                    ActionTypeId = actionTypeId
+                    ActionTypeId = actionTypeId,
+                    UserId = userId
                 }, cancellationToken);
 
                 if (createPhotoSessionResult.IsLeft)

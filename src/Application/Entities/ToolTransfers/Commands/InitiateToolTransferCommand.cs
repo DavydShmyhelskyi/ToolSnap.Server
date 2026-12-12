@@ -1,5 +1,6 @@
 ﻿using Application.Common.Interfaces.Queries;
 using Application.Common.Persistence;
+using Application.Common.Availability;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTransfers.Exceptions;
 using Domain.Models.Tools;
@@ -22,7 +23,8 @@ namespace Application.Entities.ToolTransfers.Commands
         IToolTransferQueries transferQueries,
         IUsersQueries usersQueries,
         IToolsQueries toolsQueries,
-        IToolAssignmentQueries assignmentQueries)
+        IToolAssignmentQueries assignmentQueries,
+        IToolStatusQueries toolStatuses)
         : IRequestHandler<InitiateToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
         public async Task<Either<ToolTransferException, ToolTransfer>> Handle(
@@ -47,6 +49,9 @@ namespace Application.Entities.ToolTransfers.Commands
             var tool = await toolsQueries.GetByIdAsync(toolId, cancellationToken);
             if (tool.IsNone)
                 return new ToolNotFoundForToolTransferException(toolId);
+
+            if (await toolStatuses.IsBlockedAsync(tool.MatchUnsafe(t => t, () => null)!, cancellationToken))
+                return new ToolUnavailableForTransferException(ToolTransferId.Empty());
 
             var activeAssignment = await assignmentQueries.GetActiveByUserAndToolAsync(fromUserId, toolId, cancellationToken);
             if (activeAssignment.IsNone)

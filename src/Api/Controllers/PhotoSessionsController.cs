@@ -59,7 +59,8 @@ namespace Api.Controllers
             {
                 Latitude = request.Latitude,
                 Longitude = request.Longitude,
-                ActionTypeId = request.ActionTypeId
+                ActionTypeId = request.ActionTypeId,
+                UserId = User.GetUserId()
             };
 
             var result = await sender.Send(command, cancellationToken);

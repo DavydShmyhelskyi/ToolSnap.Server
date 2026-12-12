@@ -25,7 +25,9 @@ namespace Api.DTOs
         string? Note,
         int WorkedMinutes,
         bool NeedsReview,
-        IReadOnlyList<WorkBreakDto> Breaks)
+        IReadOnlyList<WorkBreakDto> Breaks,
+        // «Змінено»; «додано вручну» видно з Source = manual.
+        DateTime? EditedAt = null)
     {
         public static WorkShiftDto FromDomain(WorkShift shift)
         {
@@ -46,7 +48,8 @@ namespace Api.DTOs
                 shift.Note,
                 (int)shift.Worked(now).TotalMinutes,
                 shift.NeedsReview(now),
-                shift.Breaks.OrderBy(b => b.StartedAt).Select(WorkBreakDto.FromDomain).ToList());
+                shift.Breaks.OrderBy(b => b.StartedAt).Select(WorkBreakDto.FromDomain).ToList(),
+                shift.EditedAt);
         }
     }
 
@@ -59,11 +62,14 @@ namespace Api.DTOs
         DateTime? OldEndedAt,
         DateTime NewStartedAt,
         DateTime? NewEndedAt,
-        string Reason)
+        string Reason,
+        int? OldWorkedMinutes = null,
+        int? NewWorkedMinutes = null)
     {
         public static WorkShiftEditDto FromDomain(WorkShiftEdit edit) => new(
             edit.Id, edit.EditedBy.Value, edit.Editor?.FullName, edit.EditedAt,
-            edit.OldStartedAt, edit.OldEndedAt, edit.NewStartedAt, edit.NewEndedAt, edit.Reason);
+            edit.OldStartedAt, edit.OldEndedAt, edit.NewStartedAt, edit.NewEndedAt, edit.Reason,
+            edit.OldWorkedMinutes, edit.NewWorkedMinutes);
     }
 
     /// <summary>Виправлення часу адміністратором; причина обов'язкова.</summary>

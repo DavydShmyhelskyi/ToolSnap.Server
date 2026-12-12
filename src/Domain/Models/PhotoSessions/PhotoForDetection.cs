@@ -12,6 +12,9 @@ namespace Domain.Models.PhotoSessions
         public StoredFileId FileId { get; }
         public DateTime UploadDate { get; }
 
+        /// <summary>Що на знімку (сторона техніки чи панель); <c>null</c> — звичайне фото.</summary>
+        public string? Kind { get; set; }
+
         // navigation properties
         public PhotoSession? PhotoSession { get; }
         public StoredFile? File { get; private set; }

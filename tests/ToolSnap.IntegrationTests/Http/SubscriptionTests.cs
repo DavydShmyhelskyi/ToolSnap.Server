@@ -289,7 +289,11 @@ public class SubscriptionTests(ApiFactory factory)
     private static string Username() => $"w{Guid.NewGuid():N}"[..16];
 
     private static SyncActionDto Action(string type, SyncActionData data) =>
-        new(Guid.NewGuid(), type, DateTime.UtcNow, null, data, []);
+        new(Guid.NewGuid(), type, DateTime.UtcNow, null, data,
+        [
+            new SyncFileDto("photo", "p.png", "image/png",
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        ]);
 
     private static async Task<Guid> NewToolAsync(HttpClient client) =>
         (await (await client.PostAsJsonAsync("tools", new CreateToolDto(

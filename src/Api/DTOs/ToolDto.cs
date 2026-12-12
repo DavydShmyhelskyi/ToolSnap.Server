@@ -23,7 +23,10 @@ namespace Api.DTOs
         string? SerialNumber,
         Guid ToolStatusId,
         decimal Price,
-        DateTimeOffset CreatedAt)
+        DateTimeOffset CreatedAt,
+        string? Nickname = null,
+        string? NicknameNote = null,
+        bool NicknameInGemini = false)
     {
         public static ToolDto FromDomain(Tool tool) =>
             new(
@@ -36,7 +39,10 @@ namespace Api.DTOs
                 tool.SerialNumber,
                 tool.ToolStatusId.Value,
                 tool.Price,
-                tool.CreatedAt);
+                tool.CreatedAt,
+                tool.Nickname,
+                tool.NicknameNote,
+                tool.NicknameInGemini);
     }
 
     public record CreateToolDto(
@@ -54,6 +60,8 @@ namespace Api.DTOs
         string? SerialNumber,
         decimal? Price = null,
         Guid? ToolStatusId = null);
+
+    public record ToolNicknameDto(string? Nickname, string? Note, bool InGemini);
 
     public record ChangeToolStatusDto(
         Guid ToolStatusId);

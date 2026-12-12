@@ -28,6 +28,14 @@ namespace Domain.Models.Users
         /// <summary>Фото профілю (необов'язкове): рядок у files.</summary>
         public StoredFileId? PhotoFileId { get; private set; }
 
+        /// <summary>Мова інтерфейсу; <c>null</c> — мова компанії.</summary>
+        public string? LanguageCode { get; set; }
+
+        /// <summary>Тема (<c>light</c>, <c>dark</c>, <c>system</c>) і акцентний колір — спільні для пристроїв.</summary>
+        public string? Theme { get; set; }
+
+        public string? AccentColor { get; set; }
+
         // navigation properties
         public Role? Role { get; private set; }
         public StoredFile? Photo { get; private set; }

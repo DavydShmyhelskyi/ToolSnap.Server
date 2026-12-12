@@ -121,7 +121,7 @@ public class ApplySyncActionCommandHandler(
 
         await RecordAsync(action, occurredAt, userId, outcome.Error, cancellationToken);
         return new SyncActionResult(
-            action.Id, SyncStatuses.Rejected, outcome.Error, outcome.HolderName, outcome.HolderSince);
+            action.Id, SyncStatuses.Rejected, outcome.Error, outcome.HolderName, outcome.HolderSince, outcome.Code);
     }
 
     /// <summary>

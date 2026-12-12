@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class ToolPhotoErrorFactory
 {
     public static ObjectResult ToObjectResult(this ToolPhotoException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

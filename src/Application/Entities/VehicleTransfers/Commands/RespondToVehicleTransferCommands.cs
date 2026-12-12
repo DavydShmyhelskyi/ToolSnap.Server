@@ -1,5 +1,8 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
+using Domain.Models.Evidence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.VehicleTransfers.Exceptions;
 using Domain.Models.Users;
@@ -13,6 +16,8 @@ namespace Application.Entities.VehicleTransfers.Commands
     {
         public required Guid TransferId { get; init; }
         public required Guid ResponderUserId { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public record RejectVehicleTransferCommand : IRequest<Either<VehicleTransferException, VehicleTransfer>>
@@ -35,7 +40,8 @@ namespace Application.Entities.VehicleTransfers.Commands
         IVehicleOperationQueries operationQueries,
         IVehicleTransferRepository transferRepository,
         IVehicleAssignmentRepository assignmentRepository,
-        IApplicationDbContext dbContext)
+        IApplicationDbContext dbContext,
+        IActionEvidence evidence)
         : IRequestHandler<AcceptVehicleTransferCommand, Either<VehicleTransferException, VehicleTransfer>>
     {
         public async Task<Either<VehicleTransferException, VehicleTransfer>> Handle(
@@ -61,6 +67,18 @@ namespace Application.Entities.VehicleTransfers.Commands
             if (assignment.IsNone)
                 return new VehicleTransferNotFoundException(transferId);
 
+            if (assignment.Exists(a => a.ReturnedAt is not null))
+                return new VehicleTransferAssignmentClosedException(transferId);
+
+            var vehicleId = assignment.Match(a => a.VehicleId.Value, () => Guid.Empty);
+            if (request.Evidence is { } input)
+            {
+                var kinds = await evidence.VehiclePhotoKindsAsync(vehicleId, cancellationToken);
+                if ((await evidence.CheckPhotoAsync(input, input.PhotoSessionId, kinds, cancellationToken)
+                     ?? await evidence.CheckVehicleAsync(input, vehicleId, cancellationToken)) is { } refusal)
+                    return new VehicleTransferEvidenceException(refusal);
+            }
+
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -70,6 +88,9 @@ namespace Application.Entities.VehicleTransfers.Commands
 
                 entity.Accept();
                 var result = await transferRepository.UpdateAsync(entity, cancellationToken);
+                if (request.Evidence is { } proof)
+                    await evidence.RecordAsync(new EvidenceRecord(proof, AttentionSubjects.VehicleTransfer,
+                        entity.Id.Value, EvidenceActions.Accept, proof.PhotoSessionId), cancellationToken);
 
                 transaction.Commit();
                 return result;

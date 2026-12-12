@@ -12,6 +12,12 @@ namespace Domain.Models.PhotoSessions
         public ActionTypeId ActionTypeId { get; set; }
         public DateTime CreatedAt { get; set; }
 
+        /// <summary>Хто зробив знімки; <c>null</c> — сесії, створені до появи поля.</summary>
+        public Guid? UserId { get; set; }
+
+        /// <summary>Коли фото стали доказом дії: вдруге їх не приймають.</summary>
+        public DateTime? UsedAt { get; set; }
+
         // navigation properties
         public IEnumerable<PhotoForDetection> PhotosForDetection { get; private set; } = new List<PhotoForDetection>();
         public ActionType? ActionType { get; private set; }

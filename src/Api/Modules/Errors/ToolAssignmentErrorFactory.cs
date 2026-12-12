@@ -6,13 +6,15 @@ namespace Api.Modules.Errors;
 public static class ToolAssignmentErrorFactory
 {
     public static ObjectResult ToObjectResult(this ToolAssignmentException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
                 ToolAssignmentAlreadyExistsException => StatusCodes.Status409Conflict,
                 ToolAlreadyTakenException => StatusCodes.Status409Conflict,
                 ToolRentedException => StatusCodes.Status409Conflict,
+                ToolAssignmentEvidenceException => StatusCodes.Status400BadRequest,
+                ToolUnavailableException => StatusCodes.Status409Conflict,
                 ToolAssignmentNotFoundException => StatusCodes.Status404NotFound,
                 ToolAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
                 ToolAssignmentDueDateInPastException => StatusCodes.Status400BadRequest,

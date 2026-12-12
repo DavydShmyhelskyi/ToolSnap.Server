@@ -13,6 +13,8 @@ namespace Application.Common.Interfaces.Queries
         Task<int> CountAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<Tool>> GetByIdsAsync(IReadOnlyCollection<ToolId> ids, CancellationToken cancellationToken);
         Task<IReadOnlyList<BrandId>> GetUsedBrandIdsAsync(CancellationToken cancellationToken);
+        /// <summary>Інструменти компанії, чиї клички передаються в розпізнавання.</summary>
+        Task<IReadOnlyList<Tool>> GetWithGeminiNicknameAsync(int take, CancellationToken cancellationToken);
         Task<Option<Tool>> GetByIdAsync(ToolId toolPhotoId, CancellationToken cancellationToken);
 
         /// <summary>Інструмент компанії за серійним номером (без урахування регістру).</summary>

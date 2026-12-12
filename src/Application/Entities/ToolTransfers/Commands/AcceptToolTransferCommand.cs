@@ -1,7 +1,11 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Availability;
 using Application.Entities.ToolTransfers.Exceptions;
+using Domain.Models.Evidence;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
 using Domain.Models.ToolTransfers;
@@ -15,6 +19,8 @@ namespace Application.Entities.ToolTransfers.Commands
     {
         public required Guid TransferId { get; init; }
         public required Guid ToUserId { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class AcceptToolTransferCommandHandler(
@@ -25,7 +31,9 @@ namespace Application.Entities.ToolTransfers.Commands
         IToolLiabilityQueries liabilityQueries,
         IToolLiabilityRepository liabilityRepository,
         IToolsQueries toolsQueries,
-        IApplicationDbContext dbContext)
+        IToolStatusQueries toolStatuses,
+        IApplicationDbContext dbContext,
+        IActionEvidence evidence)
         : IRequestHandler<AcceptToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
         public async Task<Either<ToolTransferException, ToolTransfer>> Handle(
@@ -40,7 +48,7 @@ namespace Application.Entities.ToolTransfers.Commands
                 return new ToolTransferNotFoundException(transferId);
 
             return await transfer.MatchAsync(
-                t => AcceptTransfer(t, toUserId, cancellationToken),
+                t => AcceptTransfer(t, toUserId, request.Evidence, cancellationToken),
                 () => Task.FromResult<Either<ToolTransferException, ToolTransfer>>(
                     new ToolTransferNotFoundException(transferId)));
         }
@@ -48,6 +56,7 @@ namespace Application.Entities.ToolTransfers.Commands
         private async Task<Either<ToolTransferException, ToolTransfer>> AcceptTransfer(
             ToolTransfer transfer,
             UserId requestingUserId,
+            ActionEvidenceInput? input,
             CancellationToken cancellationToken)
         {
             if (transfer.Status != ToolTransferStatus.Pending)
@@ -59,6 +68,19 @@ namespace Application.Entities.ToolTransfers.Commands
             var assignment = await assignmentQueries.GetByIdAsync(transfer.ToolAssignmentId, cancellationToken);
             if (assignment.IsNone)
                 return new ToolAssignmentNotFoundForToolTransferException(transfer.ToolAssignmentId);
+
+            var current = assignment.MatchUnsafe(a => a, () => null)!;
+            if (current.ReturnedAt is not null)
+                return new ToolTransferAssignmentClosedException(transfer.Id);
+
+            var currentTool = (await toolsQueries.GetByIdAsync(current.ToolId, cancellationToken))
+                .MatchUnsafe(t => t, () => null);
+            if (currentTool is not null && await toolStatuses.IsBlockedAsync(currentTool, cancellationToken))
+                return new ToolUnavailableForTransferException(transfer.Id);
+
+            if (input is not null
+                && await evidence.CheckPhotoAsync(input, input.PhotoSessionId, [], cancellationToken) is { } refusal)
+                return new ToolTransferEvidenceException(refusal);
 
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             try
@@ -78,6 +100,11 @@ namespace Application.Entities.ToolTransfers.Commands
 
                         await openLiability.IfSomeAsync(async liability =>
                         {
+                            // Пошкодження без рішення чи вже оформлений борг лишаються
+                            // за тим, на кому виникли: передача їх не закриває.
+                            if (liability.Status != ToolLiabilityStatus.Open)
+                                return;
+
                             liability.CloseAsTransferred();
                             await liabilityRepository.UpdateAsync(liability, cancellationToken);
                         });
@@ -90,7 +117,12 @@ namespace Application.Entities.ToolTransfers.Commands
                             cancellationToken);
 
                         transfer.Accept();
-                        return await transferRepository.UpdateAsync(transfer, cancellationToken);
+                        var accepted = await transferRepository.UpdateAsync(transfer, cancellationToken);
+                        if (input is not null)
+                            await evidence.RecordAsync(new EvidenceRecord(input, AttentionSubjects.ToolTransfer,
+                                transfer.Id.Value, EvidenceActions.Accept, input.PhotoSessionId,
+                                ToolId: a.ToolId.Value), cancellationToken);
+                        return accepted;
                     },
                     () => Task.FromResult<ToolTransfer>(null!));
 

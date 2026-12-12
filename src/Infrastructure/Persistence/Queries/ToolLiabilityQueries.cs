@@ -37,10 +37,11 @@ namespace Infrastructure.Persistence.Queries
             ToolAssignmentId assignmentId,
             CancellationToken cancellationToken)
         {
+            // Поточна відповідальність (Open) має пріоритет перед невирішеним боргом попередника.
             var liability = await Liabilities
-                .FirstOrDefaultAsync(
-                    x => x.ToolAssignmentId == assignmentId && x.ClosedAt == null,
-                    cancellationToken);
+                .Where(x => x.ToolAssignmentId == assignmentId && x.ClosedAt == null)
+                .OrderBy(x => x.Status)
+                .FirstOrDefaultAsync(cancellationToken);
             return liability != null ? Option<ToolLiability>.Some(liability) : Option<ToolLiability>.None;
         }
 

@@ -75,6 +75,16 @@ public class DetectionJob : ITenantOwned
             ContractVersion = CurrentContractVersion
         };
 
+    /// <summary>Звірка дії, а не запит людини: push «результат готовий» не потрібен.</summary>
+    public bool IsVerification { get; private set; }
+
+    public static DetectionJob NewVerification(UserId userId, PhotoSessionId photoSessionId, DateTime now)
+    {
+        var job = New(userId, photoSessionId, now);
+        job.IsVerification = true;
+        return job;
+    }
+
     public bool IsFinished => Status is DetectionJobStatuses.Succeeded
         or DetectionJobStatuses.Failed or DetectionJobStatuses.Dead or DetectionJobStatuses.Cancelled;
 

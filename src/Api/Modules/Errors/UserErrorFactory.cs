@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class UserErrorFactory
 {
     public static ObjectResult ToObjectResult(this UserException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

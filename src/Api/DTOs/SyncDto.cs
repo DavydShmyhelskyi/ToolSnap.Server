@@ -1,3 +1,4 @@
+using Application.Common.Localization;
 using Application.Entities.Sync;
 using Domain.Models.Sync;
 
@@ -41,7 +42,8 @@ namespace Api.DTOs
         decimal Price,
         DateTimeOffset CreatedAt,
         Guid? HolderId,
-        Guid? LocationId);
+        Guid? LocationId,
+        string? Nickname = null);
 
     public record SyncUserDto(Guid Id, string FullName, bool IsActive, double? Latitude, double? Longitude);
 
@@ -83,6 +85,9 @@ namespace Api.DTOs
 
         /// <summary>Відкриті оренди компанії для видачі й приймання (модуль «Оренда»; без контактів клієнта).</summary>
         public IReadOnlyList<RentalDto> Rentals { get; init; } = [];
+
+        /// <summary>Щоразу повністю: невирішені репорти компанії (попередження) та власні.</summary>
+        public IReadOnlyList<DamageReportDto> DamageReports { get; init; } = [];
     }
 
     /// <param name="Full">Це повний набір: усе, чого в ньому немає, на телефоні зайве.</param>
@@ -93,7 +98,9 @@ namespace Api.DTOs
         IReadOnlyList<SyncActionResult> Results,
         SyncSectionsDto Changed,
         IReadOnlyDictionary<string, IReadOnlyList<Guid>> Deleted,
-        SubscriptionDto? Subscription = null);
+        SubscriptionDto? Subscription = null,
+        ContourSetDto? Contours = null,
+        EditPolicyDto? EditPolicy = null);
 
     public record SyncProblemDto(
         Guid Id,
@@ -107,6 +114,11 @@ namespace Api.DTOs
         DateTime ReceivedAt,
         bool HasFile)
     {
+        public string? Code => Error is null ? null : ErrorCodes.OfMessage(Error)?.Code;
+
+        public IReadOnlyDictionary<string, string>? Params =>
+            Error is null ? null : ErrorCodes.OfMessage(Error)?.Params;
+
         public static SyncProblemDto FromDomain(SyncAction action) => new(
             action.Id,
             action.UserId.Value,

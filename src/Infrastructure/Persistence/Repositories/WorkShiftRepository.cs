@@ -15,6 +15,11 @@ namespace Infrastructure.Persistence.Repositories
             context.WorkShifts.Include(s => s.Breaks)
                 .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
+        public Task<bool> OverlapsAsync(UserId userId, DateTime start, DateTime? end, Guid? except,
+            CancellationToken cancellationToken) =>
+            context.WorkShifts.AnyAsync(s => s.UserId == userId && s.Id != except
+                && (end == null || s.StartedAt < end) && (s.EndedAt == null || s.EndedAt > start), cancellationToken);
+
         public async Task AddAsync(WorkShift shift, CancellationToken cancellationToken) =>
             await context.WorkShifts.AddAsync(shift, cancellationToken);
 

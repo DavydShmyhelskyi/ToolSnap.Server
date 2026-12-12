@@ -15,12 +15,14 @@ namespace Api.Modules
             services.AddControllers(options =>
             {
                options.Filters.Add<ValidationFilter>();
+               options.Filters.Add<ApiErrorFilter>();
                options.Filters.Add<ValidationExceptionFilter>();
                options.Filters.Add<InUseExceptionFilter>();
                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
                options.Filters.Add<Api.Security.SubscriptionFilter>();
                // Розробник застосунку — лише системні налаштування й спільні довідники.
                options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();
+               options.Filters.Add<Api.Security.DeveloperAccess.Audit>();
                options.Filters.Add<Api.Security.ModuleFilter>();
             });
             services.AddCors();

@@ -6,7 +6,7 @@ namespace Api.Modules.Errors;
 public static class ToolTransferErrorFactory
 {
     public static ObjectResult ToObjectResult(this ToolTransferException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -19,6 +19,9 @@ public static class ToolTransferErrorFactory
                 UserNotFoundForToolTransferException => StatusCodes.Status404NotFound,
                 ToolNotFoundForToolTransferException => StatusCodes.Status404NotFound,
                 ToolAssignmentNotFoundForToolTransferException => StatusCodes.Status404NotFound,
+                ToolTransferAssignmentClosedException => StatusCodes.Status409Conflict,
+                ToolUnavailableForTransferException => StatusCodes.Status409Conflict,
+                ToolTransferEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledToolTransferException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Tool transfer error handler not implemented")
             }

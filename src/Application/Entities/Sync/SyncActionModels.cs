@@ -1,3 +1,5 @@
+using Application.Common.Localization;
+
 namespace Application.Entities.Sync;
 
 /// <summary>Типи дій, які телефон ставить у чергу.</summary>
@@ -17,6 +19,8 @@ public static class SyncActionTypes
     public const string VehicleTransferCancel = "vehicleTransfer.cancel";
     public const string FuelAdd = "fuel.add";
     public const string LiabilityClaim = "liability.claim";
+    public const string DamageReport = "damage.report";
+    public const string DamageAcknowledge = "damage.acknowledge";
     public const string ShiftStart = "shift.start";
     public const string ShiftEnd = "shift.end";
     public const string BreakStart = "break.start";
@@ -66,15 +70,35 @@ public record SyncActionData
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
     public float? Confidence { get; init; }
+    public Guid? DamageReportId { get; init; }
+    public string? Stage { get; init; }
+    public string? Severity { get; init; }
+    public string? ReportType { get; init; }
+    public string? Place { get; init; }
+
+    /// <summary>Телефон виявив підроблену геопозицію.</summary>
+    public bool IsMocked { get; init; }
+
+    /// <summary>Інструмент вибрано вручну.</summary>
+    public bool Manual { get; init; }
+
+    /// <summary>Фото не пройшли перевірку якості після трьох спроб.</summary>
+    public bool LowQuality { get; init; }
     public bool RedFlagged { get; init; }
 }
 
-/// <param name="Kind"><c>photo</c> — знімок інструмента, <c>damage</c>, <c>receipt</c>.</param>
+/// <param name="Kind">
+/// <c>photo</c> — знімок інструмента; для техніки <c>front</c>, <c>back</c>, <c>left</c>, <c>right</c>,
+/// <c>dashboard</c>; <c>damage</c>, <c>receipt</c>.
+/// </param>
 public record SyncFile(string Kind, string Name, string ContentType, byte[] Content)
 {
     public const string Photo = "photo";
     public const string Damage = "damage";
     public const string Receipt = "receipt";
+
+    /// <summary>Знімки, які стають доказом дії.</summary>
+    public static readonly IReadOnlyList<string> Evidence = [Photo, "front", "back", "left", "right", "dashboard"];
 }
 
 public record PhoneAction(
@@ -91,4 +115,13 @@ public record SyncActionResult(
     string Status,
     string? Error = null,
     string? HolderName = null,
-    DateTime? HolderSince = null);
+    DateTime? HolderSince = null,
+    string? Code = null)
+{
+    /// <summary>Код тексту відмови з каталогу; інакше той, що визначено за типом винятку.</summary>
+    public string? Code { get; init; } =
+        (Error is null ? null : ErrorCodes.OfMessage(Error)?.Code) ?? Code;
+
+    public IReadOnlyDictionary<string, string>? Params =>
+        Error is null ? null : ErrorCodes.OfMessage(Error)?.Params;
+}

@@ -1,3 +1,4 @@
+using Api.Modules.Errors;
 using Api.DTOs;
 using Api.Security;
 using Application.Common.Settings;
@@ -62,11 +63,11 @@ namespace Api.Controllers
                 error => error switch
                 {
                     AdminLoginPendingException => Accepted(new AdminLoginPendingDto("pending")),
-                    AdminLoginExpiredException => StatusCode(StatusCodes.Status410Gone, error.Message),
-                    AdminLoginDeniedException => StatusCode(StatusCodes.Status403Forbidden, error.Message),
-                    AdminLoginSubscriptionException => StatusCode(StatusCodes.Status402PaymentRequired, error.Message),
-                    AdminLoginForbiddenException => StatusCode(StatusCodes.Status403Forbidden, error.Message),
-                    _ => NotFound(error.Message)
+                    AdminLoginExpiredException => StatusCode(StatusCodes.Status410Gone, ApiError.From(error)),
+                    AdminLoginDeniedException => StatusCode(StatusCodes.Status403Forbidden, ApiError.From(error)),
+                    AdminLoginSubscriptionException => StatusCode(StatusCodes.Status402PaymentRequired, ApiError.From(error)),
+                    AdminLoginForbiddenException => StatusCode(StatusCodes.Status403Forbidden, ApiError.From(error)),
+                    _ => NotFound(ApiError.From(error))
                 });
         }
 
@@ -84,8 +85,8 @@ namespace Api.Controllers
             return result.Match<ActionResult<AdminLoginInfoDto>>(
                 info => Ok(new AdminLoginInfoDto(info.Id, info.Browser, info.RequestedAt, info.ExpiresAt)),
                 error => error is AdminLoginSubscriptionException
-                    ? StatusCode(StatusCodes.Status402PaymentRequired, error.Message)
-                    : NotFound(error.Message));
+                    ? StatusCode(StatusCodes.Status402PaymentRequired, ApiError.From(error))
+                    : NotFound(ApiError.From(error)));
         }
 
         [HttpPost("{id:guid}/approve")]
@@ -110,9 +111,9 @@ namespace Api.Controllers
                 _ => NoContent(),
                 error => error switch
                 {
-                    AdminLoginSubscriptionException => StatusCode(StatusCodes.Status402PaymentRequired, error.Message),
-                    AdminLoginForbiddenException => StatusCode(StatusCodes.Status403Forbidden, error.Message),
-                    _ => NotFound(error.Message)
+                    AdminLoginSubscriptionException => StatusCode(StatusCodes.Status402PaymentRequired, ApiError.From(error)),
+                    AdminLoginForbiddenException => StatusCode(StatusCodes.Status403Forbidden, ApiError.From(error)),
+                    _ => NotFound(ApiError.From(error))
                 });
         }
 

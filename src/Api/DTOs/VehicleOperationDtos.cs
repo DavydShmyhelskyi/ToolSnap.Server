@@ -27,8 +27,9 @@ namespace Api.DTOs
                 assignment.IsOverdue);
     }
 
-    public record CreateVehicleAssignmentDto(Guid VehicleId, Guid UserId, Guid TakenLocationId, DateTime? DueAt);
-    public record ReturnVehicleAssignmentDto(Guid ReturnedLocationId);
+    public record CreateVehicleAssignmentDto(Guid VehicleId, Guid UserId, Guid TakenLocationId, DateTime? DueAt,
+        EvidenceDto? Evidence = null);
+    public record ReturnVehicleAssignmentDto(Guid ReturnedLocationId, EvidenceDto? Evidence = null);
     public record SetVehicleAssignmentDueDto(DateTime? DueAt);
 
     // --- передачі ----------------------------------------------------------
@@ -56,7 +57,7 @@ namespace Api.DTOs
     }
 
     public record InitiateVehicleTransferDto(Guid VehicleId, Guid FromUserId, Guid ToUserId);
-    public record RespondToVehicleTransferDto(Guid ResponderUserId);
+    public record RespondToVehicleTransferDto(Guid ResponderUserId, EvidenceDto? Evidence = null);
     public record CancelVehicleTransferDto(Guid InitiatorUserId);
 
     // --- зчіпки ------------------------------------------------------------

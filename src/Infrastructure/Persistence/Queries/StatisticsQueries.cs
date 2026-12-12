@@ -12,6 +12,10 @@ namespace Infrastructure.Persistence.Queries
         private static readonly ToolLiabilityStatus[] DebtStatuses =
             [ToolLiabilityStatus.Damaged, ToolLiabilityStatus.Lost];
 
+        // Скасована видача — не видача й не повернення.
+        private IQueryable<Domain.Models.ToolAssignments.ToolAssignment> Real =>
+            context.ToolAssignments.Where(a => a.CancelledAt == null);
+
         public async Task<CompanyStats> GetCompanyAsync(StatsPeriod period, CancellationToken cancellationToken)
         {
             var (from, to) = (period.From, period.To);
@@ -19,19 +23,19 @@ namespace Infrastructure.Persistence.Queries
 
             var toolsTotal = await context.Tools.CountAsync(cancellationToken);
 
-            var current = await context.ToolAssignments
+            var current = await Real
                 .Where(a => a.ReturnedAt == null)
                 .GroupBy(_ => 1)
                 .Select(g => new { OnHands = g.Count(), Overdue = g.Count(a => a.DueAt < now) })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var takes = await context.ToolAssignments
+            var takes = await Real
                 .Where(a => a.TakenAt >= from && a.TakenAt < to)
                 .GroupBy(_ => 1)
                 .Select(g => new { Count = g.Count(), Workers = g.Select(a => a.UserId).Distinct().Count() })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var returned = await context.ToolAssignments
+            var returned = await Real
                 .Where(a => a.ReturnedAt >= from && a.ReturnedAt < to)
                 .GroupBy(_ => 1)
                 .Select(g => new
@@ -71,7 +75,7 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
 
             // Видачі й поточні залишки — за місцем видачі.
-            var taken = (await context.ToolAssignments
+            var taken = (await Real
                 .GroupBy(a => a.TakenLocationId)
                 .Select(g => new
                 {
@@ -87,7 +91,7 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken)).ToDictionary(x => x.Id);
 
             // Повернення й пошкодження — за місцем повернення.
-            var returned = (await context.ToolAssignments
+            var returned = (await Real
                 .Where(a => a.ReturnedAt >= from && a.ReturnedAt < to && a.ReturnedLocationId != null)
                 .GroupBy(a => a.ReturnedLocationId)
                 .Select(g => new { Id = g.Key!, Count = g.Count(), Damaged = g.Count(a => a.IsDamaged) })
@@ -131,7 +135,7 @@ namespace Infrastructure.Persistence.Queries
             var onlyId = only is { } one ? new UserId(one) : (UserId?)null;
 
             var usersQuery = context.Users.AsNoTracking();
-            var assignments = context.ToolAssignments.AsQueryable();
+            var assignments = Real;
             var liabilities = OpenDebts();
             if (onlyId is { } id)
             {
@@ -196,8 +200,8 @@ namespace Infrastructure.Persistence.Queries
         {
             var (from, to) = (period.From, period.To);
             var assignments = userId is { } one
-                ? context.ToolAssignments.Where(a => a.UserId == new UserId(one))
-                : context.ToolAssignments.AsQueryable();
+                ? Real.Where(a => a.UserId == new UserId(one))
+                : Real;
 
             var takes = await assignments
                 .Where(a => a.TakenAt >= from && a.TakenAt < to)

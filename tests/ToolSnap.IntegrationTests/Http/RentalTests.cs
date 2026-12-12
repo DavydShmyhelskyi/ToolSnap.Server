@@ -73,7 +73,7 @@ public class RentalTests(ApiFactory factory)
 
         // Здане в оренду працівнику не видається, а вдруге не здається.
         var take = await SyncAsync(worker, Action(SyncActionTypes.ToolTake,
-            new SyncActionData { ToolId = tool, LocationId = location }));
+            new SyncActionData { ToolId = tool, LocationId = location }, Photo()));
         Assert.Equal("Інструмент в оренді в клієнта.", take.Results.Single().Error);
         Assert.Equal(HttpStatusCode.BadRequest, (await RentAsync(company.Client, renter, tool)).StatusCode);
 
@@ -129,7 +129,7 @@ public class RentalTests(ApiFactory factory)
         var (company, worker, location, renter) = await SetupAsync();
         var held = await ToolAsync(company.Client);
         var taken = await SyncAsync(worker, Action(SyncActionTypes.ToolTake,
-            new SyncActionData { ToolId = held, LocationId = location }));
+            new SyncActionData { ToolId = held, LocationId = location }, Photo()));
         Assert.Equal("applied", taken.Results.Single().Status);
 
         var refused = await RentAsync(company.Client, renter, held);
@@ -143,7 +143,7 @@ public class RentalTests(ApiFactory factory)
         Assert.Equal("cancelled", cancelled.Status);
         Assert.Equal(0m, cancelled.Balance);
         var takeFree = await SyncAsync(worker, Action(SyncActionTypes.ToolTake,
-            new SyncActionData { ToolId = free, LocationId = location }));
+            new SyncActionData { ToolId = free, LocationId = location }, Photo()));
         Assert.Equal("applied", takeFree.Results.Single().Status);
     }
 

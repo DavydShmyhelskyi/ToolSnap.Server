@@ -42,6 +42,10 @@ public class StartWorkShiftCommandHandler(IWorkShiftRepository shifts, ILocation
         var userId = new UserId(request.UserId);
         if (await shifts.GetOpenAsync(userId, cancellationToken) is not null)
             return new RuleViolationException("Зміна вже відкрита.");
+        if (request.At > DateTime.UtcNow.AddMinutes(5))
+            return new RuleViolationException("Час у майбутньому вказати не можна.");
+        if (await shifts.OverlapsAsync(userId, request.At, request.At.AddSeconds(1), null, cancellationToken))
+            return new RuleViolationException("Зміни не можуть перетинатися.");
 
         var location = (await locations.GetByIdAsync(new LocationId(request.LocationId), cancellationToken))
             .MatchUnsafe(l => l, () => null);
@@ -159,6 +163,11 @@ public class CorrectWorkShiftCommandHandler(IWorkShiftRepository shifts)
             return new RecordNotFoundException("Зміну не знайдено.");
         if (request.EndedAt is null && !shift.IsOpen)
             return new RuleViolationException("Закриту зміну не можна знову відкрити.");
+        if (request.StartedAt.ToUniversalTime() > DateTime.UtcNow.AddMinutes(5))
+            return new RuleViolationException("Час у майбутньому вказати не можна.");
+        if (await shifts.OverlapsAsync(shift.UserId, request.StartedAt.ToUniversalTime(),
+                request.EndedAt?.ToUniversalTime(), shift.Id, cancellationToken))
+            return new RuleViolationException("Зміни не можуть перетинатися.");
 
         var edit = shift.Correct(request.StartedAt.ToUniversalTime(), request.EndedAt?.ToUniversalTime(),
             new UserId(request.EditedBy), request.Reason.Trim());

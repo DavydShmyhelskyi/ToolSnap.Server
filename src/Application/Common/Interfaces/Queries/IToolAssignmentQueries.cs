@@ -15,11 +15,15 @@ namespace Application.Common.Interfaces.Queries
     {
         Task<IReadOnlyList<ToolAssignment>> GetAllAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetPageAsync(int skip, int take, CancellationToken cancellationToken);
+        /// <summary>Історія з фільтром на сервері: <c>state</c> — issued, overdue, returned.</summary>
+        Task<(IReadOnlyList<ToolAssignment> Page, int Total)> FilterAsync(
+            Guid? toolId, Guid? userId, string? state, int skip, int take, CancellationToken cancellationToken);
         Task<int> CountAsync(CancellationToken cancellationToken);
         Task<Option<ToolAssignment>> GetByIdAsync(ToolAssignmentId toolId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetAllByUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetNotReturnedByUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetAllByToolAsync(ToolId toolId, CancellationToken cancellationToken);
+        Task<Option<ToolAssignment>> GetActiveByToolAsync(ToolId toolId, CancellationToken cancellationToken);
         Task<Option<ToolAssignment>> GetLastByToolAsync(ToolId toolId, CancellationToken cancellationToken);
         /// <summary>Останнє призначення кожного інструмента — з нього видно, де інструмент зараз.</summary>
         Task<IReadOnlyList<ToolAssignment>> GetLatestPerToolAsync(CancellationToken cancellationToken);

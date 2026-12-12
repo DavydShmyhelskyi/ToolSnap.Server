@@ -33,6 +33,9 @@ namespace Domain.Models.ToolLiabilities
         /// Працівник повернув пошкодженим, адміністратор ще не підтвердив.
         /// Запис відкритий, але боргом не є: суми немає.
         /// </summary>
-        DamageReported = 7
+        DamageReported = 7,
+
+        /// <summary>Видачу скасовано — закрито без суми.</summary>
+        Cancelled = 8
     }
 }

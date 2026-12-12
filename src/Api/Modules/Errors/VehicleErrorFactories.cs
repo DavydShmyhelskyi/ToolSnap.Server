@@ -14,7 +14,7 @@ namespace Api.Modules.Errors;
 public static class VehicleErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -35,7 +35,7 @@ public static class VehicleErrorFactory
 public static class VehicleModelErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleModelException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -53,7 +53,7 @@ public static class VehicleModelErrorFactory
 public static class VehicleAssignmentErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleAssignmentException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -63,6 +63,7 @@ public static class VehicleAssignmentErrorFactory
                 LocationNotFoundForAssignmentException => StatusCodes.Status404NotFound,
                 VehicleAlreadyAssignedException => StatusCodes.Status409Conflict,
                 VehicleAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
+                VehicleAssignmentEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleAssignmentException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Vehicle assignment error handler not implemented")
             }
@@ -72,7 +73,7 @@ public static class VehicleAssignmentErrorFactory
 public static class VehicleTransferErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleTransferException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -80,8 +81,10 @@ public static class VehicleTransferErrorFactory
                 UserNotFoundForTransferException => StatusCodes.Status404NotFound,
                 VehicleNotAssignedToUserException => StatusCodes.Status400BadRequest,
                 VehicleTransferNotPendingException => StatusCodes.Status409Conflict,
+                VehicleTransferAssignmentClosedException => StatusCodes.Status409Conflict,
                 VehicleTransferAlreadyPendingException => StatusCodes.Status409Conflict,
                 VehicleTransferUnauthorizedException => StatusCodes.Status403Forbidden,
+                VehicleTransferEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleTransferException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Vehicle transfer error handler not implemented")
             }
@@ -91,7 +94,7 @@ public static class VehicleTransferErrorFactory
 public static class VehicleCouplingErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleCouplingException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -109,7 +112,7 @@ public static class VehicleCouplingErrorFactory
 public static class VehicleMaintenanceErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleMaintenanceException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -124,7 +127,7 @@ public static class VehicleMaintenanceErrorFactory
 public static class VehicleDocumentErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehicleDocumentException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -140,7 +143,7 @@ public static class VehicleDocumentErrorFactory
 public static class VehiclePhotoErrorFactory
 {
     public static ObjectResult ToObjectResult(this VehiclePhotoException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {
@@ -156,7 +159,7 @@ public static class VehiclePhotoErrorFactory
 public static class FuelLogErrorFactory
 {
     public static ObjectResult ToObjectResult(this FuelLogException error)
-        => new(error.Message)
+        => new(ApiError.From(error))
         {
             StatusCode = error switch
             {

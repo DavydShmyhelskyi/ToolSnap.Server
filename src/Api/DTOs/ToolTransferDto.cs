@@ -30,7 +30,7 @@ namespace Api.DTOs
         Guid ToUserId,
         Guid ToolId);
 
-    public record RespondToToolTransferDto(Guid ResponderUserId);
+    public record RespondToToolTransferDto(Guid ResponderUserId, EvidenceDto? Evidence = null);
 
     public record CancelToolTransferDto(Guid InitiatorUserId);
 }

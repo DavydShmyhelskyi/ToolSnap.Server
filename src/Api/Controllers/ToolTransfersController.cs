@@ -150,7 +150,8 @@ namespace Api.Controllers
             var command = new AcceptToolTransferCommand
             {
                 TransferId = id,
-                ToUserId = request.ResponderUserId
+                ToUserId = request.ResponderUserId,
+                Evidence = request.Evidence.ToInput(User)
             };
 
             var result = await sender.Send(command, cancellationToken);

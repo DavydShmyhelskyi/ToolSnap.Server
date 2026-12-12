@@ -1,3 +1,4 @@
+﻿using Application.Common.Localization;
 using System.Security.Claims;
 using System.Text.Json;
 using Api.Security;
@@ -41,7 +42,7 @@ public class DetectionQueueService(
         {
             // Як і раніше: сесії без фото (чи чужої компанії) — 404, і ліміт не витрачається.
             if ((await photos.GetByPhotoSessionIdAsync(session, cancellationToken)).Count == 0)
-                return new NotFoundObjectResult(new { error = "У сесії немає фото." });
+                return new NotFoundObjectResult(new DetectionRefusal("У сесії немає фото."));
 
             var limit = await limits.EffectiveAsync(tenant.CompanyId, cancellationToken);
             var used = await jobs.CountCreatedSinceAsync(StartOfToday(), cancellationToken);
@@ -49,7 +50,7 @@ public class DetectionQueueService(
             {
                 logger.LogInformation("Денний ліміт розпізнавань компанії {CompanyId} вичерпано ({Used}/{Limit}).",
                     tenant.CompanyId, used, limit);
-                return new ObjectResult(new { error = LimitMessage, dailyLimit = limit })
+                return new ObjectResult(new DetectionRefusal(LimitMessage, DailyLimit: limit))
                     { StatusCode = StatusCodes.Status429TooManyRequests };
             }
 
@@ -76,12 +77,12 @@ public class DetectionQueueService(
         }
 
         if (current.Status == DetectionJobStatuses.Cancelled)
-            return new ConflictObjectResult(new { error = "Розпізнавання скасовано.", jobId = current.Id });
+            return new ConflictObjectResult(new DetectionRefusal("Розпізнавання скасовано.", current.Id));
 
         // Старий застосунок показує загальне повідомлення; «немає фото» було 404.
         return current.Error == "У сесії немає фото."
-            ? new NotFoundObjectResult(new { error = current.Error, jobId = current.Id })
-            : new ObjectResult(new { error = $"Розпізнавання не вдалося: {current.Error}", jobId = current.Id })
+            ? new NotFoundObjectResult(new DetectionRefusal(current.Error ?? "", current.Id))
+            : new ObjectResult(new DetectionRefusal($"Розпізнавання не вдалося: {current.Error}", current.Id))
                 { StatusCode = StatusCodes.Status500InternalServerError };
     }
 
@@ -145,4 +146,15 @@ public class DetectionQueueService(
         var localNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
         return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localNow.Date, DateTimeKind.Unspecified), zone);
     }
+}
+
+/// <summary>Відмова розпізнавання: крім коду й параметрів — завдання та денний ліміт.</summary>
+public record DetectionRefusal(string Error, Guid? JobId = null, int? DailyLimit = null)
+{
+    public string Code => ErrorCodes.OfMessage(Error)?.Code ?? "detection_failed";
+
+    public IReadOnlyDictionary<string, string> Params =>
+        ErrorCodes.OfMessage(Error)?.Params ?? new Dictionary<string, string>();
+
+    public string Message => Error;
 }
