@@ -1,8 +1,11 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
+using Domain.Models.Evidence;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
@@ -24,6 +27,8 @@ namespace Application.Entities.ToolAssignments.Commands
         public string? DamageNote { get; init; }
         /// <summary>Коли повернуто насправді; <c>null</c> — зараз.</summary>
         public DateTime? At { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class ReturnToolAssignmentCommandHandler(
@@ -34,7 +39,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IToolAssignmentsRepository repository,
         IToolLiabilityRepository liabilityRepository,
         IToolTransferRepository pendingTransfers,
-        IApplicationDbContext dbContext)
+        IApplicationDbContext dbContext,
+        IActionEvidence evidence)
         : IRequestHandler<ReturnToolAssignmentCommand, Either<ToolAssignmentException, ToolAssignment>>
     {
         public async Task<Either<ToolAssignmentException, ToolAssignment>> Handle(
@@ -61,8 +67,15 @@ namespace Application.Entities.ToolAssignments.Commands
             if (toolAssignment.Exists(ta => ta.ReturnedAt is not null))
                 return new ToolAssignmentAlreadyReturnedException(toolAssignmentId);
 
+            var session = detectedTool.MatchUnsafe(d => d.PhotoSessionId.Value, () => (Guid?)null);
+            if (request.Evidence is { } input
+                && await evidence.CheckPhotoAsync(input, session, [], cancellationToken,
+                    new PhotoReuse(EvidenceActions.Return,
+                        toolAssignment.Match(a => a.ToolId.Value, () => Guid.Empty))) is { } refusal)
+                return new ToolAssignmentEvidenceException(refusal);
+
             return await toolAssignment.MatchAsync(
-                ta => SetReturnedLocation(ta, toolAssignmentId, locationId, detectedToolId, request, cancellationToken),
+                ta => SetReturnedLocation(ta, toolAssignmentId, locationId, detectedToolId, request, session, cancellationToken),
                 () => new ToolAssignmentNotFoundException(toolAssignmentId));
         }
 
@@ -72,6 +85,7 @@ namespace Application.Entities.ToolAssignments.Commands
             LocationId returnedLocationId,
             DetectedToolId returnedDetectedToolId,
             ReturnToolAssignmentCommand request,
+            Guid? sessionId,
             CancellationToken cancellationToken)
         {
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
@@ -98,6 +112,11 @@ namespace Application.Entities.ToolAssignments.Commands
 
                     await liabilityRepository.UpdateAsync(liability, cancellationToken);
                 });
+
+                if (request.Evidence is { } input)
+                    await evidence.RecordAsync(new EvidenceRecord(input, AttentionSubjects.ToolAssignment,
+                        toolAssignmentId.Value, EvidenceActions.Return, sessionId, returnedLocationId.Value,
+                        entity.ToolId.Value, returnedDetectedToolId.Value), cancellationToken);
 
                 transaction.Commit();
                 return result;

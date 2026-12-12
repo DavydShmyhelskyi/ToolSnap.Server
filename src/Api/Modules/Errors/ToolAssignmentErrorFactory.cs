@@ -13,6 +13,7 @@ public static class ToolAssignmentErrorFactory
                 ToolAssignmentAlreadyExistsException => StatusCodes.Status409Conflict,
                 ToolAlreadyTakenException => StatusCodes.Status409Conflict,
                 ToolRentedException => StatusCodes.Status409Conflict,
+                ToolAssignmentEvidenceException => StatusCodes.Status400BadRequest,
                 ToolUnavailableException => StatusCodes.Status409Conflict,
                 ToolAssignmentNotFoundException => StatusCodes.Status404NotFound,
                 ToolAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,

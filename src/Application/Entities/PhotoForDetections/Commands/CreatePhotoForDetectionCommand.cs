@@ -16,6 +16,7 @@ namespace Application.Entities.PhotoForDetections.Commands
         public required string OriginalName { get; init; }
         public string? ContentType { get; init; }
         public required Stream FileStream { get; init; }
+        public string? Kind { get; init; }
     }
 
     public class CreatePhotoForDetectionCommandHandler(
@@ -57,6 +58,7 @@ namespace Application.Entities.PhotoForDetections.Commands
                 await fileRepository.AddAsync(file, cancellationToken);
 
                 entity = PhotoForDetection.New(photoSessionId, file.Id);
+                entity.Kind = string.IsNullOrWhiteSpace(request.Kind) ? null : request.Kind.Trim().ToLowerInvariant();
 
                 // 1?? Спочатку upload
                 await fileStorage.UploadAsync(

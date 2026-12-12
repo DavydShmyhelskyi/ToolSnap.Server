@@ -2,9 +2,12 @@ using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Common.Availability;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
+using Domain.Models.Evidence;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
@@ -29,6 +32,8 @@ namespace Application.Entities.ToolAssignments.Commands
         : IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public required IReadOnlyList<CreateToolAssignmentsCommandItem> Items { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class CreateToolAssignmentsCommandHandler(
@@ -40,7 +45,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IUsersQueries usersQueries,
         ILocationsQueries locationsQueries,
         IRentalQueries rentalQueries,
-        IToolStatusQueries toolStatuses)
+        IToolStatusQueries toolStatuses,
+        IActionEvidence evidence)
         : IRequestHandler<CreateToolAssignmentsCommand, Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public async Task<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>> Handle(
@@ -49,6 +55,7 @@ namespace Application.Entities.ToolAssignments.Commands
         {
             var created = new List<ToolAssignment>(request.Items.Count);
             var toolPrices = new Dictionary<Guid, decimal>(request.Items.Count);
+            var sessions = new Dictionary<Guid, Guid>(request.Items.Count);
 
             foreach (var item in request.Items)
             {
@@ -60,6 +67,14 @@ namespace Application.Entities.ToolAssignments.Commands
                 var detectedTool = await detectedToolQueries.GetByIdAsync(takenDetectedToolId, cancellationToken);
                 if (detectedTool.IsNone)
                     return new DetectedToolNotFoundForToolAssignmentException(takenDetectedToolId);
+
+                // Один пакет — одна дія: спільна фотосесія на кілька інструментів дозволена.
+                sessions[item.TakenDetectedToolId] =
+                    detectedTool.MatchUnsafe(d => d.PhotoSessionId.Value, () => Guid.Empty);
+                if (request.Evidence is { } input
+                    && await evidence.CheckPhotoAsync(input, sessions[item.TakenDetectedToolId], [], cancellationToken,
+                        new PhotoReuse(EvidenceActions.Take, item.ToolId)) is { } refusal)
+                    return new ToolAssignmentEvidenceException(refusal);
 
                 var toolOpt = await toolsQueries.GetByIdAsync(toolId, cancellationToken);
                 if (toolOpt.IsNone)
@@ -94,6 +109,13 @@ namespace Application.Entities.ToolAssignments.Commands
                     toolPrices[a.ToolId.Value])).ToList();
 
                 await liabilityRepository.AddRangeAsync(liabilities, cancellationToken);
+
+                if (request.Evidence is { } input)
+                    foreach (var assignment in result)
+                        await evidence.RecordAsync(new EvidenceRecord(input, AttentionSubjects.ToolAssignment,
+                            assignment.Id.Value, EvidenceActions.Take,
+                            sessions[assignment.TakenDetectedToolId.Value], assignment.TakenLocationId.Value,
+                            assignment.ToolId.Value, assignment.TakenDetectedToolId.Value), cancellationToken);
 
                 transaction.Commit();
                 return Right<ToolAssignmentException, IReadOnlyList<ToolAssignment>>(result);

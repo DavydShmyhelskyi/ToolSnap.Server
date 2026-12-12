@@ -34,6 +34,9 @@ namespace Application.Entities.VehicleTransfers.Exceptions
     public class VehicleTransferAssignmentClosedException(VehicleTransferId id)
         : VehicleTransferException(id, "Техніку вже повернуто: прийняти передачу не можна.");
 
+    public class VehicleTransferEvidenceException(string reason)
+        : VehicleTransferException(VehicleTransferId.Empty(), reason);
+
     public class UnhandledVehicleTransferException(VehicleTransferId id, Exception? innerException = null)
         : VehicleTransferException(id, "Unexpected error occured", innerException);
 }

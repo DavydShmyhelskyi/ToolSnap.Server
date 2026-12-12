@@ -21,5 +21,6 @@ namespace Api.DTOs
 
     public record CreatePhotoForDetectionDto(
     Guid PhotoSessionId,
-    IFormFile File);
+    IFormFile File,
+    string? Kind = null);
 }

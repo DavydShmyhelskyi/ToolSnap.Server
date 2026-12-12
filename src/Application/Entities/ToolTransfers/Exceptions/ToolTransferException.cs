@@ -44,6 +44,9 @@ namespace Application.Entities.ToolTransfers.Exceptions
     public class ToolUnavailableForTransferException(ToolTransferId id)
         : ToolTransferException(id, "Інструмент втрачено або він на обслуговуванні.");
 
+    public class ToolTransferEvidenceException(string reason)
+        : ToolTransferException(ToolTransferId.Empty(), reason);
+
     public class UnhandledToolTransferException(ToolTransferId id, Exception? innerException = null)
         : ToolTransferException(id, "Unexpected error occurred.", innerException);
 }

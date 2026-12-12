@@ -54,11 +54,16 @@ public class SyncTests(ApiFactory factory)
     private static SyncFileDto File(string kind) =>
         new(kind, "photo.png", "image/png", Convert.ToBase64String(Pixel));
 
+    private static SyncFileDto[] Sides() =>
+        [File("front"), File("back"), File("left"), File("right"), File("dashboard")];
+
     private static SyncActionDto Take(Site site, Guid? tool = null) => Action(
-        SyncActionTypes.ToolTake, new SyncActionData { ToolId = tool ?? site.Tool, LocationId = site.Location });
+        SyncActionTypes.ToolTake, new SyncActionData { ToolId = tool ?? site.Tool, LocationId = site.Location },
+        files: File(SyncFile.Photo));
 
     private static SyncActionDto Return(Site site) => Action(
-        SyncActionTypes.ToolReturn, new SyncActionData { ToolId = site.Tool, LocationId = site.Location });
+        SyncActionTypes.ToolReturn, new SyncActionData { ToolId = site.Tool, LocationId = site.Location },
+        files: File(SyncFile.Photo));
 
     [Fact]
     public async Task The_first_sync_brings_everything_and_the_next_ones_only_changes()
@@ -190,7 +195,7 @@ public class SyncTests(ApiFactory factory)
         var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
         {
             ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув корпус"
-        }, take.Id, files: File(SyncFile.Damage));
+        }, take.Id, files: [File(SyncFile.Damage), File(SyncFile.Photo)]);
 
         var response = await SyncAsync(client, actions: [take, broken]);
 
@@ -222,7 +227,8 @@ public class SyncTests(ApiFactory factory)
         Assert.All(sent.Results, r => Assert.Equal("applied", r.Status));
         var pending = (await SyncAsync(taker)).Changed.Transfers.Single(t => t.Status == "Pending");
         var accepted = await SyncAsync(taker, actions: Action(
-            SyncActionTypes.TransferAccept, new SyncActionData { TransferId = pending.Id }));
+            SyncActionTypes.TransferAccept, new SyncActionData { TransferId = pending.Id },
+            files: File(SyncFile.Photo)));
         var late = await SyncAsync(taker, actions: Action(
             SyncActionTypes.TransferReject, new SyncActionData { TransferId = pending.Id }));
 
@@ -243,12 +249,14 @@ public class SyncTests(ApiFactory factory)
             .ReadAsync<VehicleDto>()).Id;
 
         var take = Action(SyncActionTypes.VehicleTake,
-            new SyncActionData { VehicleId = vehicle, LocationId = site.Location });
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location, Usage = 100 },
+            files: Sides());
         var fuel = Action(SyncActionTypes.FuelAdd,
             new SyncActionData { VehicleId = vehicle, FuelKind = "Diesel", Liters = 40, Amount = 2100 },
             take.Id, files: File(SyncFile.Receipt));
         var back = Action(SyncActionTypes.VehicleReturn,
-            new SyncActionData { VehicleId = vehicle, LocationId = site.Location }, take.Id);
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location, Usage = 150 }, take.Id,
+            files: Sides());
         var response = await SyncAsync(client, actions: [take, fuel, back]);
 
         Assert.All(response.Results, r => Assert.Equal("applied", r.Status));
@@ -296,7 +304,7 @@ public class SyncTests(ApiFactory factory)
         var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
         {
             ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув"
-        }, take.Id);
+        }, take.Id, files: File(SyncFile.Photo));
         await SyncAsync(worker, actions: [take, broken]);
 
         var attention = await (await site.Company.Client.GetAsync("tool-valuations/liabilities/attention"))

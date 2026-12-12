@@ -150,6 +150,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("images_hash");
 
+                    b.Property<bool>("IsVerification")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_verification");
+
                     b.Property<DateTime?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
@@ -223,6 +227,154 @@ namespace Infrastructure.Persistence.Migrations
                         .HasName("pk_system_settings");
 
                     b.ToTable("system_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Evidence.ActionEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ChosenModelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chosen_model_id");
+
+                    b.Property<DateTime?>("ClientAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("DetectedToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("detected_tool_id");
+
+                    b.Property<double?>("DistanceMeters")
+                        .HasColumnType("double precision")
+                        .HasColumnName("distance_meters");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<Guid?>("PhotoSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_session_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<string>("SubjectType")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("subject_type");
+
+                    b.Property<decimal?>("UsageValue")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("usage_value");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_action_evidence");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_action_evidence_company_id");
+
+                    b.HasIndex("SubjectType", "SubjectId")
+                        .HasDatabaseName("ix_action_evidence_subject_type_subject_id");
+
+                    b.ToTable("action_evidence", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Evidence.AttentionFlag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("details");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("review_comment");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("severity");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<string>("SubjectType")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("subject_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attention_flags");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_attention_flags_company_id");
+
+                    b.HasIndex("CompanyId", "ReviewedAt")
+                        .HasDatabaseName("ix_attention_flags_company_id_reviewed_at");
+
+                    b.HasIndex("SubjectType", "SubjectId")
+                        .HasDatabaseName("ix_attention_flags_subject_type_subject_id");
+
+                    b.ToTable("attention_flags", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Models.Files.StoredFile", b =>
@@ -558,6 +710,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
+                    b.Property<string>("Kind")
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("kind");
+
                     b.Property<Guid>("PhotoSessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("photo_session_id");
@@ -608,6 +764,14 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<double>("Longitude")
                         .HasColumnType("double precision")
                         .HasColumnName("longitude");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_photo_sessions");
@@ -2913,6 +3077,26 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_detection_jobs_users_user_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Evidence.ActionEvidence", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_action_evidence_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Evidence.AttentionFlag", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attention_flags_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Imports.ImportBatch", b =>

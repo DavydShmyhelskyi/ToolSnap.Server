@@ -1,4 +1,7 @@
 ﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
+using Domain.Models.Evidence;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.VehicleAssignments.Exceptions;
 using Domain.Models.Locations;
@@ -21,6 +24,8 @@ namespace Application.Entities.VehicleAssignments.Commands
         public DateTime? DueAt { get; init; }
         /// <summary>Коли взято насправді (дія з телефона офлайн); <c>null</c> — зараз.</summary>
         public DateTime? At { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class CreateVehicleAssignmentCommandHandler(
@@ -28,7 +33,8 @@ namespace Application.Entities.VehicleAssignments.Commands
         IVehicleOperationQueries operationQueries,
         IVehicleQueries vehicleQueries,
         IUsersQueries usersQueries,
-        ILocationsQueries locationsQueries)
+        ILocationsQueries locationsQueries,
+        IActionEvidence evidence)
         : IRequestHandler<CreateVehicleAssignmentCommand, Either<VehicleAssignmentException, VehicleAssignment>>
     {
         public async Task<Either<VehicleAssignmentException, VehicleAssignment>> Handle(
@@ -51,10 +57,23 @@ namespace Application.Entities.VehicleAssignments.Commands
             if (active.IsSome)
                 return new VehicleAlreadyAssignedException(vehicleId);
 
+            if (request.Evidence is { } input)
+            {
+                var kinds = await evidence.VehiclePhotoKindsAsync(request.VehicleId, cancellationToken);
+                if ((await evidence.CheckPhotoAsync(input, input.PhotoSessionId, kinds, cancellationToken)
+                     ?? await evidence.CheckVehicleAsync(input, request.VehicleId, cancellationToken)) is { } refusal)
+                    return new VehicleAssignmentEvidenceException(refusal);
+            }
+
             try
             {
                 var assignment = VehicleAssignment.New(vehicleId, userId, locationId, request.DueAt, request.At);
-                return await repository.AddAsync(assignment, cancellationToken);
+                var added = await repository.AddAsync(assignment, cancellationToken);
+                if (request.Evidence is { } proof)
+                    await evidence.RecordAsync(new EvidenceRecord(proof, AttentionSubjects.VehicleAssignment,
+                        added.Id.Value, EvidenceActions.Take, proof.PhotoSessionId, request.TakenLocationId),
+                        cancellationToken);
+                return added;
             }
             catch (Exception ex)
             {

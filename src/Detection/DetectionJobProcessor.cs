@@ -218,7 +218,7 @@ public class DetectionJobProcessor : BackgroundService
         // Результат і push зберігаються, лише якщо завдання тим часом не скасували.
         var saved = await jobs.SaveIfStillProcessingAsync(job, async () =>
         {
-            if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null)
+            if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null && !job.IsVerification)
                 // Крок 7: push «результат готовий» — у тій самій транзакції, що й результат.
                 // Затримка — від справжнього завершення: інакше після довгої відповіді Gemini
                 // push був би «на часі» одразу й міг випередити опитування з відкритого екрана.

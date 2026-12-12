@@ -131,7 +131,8 @@ namespace Application.Services
                 {
                     Latitude = location.Latitude,
                     Longitude = location.Longitude,
-                    ActionTypeId = actionTypeId
+                    ActionTypeId = actionTypeId,
+                    UserId = userId
                 }, cancellationToken);
 
                 if (createPhotoSessionResult.IsLeft)

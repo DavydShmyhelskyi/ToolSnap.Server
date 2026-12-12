@@ -29,6 +29,9 @@ namespace Application.Entities.ToolAssignments.Exceptions
     public class ToolUnavailableException(ToolId toolId)
         : ToolAssignmentException(ToolAssignmentId.Empty(), $"Інструмент '{toolId}' втрачено або він на обслуговуванні.");
 
+    public class ToolAssignmentEvidenceException(string reason)
+        : ToolAssignmentException(ToolAssignmentId.Empty(), reason);
+
     public class UnhandledToolAssignmentException(ToolAssignmentId id, Exception? innerException = null)
         : ToolAssignmentException(id, "Unexpected error occured", innerException);
 

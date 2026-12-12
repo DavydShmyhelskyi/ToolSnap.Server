@@ -1,4 +1,5 @@
 using Application.Common.Availability;
+using Application.Common.Evidence;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Rentals.Commands;
@@ -85,21 +86,22 @@ public class SyncActionExecutor(
             {
                 FromUserId = me, ToUserId = data.ToUserId ?? Guid.Empty, ToolId = data.ToolId ?? Guid.Empty
             }, ct), t => t.Id.Value),
-            SyncActionTypes.TransferAccept => Result(await sender.Send(
-                new AcceptToolTransferCommand { TransferId = transferId, ToUserId = me }, ct), t => t.Id.Value),
+            SyncActionTypes.TransferAccept => await AcceptAsync(action, occurredAt, userId, "take",
+                async evidence => Result(await sender.Send(new AcceptToolTransferCommand
+                    { TransferId = transferId, ToUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
             SyncActionTypes.TransferReject => Result(await sender.Send(
                 new RejectToolTransferCommand { TransferId = transferId, ToUserId = me }, ct), t => t.Id.Value),
             SyncActionTypes.TransferCancel => Result(await sender.Send(
                 new CancelToolTransferCommand { TransferId = transferId, FromUserId = me }, ct), t => t.Id.Value),
-            SyncActionTypes.VehicleTake => await TakeVehicleAsync(data, occurredAt, userId, ct),
-            SyncActionTypes.VehicleReturn => await ReturnVehicleAsync(data, occurredAt, userId, ct),
+            SyncActionTypes.VehicleTake => await TakeVehicleAsync(action, occurredAt, userId, ct),
+            SyncActionTypes.VehicleReturn => await ReturnVehicleAsync(action, occurredAt, userId, ct),
             SyncActionTypes.VehicleTransfer => Result(await sender.Send(new InitiateVehicleTransferCommand
             {
                 VehicleId = data.VehicleId ?? Guid.Empty, FromUserId = me, ToUserId = data.ToUserId ?? Guid.Empty
             }, ct), t => t.Id.Value),
-            SyncActionTypes.VehicleTransferAccept => Result(await sender.Send(
-                new AcceptVehicleTransferCommand { TransferId = transferId, ResponderUserId = me }, ct),
-                t => t.Id.Value),
+            SyncActionTypes.VehicleTransferAccept => await AcceptAsync(action, occurredAt, userId, "take",
+                async evidence => Result(await sender.Send(new AcceptVehicleTransferCommand
+                    { TransferId = transferId, ResponderUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
             SyncActionTypes.VehicleTransferReject => Result(await sender.Send(
                 new RejectVehicleTransferCommand { TransferId = transferId, ResponderUserId = me }, ct),
                 t => t.Id.Value),
@@ -189,7 +191,10 @@ public class SyncActionExecutor(
         if (location is null)
             return SyncOutcome.Rejected("Локацію не знайдено.");
 
-        var detected = await DetectedToolAsync(action, tool, location, "take", ct);
+        if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
+            return SyncOutcome.Rejected(MissingPhoto);
+
+        var detected = await DetectedToolAsync(action, tool, userId, "take", ct);
         if (detected is null)
             return SyncOutcome.Retry();
 
@@ -200,7 +205,8 @@ public class SyncActionExecutor(
             UserId = userId.Value,
             LocationId = location.Id.Value,
             DueAt = data.DueAt?.ToUniversalTime(),
-            At = occurredAt
+            At = occurredAt,
+            Evidence = EvidenceOf(data, occurredAt, userId)
         }, ct), a => a.Id.Value);
     }
 
@@ -221,7 +227,10 @@ public class SyncActionExecutor(
         if (data.Damaged && string.IsNullOrWhiteSpace(data.DamageNote))
             return SyncOutcome.Rejected("Опишіть пошкодження інструмента.");
 
-        var detected = await DetectedToolAsync(action, tool, location, "return", ct);
+        if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
+            return SyncOutcome.Rejected(MissingPhoto);
+
+        var detected = await DetectedToolAsync(action, tool, userId, "return", ct);
         if (detected is null)
             return SyncOutcome.Retry();
 
@@ -232,7 +241,8 @@ public class SyncActionExecutor(
             ReturnedDetectedToolId = detected.Id.Value,
             Damaged = data.Damaged,
             DamageNote = data.DamageNote,
-            At = occurredAt
+            At = occurredAt,
+            Evidence = EvidenceOf(data, occurredAt, userId)
         }, ct), a => a.Id.Value);
 
         if (returned.Status != SyncStatuses.Applied || !data.Damaged
@@ -251,61 +261,114 @@ public class SyncActionExecutor(
         return attached.Status == SyncStatuses.Applied ? returned : attached;
     }
 
+    private const string MissingPhoto = "Додайте фото: без нього дію не приймаємо.";
+
+    private static bool HasEvidencePhotos(PhoneAction action) =>
+        action.Files.Any(f => SyncFile.Evidence.Contains(f.Kind));
+
+    private static ActionEvidenceInput EvidenceOf(
+        SyncActionData data, DateTime occurredAt, UserId userId, Guid? photoSessionId = null) => new()
+    {
+        ActorId = userId.Value,
+        PhotoSessionId = photoSessionId ?? data.PhotoSessionId,
+        Latitude = data.Latitude,
+        Longitude = data.Longitude,
+        Mocked = data.IsMocked,
+        Manual = data.Manual,
+        LowQuality = data.LowQuality,
+        ClientAt = occurredAt,
+        Usage = data.Usage
+    };
+
     /// <summary>
-    /// Запис «що саме взяли»: у фотосесії, яку телефон створив для розпізнавання,
-    /// а без неї (офлайн, вибір вручну) — у новій, з фото з дії.
+    /// Фотосесія дії: та, що телефон уже створив онлайн, інакше нова з фото з дії.
+    /// Координати — лише з телефона; (0, 0) означає, що їх немає.
     /// </summary>
-    private async Task<DetectedTool?> DetectedToolAsync(
-        PhoneAction action, Tool tool, Location location, string actionTitle, CancellationToken ct)
+    private async Task<PhotoSession?> SessionAsync(
+        PhoneAction action, UserId userId, string actionTitle, CancellationToken ct)
     {
         var data = action.Data;
-        PhotoSession? session = null;
-        if (data.PhotoSessionId is { } id)
-            session = Value(await photoSessionQueries.GetByIdAsync(new PhotoSessionId(id), ct));
+        if (data.PhotoSessionId is { } id
+            && Value(await photoSessionQueries.GetByIdAsync(new PhotoSessionId(id), ct)) is { } existing)
+            return existing;
 
-        if (session is null)
+        var actionType = Value(await actionTypeQueries.GetByTitleAsync(actionTitle, ct));
+        if (actionType is null)
+            return null;
+
+        var created = await sender.Send(new CreatePhotoSessionCommand
         {
-            var actionType = Value(await actionTypeQueries.GetByTitleAsync(actionTitle, ct));
-            if (actionType is null)
-                return null;
+            Latitude = data.Latitude ?? 0,
+            Longitude = data.Longitude ?? 0,
+            ActionTypeId = actionType.Id.Value,
+            UserId = userId.Value
+        }, ct);
+        var session = created.MatchUnsafe(s => s, _ => null);
+        if (session is null)
+            return null;
 
-            var created = await sender.Send(new CreatePhotoSessionCommand
+        foreach (var file in action.Files.Where(f => SyncFile.Evidence.Contains(f.Kind)))
+        {
+            using var stream = new MemoryStream(file.Content);
+            var uploaded = await sender.Send(new CreatePhotoForDetectionCommand
             {
-                Latitude = data.Latitude ?? location.Latitude,
-                Longitude = data.Longitude ?? location.Longitude,
-                ActionTypeId = actionType.Id.Value
+                PhotoSessionId = session.Id.Value,
+                OriginalName = file.Name,
+                ContentType = file.ContentType,
+                FileStream = stream,
+                Kind = file.Kind == SyncFile.Photo ? null : file.Kind
             }, ct);
-            session = created.MatchUnsafe(s => s, _ => null);
-            if (session is null)
+            if (uploaded.IsLeft)
                 return null;
-
-            foreach (var file in action.Files.Where(f => f.Kind == SyncFile.Photo))
-            {
-                using var stream = new MemoryStream(file.Content);
-                var uploaded = await sender.Send(new CreatePhotoForDetectionCommand
-                {
-                    PhotoSessionId = session.Id.Value,
-                    OriginalName = file.Name,
-                    ContentType = file.ContentType,
-                    FileStream = stream
-                }, ct);
-                if (uploaded.IsLeft)
-                    return null;
-            }
         }
+
+        return session;
+    }
+
+    /// <summary>
+    /// Запис «що саме взяли»: вибраний працівником інструмент. Розпізнане сервер
+    /// дописує зі свого розпізнавання.
+    /// </summary>
+    private async Task<DetectedTool?> DetectedToolAsync(
+        PhoneAction action, Tool tool, UserId userId, string actionTitle, CancellationToken ct)
+    {
+        var data = action.Data;
+        var session = await SessionAsync(action, userId, actionTitle, ct);
+        if (session is null)
+            return null;
 
         return await detectedTools.AddAsync(DetectedTool.New(
             session.Id, tool.ModelId, null, null, null, tool.SerialNumber,
             data.Confidence ?? 0, data.RedFlagged), ct);
     }
 
-    private async Task<SyncOutcome> TakeVehicleAsync(
-        SyncActionData data, DateTime occurredAt, UserId userId, CancellationToken ct)
+    private async Task<SyncOutcome> AcceptAsync(
+        PhoneAction action, DateTime occurredAt, UserId userId, string actionTitle,
+        Func<ActionEvidenceInput, Task<SyncOutcome>> accept, CancellationToken ct)
     {
+        if (action.Data.PhotoSessionId is null && !HasEvidencePhotos(action))
+            return SyncOutcome.Rejected(MissingPhoto);
+
+        var session = await SessionAsync(action, userId, actionTitle, ct);
+        return session is null
+            ? SyncOutcome.Retry()
+            : await accept(EvidenceOf(action.Data, occurredAt, userId, session.Id.Value));
+    }
+
+    private async Task<SyncOutcome> TakeVehicleAsync(
+        PhoneAction action, DateTime occurredAt, UserId userId, CancellationToken ct)
+    {
+        var data = action.Data;
         var vehicleId = new VehicleId(data.VehicleId ?? Guid.Empty);
         var active = Value(await vehicleOperations.GetActiveAssignmentAsync(vehicleId, ct));
         if (active is not null)
             return await TakenByAsync("Техніку вже взято.", active.UserId, active.TakenAt, ct);
+        if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
+            return SyncOutcome.Rejected(MissingPhoto);
+
+        var session = await SessionAsync(action, userId, "take", ct);
+        if (session is null)
+            return SyncOutcome.Retry();
 
         return Result(await sender.Send(new CreateVehicleAssignmentCommand
         {
@@ -313,23 +376,32 @@ public class SyncActionExecutor(
             UserId = userId.Value,
             TakenLocationId = data.LocationId ?? Guid.Empty,
             DueAt = data.DueAt?.ToUniversalTime(),
-            At = occurredAt
+            At = occurredAt,
+            Evidence = EvidenceOf(data, occurredAt, userId, session.Id.Value)
         }, ct), a => a.Id.Value);
     }
 
     private async Task<SyncOutcome> ReturnVehicleAsync(
-        SyncActionData data, DateTime occurredAt, UserId userId, CancellationToken ct)
+        PhoneAction action, DateTime occurredAt, UserId userId, CancellationToken ct)
     {
+        var data = action.Data;
         var vehicleId = new VehicleId(data.VehicleId ?? Guid.Empty);
         var active = Value(await vehicleOperations.GetActiveAssignmentAsync(vehicleId, ct));
         if (active is null || active.UserId != userId)
             return SyncOutcome.Rejected("Техніка вже не числиться за вами.");
+        if (data.PhotoSessionId is null && !HasEvidencePhotos(action))
+            return SyncOutcome.Rejected(MissingPhoto);
+
+        var session = await SessionAsync(action, userId, "return", ct);
+        if (session is null)
+            return SyncOutcome.Retry();
 
         return Result(await sender.Send(new ReturnVehicleAssignmentCommand
         {
             Id = active.Id.Value,
             ReturnedLocationId = data.LocationId ?? Guid.Empty,
-            At = occurredAt
+            At = occurredAt,
+            Evidence = EvidenceOf(data, occurredAt, userId, session.Id.Value)
         }, ct), a => a.Id.Value);
     }
 
@@ -441,7 +513,9 @@ public class SyncActionExecutor(
             value => SyncOutcome.Applied(id(value)),
             error => error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
                 ? SyncOutcome.Retry()
-                : SyncOutcome.Rejected(error is RuleViolationException ? error.Message : Explain(error)));
+                : SyncOutcome.Rejected(error is RuleViolationException
+                    || error.GetType().Name.EndsWith("EvidenceException", StringComparison.Ordinal)
+                        ? error.Message : Explain(error)));
 
     private static string Explain(Exception error) => error.GetType().Name switch
     {

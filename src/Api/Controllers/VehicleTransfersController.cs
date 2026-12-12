@@ -90,7 +90,8 @@ namespace Api.Controllers
             var result = await sender.Send(new AcceptVehicleTransferCommand
             {
                 TransferId = id,
-                ResponderUserId = request.ResponderUserId
+                ResponderUserId = request.ResponderUserId,
+                Evidence = request.Evidence.ToInput(User)
             }, cancellationToken);
 
             return result.Match<ActionResult<VehicleTransferDto>>(

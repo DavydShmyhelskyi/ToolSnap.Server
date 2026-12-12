@@ -14,6 +14,7 @@ public class PhotoForDetectionConfiguration : IEntityTypeConfiguration<PhotoForD
     public void Configure(EntityTypeBuilder<PhotoForDetection> builder)
     {
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Kind).HasColumnType("varchar(20)");
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new PhotoForDetectionId(x));
 

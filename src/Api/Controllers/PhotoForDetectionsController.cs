@@ -103,7 +103,8 @@ namespace Api.Controllers
                 PhotoSessionId = request.PhotoSessionId,
                 OriginalName = request.File.FileName,
                 ContentType = request.File.ContentType,
-                FileStream = stream
+                FileStream = stream,
+                Kind = request.Kind
             };
 
             var result = await sender.Send(command, cancellationToken);

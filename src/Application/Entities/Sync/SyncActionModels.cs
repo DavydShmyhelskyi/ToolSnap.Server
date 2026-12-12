@@ -66,15 +66,30 @@ public record SyncActionData
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
     public float? Confidence { get; init; }
+
+    /// <summary>Телефон виявив підроблену геопозицію.</summary>
+    public bool IsMocked { get; init; }
+
+    /// <summary>Інструмент вибрано вручну.</summary>
+    public bool Manual { get; init; }
+
+    /// <summary>Фото не пройшли перевірку якості після трьох спроб.</summary>
+    public bool LowQuality { get; init; }
     public bool RedFlagged { get; init; }
 }
 
-/// <param name="Kind"><c>photo</c> — знімок інструмента, <c>damage</c>, <c>receipt</c>.</param>
+/// <param name="Kind">
+/// <c>photo</c> — знімок інструмента; для техніки <c>front</c>, <c>back</c>, <c>left</c>, <c>right</c>,
+/// <c>dashboard</c>; <c>damage</c>, <c>receipt</c>.
+/// </param>
 public record SyncFile(string Kind, string Name, string ContentType, byte[] Content)
 {
     public const string Photo = "photo";
     public const string Damage = "damage";
     public const string Receipt = "receipt";
+
+    /// <summary>Знімки, які стають доказом дії.</summary>
+    public static readonly IReadOnlyList<string> Evidence = [Photo, "front", "back", "left", "right", "dashboard"];
 }
 
 public record PhoneAction(

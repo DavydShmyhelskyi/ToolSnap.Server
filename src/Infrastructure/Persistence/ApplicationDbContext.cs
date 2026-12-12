@@ -108,6 +108,8 @@ public partial class ApplicationDbContext(
     public DbSet<ToolSubtype> ToolSubtypes { get; set; }
     public DbSet<PhotoSession> PhotoSessions { get; set; }
     public DbSet<PhotoForDetection> PhotosForDetection { get; set; }
+    public DbSet<Domain.Models.Evidence.ActionEvidence> ActionEvidence { get; set; }
+    public DbSet<Domain.Models.Evidence.AttentionFlag> AttentionFlags { get; set; }
     public DbSet<DetectedTool> DetectedTools { get; set; }
     public DbSet<ToolTransfer> ToolTransfers { get; set; }
     public DbSet<ToolLiability> ToolLiabilities { get; set; }

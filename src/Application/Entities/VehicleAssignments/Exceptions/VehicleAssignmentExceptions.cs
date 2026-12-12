@@ -31,6 +31,9 @@ namespace Application.Entities.VehicleAssignments.Exceptions
     public class VehicleAssignmentAlreadyReturnedException(VehicleAssignmentId id)
         : VehicleAssignmentException(id, $"Vehicle assignment '{id}' is already closed.");
 
+    public class VehicleAssignmentEvidenceException(string reason)
+        : VehicleAssignmentException(VehicleAssignmentId.Empty(), reason);
+
     public class UnhandledVehicleAssignmentException(VehicleAssignmentId id, Exception? innerException = null)
         : VehicleAssignmentException(id, "Unexpected error occured", innerException);
 }

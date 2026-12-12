@@ -95,7 +95,8 @@ namespace Api.Controllers
                 VehicleId = request.VehicleId,
                 UserId = request.UserId,
                 TakenLocationId = request.TakenLocationId,
-                DueAt = request.DueAt
+                DueAt = request.DueAt,
+                Evidence = request.Evidence.ToInput(User)
             }, cancellationToken);
 
             return result.Match<ActionResult<VehicleAssignmentDto>>(
@@ -120,7 +121,8 @@ namespace Api.Controllers
             var result = await sender.Send(new ReturnVehicleAssignmentCommand
             {
                 Id = id,
-                ReturnedLocationId = request.ReturnedLocationId
+                ReturnedLocationId = request.ReturnedLocationId,
+                Evidence = request.Evidence.ToInput(User)
             }, cancellationToken);
 
             return result.Match<ActionResult<VehicleAssignmentDto>>(

@@ -52,13 +52,18 @@ public class ProhibitionRulesTests(ApiFactory factory)
     {
         var session = await CreatedIdAsync(client, "photo-sessions", new CreatePhotoSessionDto(
             50, 30, await IdOfAsync(client, "action-types", "take")));
+        using var photo = new MultipartFormDataContent { { new StringContent(session.ToString()), "PhotoSessionId" } };
+        var file = new ByteArrayContent(Pixel);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        photo.Add(file, "File", "photo.png");
+        (await client.PostAsync("photos-for-detection", photo)).EnsureSuccessStatusCode();
         return await CreatedIdAsync(client, "detected-tools", new CreateDetectedToolDto(
             session, await IdOfAsync(client, "tool-types", "дриль"), null, null, null, 0.9f, false));
     }
 
     private static async Task<HttpResponseMessage> TakeAsync(Site site, Guid tool, bool batch = false)
     {
-        var detected = await DetectedAsync(site.Company.Client);
+        var detected = await DetectedAsync(site.WorkerClient);
         return batch
             ? await site.WorkerClient.PostAsJsonAsync("tool-assignments/batch", new CreateToolAssignmentsBatchDto(
                 [new CreateToolAssignmentsBatchItemDto(detected, tool, site.Worker.Id, site.Location)]))
@@ -71,7 +76,7 @@ public class ProhibitionRulesTests(ApiFactory factory)
 
     private static async Task<HttpResponseMessage> ReturnAsync(Site site, Guid assignment, bool damaged = false) =>
         await site.WorkerClient.PatchAsJsonAsync($"tool-assignments/{assignment}/return",
-            new ReturnToolAssignmentDto(site.Location, await DetectedAsync(site.Company.Client),
+            new ReturnToolAssignmentDto(site.Location, await DetectedAsync(site.WorkerClient),
                 damaged, null, damaged ? "тріснув корпус" : null));
 
     private async Task<List<ToolLiability>> LiabilitiesAsync(Guid assignment)
@@ -93,7 +98,7 @@ public class ProhibitionRulesTests(ApiFactory factory)
         var again = await ReturnAsync(site, assignment);
         var batch = await site.WorkerClient.PostAsJsonAsync("tool-assignments/batch/return",
             new ReturnToolAssignmentsBatchDto([new ReturnToolAssignmentsBatchItemDto(
-                assignment, site.Location, await DetectedAsync(site.Company.Client))]));
+                assignment, site.Location, await DetectedAsync(site.WorkerClient))]));
 
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, batch.StatusCode);

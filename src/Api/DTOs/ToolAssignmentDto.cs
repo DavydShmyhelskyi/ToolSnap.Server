@@ -49,7 +49,8 @@ namespace Api.DTOs
         Guid ToolId,
         Guid UserId,
         Guid TakenLocationId,
-        DateTime? DueAt = null);
+        DateTime? DueAt = null,
+        EvidenceDto? Evidence = null);
 
     public record ReturnToolAssignmentDto(
         Guid ReturnedLocationId,
@@ -58,7 +59,8 @@ namespace Api.DTOs
         // відповідальність лишається відкритим боргом.
         bool Damaged = false,
         decimal? CompensationAmount = null,
-        string? DamageNote = null);
+        string? DamageNote = null,
+        EvidenceDto? Evidence = null);
 
     public record CreateToolAssignmentsBatchItemDto(
         Guid TakenDetectedToolId,
@@ -68,7 +70,8 @@ namespace Api.DTOs
         DateTime? DueAt = null);
 
     public record CreateToolAssignmentsBatchDto(
-        IReadOnlyList<CreateToolAssignmentsBatchItemDto> Items);
+        IReadOnlyList<CreateToolAssignmentsBatchItemDto> Items,
+        EvidenceDto? Evidence = null);
 
     public record ReturnToolAssignmentsBatchItemDto(
         Guid ToolAssignmentId,
@@ -84,7 +87,8 @@ namespace Api.DTOs
     }
 
     public record ReturnToolAssignmentsBatchDto(
-        IReadOnlyList<ReturnToolAssignmentsBatchItemDto> Items);
+        IReadOnlyList<ReturnToolAssignmentsBatchItemDto> Items,
+        EvidenceDto? Evidence = null);
 
     public record SetToolAssignmentDueDto(DateTime? DueAt);
 

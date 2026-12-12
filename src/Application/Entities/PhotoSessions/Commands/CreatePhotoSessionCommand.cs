@@ -12,6 +12,8 @@ namespace Application.Entities.PhotoSessions.Commands
         public required double Latitude { get; init; }
         public required double Longitude { get; init; }
         public required Guid ActionTypeId { get; init; }
+        /// <summary>Хто знімає: чужі фото потім не приймуться як доказ.</summary>
+        public Guid? UserId { get; init; }
     }
 
     public class CreatePhotoSessionCommandHandler(
@@ -45,6 +47,7 @@ namespace Application.Entities.PhotoSessions.Commands
                     request.Latitude,
                     request.Longitude,
                     actionTypeId);
+                newPhotoSession.UserId = request.UserId;
 
                 var result = await repository.AddAsync(newPhotoSession, cancellationToken);
                 return result;

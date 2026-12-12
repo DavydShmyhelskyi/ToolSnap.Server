@@ -82,7 +82,8 @@ namespace Api.Controllers
                 ToolId = request.ToolId,
                 UserId = request.UserId,
                 LocationId = request.TakenLocationId,
-                DueAt = request.DueAt
+                DueAt = request.DueAt,
+                Evidence = request.Evidence.ToInput(User)
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -197,7 +198,8 @@ namespace Api.Controllers
                 ReturnedDetectedToolId = request.ReturnedDetectedToolId,
                 Damaged = request.Damaged,
                 CompensationAmount = request.CompensationAmount,
-                DamageNote = request.DamageNote
+                DamageNote = request.DamageNote,
+                Evidence = request.Evidence.ToInput(User)
             };
 
             var result = await sender.Send(command, cancellationToken);
@@ -223,6 +225,7 @@ namespace Api.Controllers
 
             var command = new CreateToolAssignmentsCommand
             {
+                Evidence = request.Evidence.ToInput(User),
                 Items = request.Items
                     .Select(item => new CreateToolAssignmentsCommandItem
                     {
@@ -371,6 +374,7 @@ namespace Api.Controllers
 
             var command = new ReturnToolAssignmentsCommand
             {
+                Evidence = request.Evidence.ToInput(User),
                 Items = request.Items
                     .Select(item => new ReturnToolAssignmentsCommandItem
                     {

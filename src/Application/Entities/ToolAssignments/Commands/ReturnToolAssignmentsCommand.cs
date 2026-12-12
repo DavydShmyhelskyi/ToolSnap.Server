@@ -1,8 +1,11 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
+using Domain.Models.Evidence;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
@@ -26,6 +29,8 @@ namespace Application.Entities.ToolAssignments.Commands
         : IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public required IReadOnlyList<ReturnToolAssignmentsCommandItem> Items { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class ReturnToolAssignmentsCommandHandler(
@@ -36,7 +41,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IToolAssignmentsRepository repository,
         IToolLiabilityRepository liabilityRepository,
         IToolTransferRepository pendingTransfers,
-        IApplicationDbContext dbContext)
+        IApplicationDbContext dbContext,
+        IActionEvidence evidence)
         : IRequestHandler<ReturnToolAssignmentsCommand, Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public async Task<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>> Handle(
@@ -45,6 +51,7 @@ namespace Application.Entities.ToolAssignments.Commands
         {
             var toUpdate = new List<ToolAssignment>(request.Items.Count);
             var assignmentIds = new List<ToolAssignmentId>(request.Items.Count);
+            var sessions = new Dictionary<Guid, Guid>(request.Items.Count);
 
             foreach (var item in request.Items)
             {
@@ -69,6 +76,13 @@ namespace Application.Entities.ToolAssignments.Commands
                 var detectedTool = await detectedToolQueries.GetByIdAsync(detectedToolId, cancellationToken);
                 if (detectedTool.IsNone)
                     return new DetectedToolNotFoundForToolAssignmentException(detectedToolId);
+
+                sessions[toolAssignmentId.Value] =
+                    detectedTool.MatchUnsafe(d => d.PhotoSessionId.Value, () => Guid.Empty);
+                if (request.Evidence is { } input
+                    && await evidence.CheckPhotoAsync(input, sessions[toolAssignmentId.Value], [], cancellationToken,
+                        new PhotoReuse(EvidenceActions.Return, toolAssignment.ToolId.Value)) is { } refusal)
+                    return new ToolAssignmentEvidenceException(refusal);
 
                 toolAssignment.Return(locationId, detectedToolId);
                 if (item.Damaged)
@@ -103,6 +117,13 @@ namespace Application.Entities.ToolAssignments.Commands
                         await liabilityRepository.UpdateAsync(liability, cancellationToken);
                     });
                 }
+
+                if (request.Evidence is { } input)
+                    foreach (var assignment in toUpdate)
+                        await evidence.RecordAsync(new EvidenceRecord(input, AttentionSubjects.ToolAssignment,
+                            assignment.Id.Value, EvidenceActions.Return, sessions[assignment.Id.Value],
+                            assignment.ReturnedLocationId!.Value, assignment.ToolId.Value,
+                            assignment.ReturnedDetectedToolId!.Value), cancellationToken);
 
                 transaction.Commit();
                 return Right<ToolAssignmentException, IReadOnlyList<ToolAssignment>>(result);

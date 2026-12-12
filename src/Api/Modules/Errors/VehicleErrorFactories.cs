@@ -63,6 +63,7 @@ public static class VehicleAssignmentErrorFactory
                 LocationNotFoundForAssignmentException => StatusCodes.Status404NotFound,
                 VehicleAlreadyAssignedException => StatusCodes.Status409Conflict,
                 VehicleAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
+                VehicleAssignmentEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleAssignmentException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Vehicle assignment error handler not implemented")
             }
@@ -83,6 +84,7 @@ public static class VehicleTransferErrorFactory
                 VehicleTransferAssignmentClosedException => StatusCodes.Status409Conflict,
                 VehicleTransferAlreadyPendingException => StatusCodes.Status409Conflict,
                 VehicleTransferUnauthorizedException => StatusCodes.Status403Forbidden,
+                VehicleTransferEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleTransferException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Vehicle transfer error handler not implemented")
             }

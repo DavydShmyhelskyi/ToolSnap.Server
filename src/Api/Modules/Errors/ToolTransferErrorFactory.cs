@@ -21,6 +21,7 @@ public static class ToolTransferErrorFactory
                 ToolAssignmentNotFoundForToolTransferException => StatusCodes.Status404NotFound,
                 ToolTransferAssignmentClosedException => StatusCodes.Status409Conflict,
                 ToolUnavailableForTransferException => StatusCodes.Status409Conflict,
+                ToolTransferEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledToolTransferException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Tool transfer error handler not implemented")
             }

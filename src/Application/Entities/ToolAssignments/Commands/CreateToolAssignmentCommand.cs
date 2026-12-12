@@ -2,9 +2,12 @@ using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Common.Availability;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Evidence;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.DetectedTools;
+using Domain.Models.Evidence;
 using Domain.Models.Locations;
 using Domain.Models.ToolAssignments;
 using Domain.Models.ToolLiabilities;
@@ -24,6 +27,8 @@ namespace Application.Entities.ToolAssignments.Commands
         public DateTime? DueAt { get; init; }
         /// <summary>Коли взято насправді (дія з телефона офлайн); <c>null</c> — зараз.</summary>
         public DateTime? At { get; init; }
+        /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
+        public ActionEvidenceInput? Evidence { get; init; }
     }
 
     public class CreateToolAssignmentCommandHandler(
@@ -35,7 +40,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IUsersQueries usersQueries,
         ILocationsQueries locationsQueries,
         IRentalQueries rentalQueries,
-        IToolStatusQueries toolStatuses)
+        IToolStatusQueries toolStatuses,
+        IActionEvidence evidence)
         : IRequestHandler<CreateToolAssignmentCommand, Either<ToolAssignmentException, ToolAssignment>>
     {
         public async Task<Either<ToolAssignmentException, ToolAssignment>> Handle(
@@ -69,12 +75,21 @@ namespace Application.Entities.ToolAssignments.Commands
 
             var tool = toolOpt.Match(t => t, () => null!);
 
-            return await CreateEntity(request, tool.Price, cancellationToken);
+            if (request.Evidence is { } input
+                && await evidence.CheckPhotoAsync(input, SessionOf(detectedTool), [], cancellationToken,
+                    new PhotoReuse(EvidenceActions.Take, request.ToolId)) is { } refusal)
+                return new ToolAssignmentEvidenceException(refusal);
+
+            return await CreateEntity(request, tool.Price, SessionOf(detectedTool), cancellationToken);
         }
+
+        private static Guid? SessionOf(Option<DetectedTool> detected) =>
+            detected.MatchUnsafe(d => d.PhotoSessionId.Value, () => (Guid?)null);
 
         private async Task<Either<ToolAssignmentException, ToolAssignment>> CreateEntity(
             CreateToolAssignmentCommand request,
             decimal toolPrice,
+            Guid? sessionId,
             CancellationToken cancellationToken)
         {
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
@@ -100,6 +115,11 @@ namespace Application.Entities.ToolAssignments.Commands
                     toolPrice);
 
                 await liabilityRepository.AddAsync(liability, cancellationToken);
+
+                if (request.Evidence is { } input)
+                    await evidence.RecordAsync(new EvidenceRecord(input, AttentionSubjects.ToolAssignment,
+                        result.Id.Value, EvidenceActions.Take, sessionId, request.LocationId, request.ToolId,
+                        request.TakenDetectedToolId), cancellationToken);
 
                 transaction.Commit();
                 return result;
