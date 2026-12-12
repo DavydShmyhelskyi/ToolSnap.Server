@@ -12,7 +12,7 @@ public static class SystemDictionaryNames
     public static bool TryEnglish(string title, out string english)
     {
         var generic = title.EndsWith(Generic, StringComparison.Ordinal);
-        if (!English.TryGetValue(generic ? title[..^Generic.Length] : title, out var name))
+        if (!English.TryGetValue((generic ? title[..^Generic.Length] : title).ToLowerInvariant(), out var name))
         {
             english = title;
             return false;
@@ -50,6 +50,8 @@ public static class SystemDictionaryNames
         ["автовишка"] = "aerial platform", ["бетонозмішувач"] = "concrete mixer truck", ["екскаватор"] = "excavator",
         ["екскаватор-навантажувач"] = "backhoe loader", ["бульдозер"] = "bulldozer",
         ["фронтальний навантажувач"] = "wheel loader", ["автогрейдер"] = "grader", ["каток"] = "road roller",
-        ["трактор"] = "tractor"
+        ["трактор"] = "tractor",
+        // вбудовані контури камери (інші назви — вище)
+        ["загальна рамка"] = "generic frame", ["загальний"] = "generic", ["легковик"] = "car"
     };
 }

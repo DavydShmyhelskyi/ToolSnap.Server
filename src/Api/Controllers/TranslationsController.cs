@@ -121,6 +121,8 @@ public class TranslationsController(ApplicationDbContext context) : ControllerBa
         rows.AddRange((await context.VehicleModels.IgnoreQueryFilters().AsNoTracking()
                 .Where(x => x.IsGeneric).ToListAsync(cancellationToken))
             .Select(x => (x.Id.Value, x.Title)));
+        rows.AddRange((await context.Contours.AsNoTracking().ToListAsync(cancellationToken))
+            .Select(x => (x.Id, x.Title)));
         return rows;
     }
 }
