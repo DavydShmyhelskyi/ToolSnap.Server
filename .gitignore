@@ -396,3 +396,7 @@ api-run.log
 .env
 .env.*
 !.env.example
+
+# Лаунчер для тестування: власні налаштування та тимчасові файли (стан/PID, QR, журнали, кеш)
+scripts/dev-launcher.local.json
+scripts/.dev-launcher/
