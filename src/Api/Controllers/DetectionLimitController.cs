@@ -76,6 +76,6 @@ public class DetectionLimitController(IDetectionLimits limits, ITenantControl te
 
     private BadRequestObjectResult? Invalid(int value)
         => value is < 0 or > MaxDailyLimit
-            ? BadRequest(new { error = $"Ліміт має бути від 0 до {MaxDailyLimit}." })
+            ? BadRequest($"Ліміт має бути від 0 до {MaxDailyLimit}.")
             : null;
 }

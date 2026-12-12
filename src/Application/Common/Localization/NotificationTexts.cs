@@ -9,6 +9,10 @@ public static class NotificationTexts
         ? ("Recognition is ready", "Check the detected tools and confirm the action.")
         : ("Розпізнавання готове", "Перевірте знайдені інструменти й підтвердіть дію.");
 
+    public static string DeveloperRequestTitle(string? language, bool urgent) => IsEnglish(language)
+        ? urgent ? "Urgent request" : "New request to the developer"
+        : urgent ? "Терміновий запит" : "Новий запит розробнику";
+
     public static string DeadlineTitle(string? language) =>
         IsEnglish(language) ? "Time to return the tool" : "Час повертати інструмент";
 

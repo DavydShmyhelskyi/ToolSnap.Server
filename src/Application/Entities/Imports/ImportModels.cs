@@ -1,3 +1,5 @@
+using Application.Common.Localization;
+
 namespace Application.Entities.Imports;
 
 public enum ImportMode
@@ -39,7 +41,13 @@ public record ImportSchema(
 
 public record ImportRow(int Number, IReadOnlyDictionary<string, string?> Cells);
 
-public record ImportError(int Row, string? Column, string Message);
+public record ImportError(int Row, string? Column, string Message)
+{
+    /// <summary>Код і параметри тексту: панель показує помилку мовою користувача.</summary>
+    public string? Code => ErrorCodes.OfMessage(Message)?.Code;
+
+    public IReadOnlyDictionary<string, string>? Params => ErrorCodes.OfMessage(Message)?.Params;
+}
 
 /// <summary>Тимчасовий пароль нового працівника: показується один раз у відповіді на імпорт.</summary>
 public record ImportNote(int Row, string Key, string Secret);

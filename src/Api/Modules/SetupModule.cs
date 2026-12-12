@@ -15,6 +15,7 @@ namespace Api.Modules
             services.AddControllers(options =>
             {
                options.Filters.Add<ValidationFilter>();
+               options.Filters.Add<ApiErrorFilter>();
                options.Filters.Add<ValidationExceptionFilter>();
                options.Filters.Add<InUseExceptionFilter>();
                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();

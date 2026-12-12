@@ -5,6 +5,8 @@ using Api.DTOs;
 using Application.Common.Interfaces.Services;
 using Application.Common.Localization;
 using Domain.Models.Users;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -87,6 +89,52 @@ public class LocalizationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("tool_assignment_not_found", body.GetProperty("code").GetString());
         Assert.NotEmpty(body.GetProperty("message").GetString()!);
+    }
+
+    [Fact]
+    public async Task Refusals_written_as_text_also_carry_a_code_and_parameters()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (_, worker) = await company.AddUserAsync("worker");
+
+        var plain = await company.Client.PutAsJsonAsync("auth/preferences", new SetPreferencesDto("de"));
+        var forbidden = await worker.GetAsync($"tool-valuations/worker/{Guid.NewGuid()}");
+
+        var body = await plain.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("language_unknown", body.GetProperty("code").GetString());
+        Assert.Equal(JsonValueKind.Object, body.GetProperty("params").ValueKind);
+        var problem = await forbidden.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Equal("own_account_only", problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task A_developer_reads_the_request_push_in_their_language()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var developer = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        (await developer.PutAsJsonAsync("auth/preferences", new SetPreferencesDto("en"))).EnsureSuccessStatusCode();
+        try
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new StringContent("urgent"), "Type" },
+                { new StringContent($"help {Guid.NewGuid():N}"), "Text" }
+            };
+            var created = await (await company.Client.PostAsync("developer-requests", form))
+                .ReadAsync<DeveloperRequestDto>();
+
+            using var scope = factory.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var titles = await context.NotificationOutbox.AsNoTracking()
+                .Where(x => x.ReferenceId == created.Id).Select(x => x.Title).ToListAsync();
+            Assert.Contains("Urgent request", titles);
+        }
+        finally
+        {
+            (await developer.PutAsJsonAsync("auth/preferences", new SetPreferencesDto("uk")))
+                .EnsureSuccessStatusCode();
+        }
     }
 
     private async Task<string> LanguageOfAsync(Guid userId)

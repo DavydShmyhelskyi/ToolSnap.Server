@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Api.Modules.Errors;
+
 namespace Api.Security
 {
     /// <summary>Обмеження частоти входу та реєстрації з однієї адреси.</summary>
@@ -28,8 +30,9 @@ namespace Api.Security
                         context.HttpContext.Response.Headers.RetryAfter =
                             ((int)retryAfter.TotalSeconds).ToString();
 
-                    await context.HttpContext.Response.WriteAsync(
-                        "Забагато спроб. Спробуйте трохи пізніше.", cancellationToken);
+                    await context.HttpContext.Response.WriteAsJsonAsync(
+                        ApiError.From("Забагато спроб. Спробуйте трохи пізніше.",
+                            StatusCodes.Status429TooManyRequests), cancellationToken);
                 };
 
                 options.AddPerAddress(Login, "RateLimits:LoginPerMinute", 10, TimeSpan.FromMinutes(1));

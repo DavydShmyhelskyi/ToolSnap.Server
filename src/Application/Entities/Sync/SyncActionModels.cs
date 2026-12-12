@@ -1,3 +1,5 @@
+using Application.Common.Localization;
+
 namespace Application.Entities.Sync;
 
 /// <summary>Типи дій, які телефон ставить у чергу.</summary>
@@ -114,4 +116,12 @@ public record SyncActionResult(
     string? Error = null,
     string? HolderName = null,
     DateTime? HolderSince = null,
-    string? Code = null);
+    string? Code = null)
+{
+    /// <summary>Код тексту відмови з каталогу; інакше той, що визначено за типом винятку.</summary>
+    public string? Code { get; init; } =
+        (Error is null ? null : ErrorCodes.OfMessage(Error)?.Code) ?? Code;
+
+    public IReadOnlyDictionary<string, string>? Params =>
+        Error is null ? null : ErrorCodes.OfMessage(Error)?.Params;
+}

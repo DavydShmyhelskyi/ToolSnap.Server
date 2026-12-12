@@ -1,3 +1,4 @@
+using Application.Common.Localization;
 using Application.Entities.Sync;
 using Domain.Models.Sync;
 
@@ -113,6 +114,11 @@ namespace Api.DTOs
         DateTime ReceivedAt,
         bool HasFile)
     {
+        public string? Code => Error is null ? null : ErrorCodes.OfMessage(Error)?.Code;
+
+        public IReadOnlyDictionary<string, string>? Params =>
+            Error is null ? null : ErrorCodes.OfMessage(Error)?.Params;
+
         public static SyncProblemDto FromDomain(SyncAction action) => new(
             action.Id,
             action.UserId.Value,

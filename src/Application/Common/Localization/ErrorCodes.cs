@@ -7,39 +7,70 @@ public record ErrorCode(string Code, IReadOnlyDictionary<string, string> Params)
 
 public static partial class ErrorCodes
 {
+    public const string ValidationFailed = "validation_failed";
+    public const string Unexpected = "unexpected";
+
     private static readonly IReadOnlyDictionary<string, string> Empty = new Dictionary<string, string>();
 
-    /// <summary>Відмови з однаковим типом винятку розрізняються за відомим текстом.</summary>
-    private static readonly IReadOnlyDictionary<string, string> ByMessage = new Dictionary<string, string>
+    /// <summary>Фото, яких бракує, сервер називає словами; клієнтові йдуть ключі сторін.</summary>
+    private static readonly IReadOnlyDictionary<string, string> Sides = new Dictionary<string, string>
     {
-        ["Додайте фото: без нього дію не приймаємо."] = "photo_required",
-        ["Ці фото зробив інший користувач."] = "photo_foreign",
-        ["Ці фото вже використані для іншої дії."] = "photo_used",
-        ["Введіть пробіг або мотогодини."] = "usage_required",
-        ["Пробіг і мотогодини не можуть бути від'ємними."] = "usage_negative",
-        ["Клієнта не знайдено."] = "renter_not_found",
-        ["Інструмент уже в іншій оренді."] = "tool_already_rented",
-        ["Оренду не знайдено."] = "rental_not_found",
-        ["Оренду вже закрито."] = "rental_closed",
-        ["Спершу прийміть увесь інструмент."] = "rental_not_returned"
+        ["спереду"] = "front",
+        ["ззаду"] = "back",
+        ["зліва"] = "left",
+        ["справа"] = "right",
+        ["панель з пробігом чи мотогодинами"] = "dashboard"
     };
 
-    [GeneratedRegex("^Бракує фото: (?<list>.+)\\.$")]
-    private static partial Regex MissingPhotos();
+    private static readonly IReadOnlyDictionary<string, string> Exact = ErrorCatalog.Messages
+        .Where(m => !m.Template.Contains('{'))
+        .ToDictionary(m => m.Template, m => m.Code);
 
-    public static ErrorCode Of(Exception error)
+    /// <summary>Шаблони з параметрами; спершу ті, де більше сталого тексту.</summary>
+    private static readonly IReadOnlyList<(string Code, Regex Pattern)> Templates = ErrorCatalog.Messages
+        .Where(m => m.Template.Contains('{'))
+        .OrderByDescending(m => Placeholder().Replace(m.Template, "").Length)
+        .Select(m => (m.Code, new Regex(
+            "^" + Placeholder().Replace(Regex.Escape(m.Template).Replace("\\{", "{").Replace("\\}", "}"),
+                "(?<$1>.+?)") + "$",
+            RegexOptions.Singleline | RegexOptions.Compiled)))
+        .ToList();
+
+    /// <summary>Код відомого тексту відмови або <c>null</c>.</summary>
+    public static ErrorCode? OfMessage(string message)
     {
-        if (ByMessage.TryGetValue(error.Message, out var code))
-            return new ErrorCode(code, Empty);
-        if (MissingPhotos().Match(error.Message) is { Success: true } missing)
-            return new ErrorCode("photo_missing_sides",
-                new Dictionary<string, string> { ["list"] = missing.Groups["list"].Value });
+        if (Exact.TryGetValue(message, out var exact))
+            return new ErrorCode(exact, Empty);
 
-        var name = error.GetType().Name;
+        foreach (var (code, pattern) in Templates)
+        {
+            if (pattern.Match(message) is not { Success: true } match) continue;
+            var values = pattern.GetGroupNames().Where(n => n != "0")
+                .ToDictionary(n => n, n => match.Groups[n].Value);
+            if (code == "photo_missing_sides")
+                values["list"] = string.Join(", ",
+                    values["list"].Split(", ").Select(side => Sides.GetValueOrDefault(side, side)));
+            return new ErrorCode(code, values);
+        }
+
+        return null;
+    }
+
+    public static ErrorCode Of(Exception error) => OfMessage(error.Message) ?? new ErrorCode(OfType(error.GetType()), Empty);
+
+    /// <summary>Код за назвою типу винятку: для відмов, текст яких не входить у каталог.</summary>
+    public static string OfType(Type type)
+    {
+        var name = type.Name;
+        if (name.StartsWith("Unhandled", StringComparison.Ordinal))
+            return Unexpected;
         if (name.EndsWith("Exception", StringComparison.Ordinal))
             name = name[..^"Exception".Length];
-        return new ErrorCode(Snake().Replace(name, "_$0").ToLowerInvariant(), Empty);
+        return Snake().Replace(name, "_$0").ToLowerInvariant();
     }
+
+    [GeneratedRegex(@"\{(\w+)\}")]
+    private static partial Regex Placeholder();
 
     [GeneratedRegex("(?<!^)[A-Z]")]
     private static partial Regex Snake();

@@ -3,6 +3,8 @@ using Api.Security;
 using Api.Services;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
+using Application.Common.Localization;
 using Domain.Models.Developer;
 using Domain.Models.Files;
 using Domain.Models.Roles;
@@ -18,7 +20,8 @@ namespace Api.Controllers;
 [Route("developer-requests")]
 [Authorize(Policy = Policies.CompanyAdmin)]
 public class DeveloperRequestsController(
-    ApplicationDbContext context, IFileStorage storage, INotificationOutbox outbox) : ControllerBase
+    ApplicationDbContext context, IFileStorage storage, INotificationOutbox outbox,
+    IUserLanguage languages) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<DeveloperRequestDto>>> Get(CancellationToken cancellationToken)
@@ -87,8 +90,11 @@ public class DeveloperRequestsController(
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
         foreach (var developer in developers)
+        {
+            var language = await languages.OfAsync(developer, cancellationToken);
             await outbox.EnqueueAsync(developer, "developer_request", $"devreq:{row.Id}:{developer.Value}", row.Id,
-                row.Type == "urgent" ? "Терміновий запит" : "Новий запит розробнику",
+                NotificationTexts.DeveloperRequestTitle(language, row.Type == "urgent"),
                 row.Text.Length > 120 ? row.Text[..120] : row.Text, "/notifications", cancellationToken);
+        }
     }
 }
