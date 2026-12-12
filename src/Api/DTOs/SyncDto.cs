@@ -83,6 +83,9 @@ namespace Api.DTOs
 
         /// <summary>Відкриті оренди компанії для видачі й приймання (модуль «Оренда»; без контактів клієнта).</summary>
         public IReadOnlyList<RentalDto> Rentals { get; init; } = [];
+
+        /// <summary>Щоразу повністю: невирішені репорти компанії (попередження) та власні.</summary>
+        public IReadOnlyList<DamageReportDto> DamageReports { get; init; } = [];
     }
 
     /// <param name="Full">Це повний набір: усе, чого в ньому немає, на телефоні зайве.</param>
@@ -93,7 +96,8 @@ namespace Api.DTOs
         IReadOnlyList<SyncActionResult> Results,
         SyncSectionsDto Changed,
         IReadOnlyDictionary<string, IReadOnlyList<Guid>> Deleted,
-        SubscriptionDto? Subscription = null);
+        SubscriptionDto? Subscription = null,
+        ContourSetDto? Contours = null);
 
     public record SyncProblemDto(
         Guid Id,

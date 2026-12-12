@@ -31,7 +31,9 @@ namespace Api.Controllers
         ICurrentTenant tenant,
         ISubscriptionAccess subscription,
         IModuleAccess modules,
-        SubscriptionSettings subscriptionSettings) : ControllerBase
+        SubscriptionSettings subscriptionSettings,
+        IDamageReports damage,
+        Infrastructure.Persistence.ApplicationDbContext context) : ControllerBase
     {
         private const int MaxActions = 50;
         private const long MaxBody = 40 * 1024 * 1024;
@@ -66,10 +68,18 @@ namespace Api.Controllers
             var (changed, deleted) = await snapshot.BuildAsync(
                 new UserId(User.GetUserId()!.Value), changes, cancellationToken);
 
+            // Репорти й контури невеликі, тому щоразу приходять повним набором.
+            var me = User.GetUserId()!.Value;
+            var reports = (await damage.OpenAsync(cancellationToken))
+                .Concat((await damage.ListAsync(me, false, cancellationToken)).Take(100))
+                .DistinctBy(r => r.Id).Select(DamageReportDto.FromDomain).ToList();
+            changed = changed with { DamageReports = reports };
+            var contourSet = await ContoursController.SetAsync(context, cancellationToken);
+
             var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
             return Ok(new SyncResponseDto(cursor, since is null, results, changed, deleted,
                 SubscriptionDto.From(status, subscriptionSettings,
-                    await modules.EnabledAsync(tenant.CompanyId, cancellationToken))));
+                    await modules.EnabledAsync(tenant.CompanyId, cancellationToken)), contourSet));
         }
 
         /// <summary>Черга вимкненого пристрою: приймається на перегляд, не виконується.</summary>

@@ -1,0 +1,331 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Api.DTOs;
+using Application.Common.Interfaces.Services;
+using Application.Entities.Sync;
+using Domain.Models.ToolLiabilities;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ToolSnap.IntegrationTests.Http;
+
+/// <summary>Репорти про пошкодження інструмента й техніки, борги та контури.</summary>
+[Collection(ApiCollection.Name)]
+public class DamageReportTests(ApiFactory factory)
+{
+    private const string Pixel =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    private sealed record Site(TestCompany Company, UserDto Worker, HttpClient WorkerClient, Guid Location);
+
+    private static async Task<Guid> IdOfAsync(HttpClient client, string list, string title)
+        => (await (await client.GetAsync(list)).ReadAsync<List<JsonElement>>())
+            .Single(x => x.GetProperty("title").GetString() == title)
+            .GetProperty("id").GetGuid();
+
+    private static async Task<Guid> CreatedIdAsync<TBody>(HttpClient client, string route, TBody body)
+        => (await (await client.PostAsJsonAsync(route, body)).ReadAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+    private async Task<Site> SiteAsync()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (user, worker) = await company.AddUserAsync("worker");
+        var location = await CreatedIdAsync(company.Client, "locations", new CreateLocationDto(
+            $"loc-{Guid.NewGuid():N}", await IdOfAsync(company.Client, "location-types", "склад"), null, 50, 30));
+        return new Site(company, user, worker, location);
+    }
+
+    private static async Task<Guid> ToolAsync(Site site) =>
+        await CreatedIdAsync(site.Company.Client, "tools", new CreateToolDto(
+            await IdOfAsync(site.Company.Client, "tool-types", "дриль"), null, null,
+            await IdOfAsync(site.Company.Client, "tool-statuses", "доступний"), $"sn-{Guid.NewGuid():N}"[..12], 1500m));
+
+    private static SyncFileDto Photo(string kind = "photo") => new(kind, "p.png", "image/png", Pixel);
+
+    private static async Task<SyncResponseDto> SyncAsync(HttpClient client, params SyncActionDto[] actions) =>
+        await (await client.PostAsJsonAsync("sync", new SyncRequestDto(null, actions))).ReadAsync<SyncResponseDto>();
+
+    private static SyncActionDto Action(string type, SyncActionData data, params SyncFileDto[] files) =>
+        new(Guid.NewGuid(), type, DateTime.UtcNow, null, data, files);
+
+    private static SyncActionDto Take(Site site, Guid tool) => Action(SyncActionTypes.ToolTake,
+        new SyncActionData { ToolId = tool, LocationId = site.Location, Latitude = 50, Longitude = 30 }, Photo());
+
+    private static SyncActionDto Report(Guid tool, string stage, params SyncFileDto[] files) =>
+        Action(SyncActionTypes.DamageReport, new SyncActionData
+        {
+            ToolId = tool, Stage = stage, Severity = "partial", Description = "тріснув корпус"
+        }, files);
+
+    private static async Task<List<DamageReportDto>> ReportsAsync(HttpClient client) =>
+        await (await client.GetAsync("damage-reports")).ReadAsync<List<DamageReportDto>>();
+
+    private async Task<List<ToolLiability>> LiabilitiesAsync(Guid userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = new Domain.Models.Users.UserId(userId);
+        return await context.ToolLiabilities.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.UserId == id).ToListAsync();
+    }
+
+    private static Task<HttpResponseMessage> DecideAsync(Site site, Guid report, DamageDecision decision) =>
+        site.Company.Client.PatchAsJsonAsync($"damage-reports/{report}/decide", decision);
+
+    [Fact]
+    public async Task A_report_needs_a_photo_and_does_not_make_a_debt_by_itself()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool));
+
+        var bare = await SyncAsync(site.WorkerClient, Report(tool, "card"));
+        var done = await SyncAsync(site.WorkerClient, Report(tool, "card", Photo(), Photo()));
+        var again = await SyncAsync(site.WorkerClient, Report(tool, "card", Photo()));
+
+        Assert.Equal("rejected", bare.Results[0].Status);
+        Assert.Equal("applied", done.Results[0].Status);
+        // На одну видачу можна кілька репортів.
+        Assert.Equal("applied", again.Results[0].Status);
+        var reports = await ReportsAsync(site.Company.Client);
+        Assert.Equal(2, reports.Count);
+        Assert.All(reports, r => Assert.Equal(site.Worker.Id, r.ResponsibleUserId));
+        var liability = Assert.Single(await LiabilitiesAsync(site.Worker.Id));
+        Assert.Equal(ToolLiabilityStatus.DamageReported, liability.Status);
+        Assert.Null(liability.CompensationAmount);
+        // Інструмент не блокується.
+        var returned = await SyncAsync(site.WorkerClient, Action(SyncActionTypes.ToolReturn,
+            new SyncActionData { ToolId = tool, LocationId = site.Location }, Photo()));
+        Assert.Equal("applied", returned.Results[0].Status);
+    }
+
+    [Fact]
+    public async Task A_transfer_does_not_close_an_undecided_report_and_the_debt_stays_with_the_previous_holder()
+    {
+        var site = await SiteAsync();
+        var (receiver, receiverClient) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        await SyncAsync(site.WorkerClient, Action(SyncActionTypes.ToolTransfer,
+            new SyncActionData { ToolId = tool, ToUserId = receiver.Id }));
+        var pending = (await SyncAsync(receiverClient)).Changed.Transfers.Single(t => t.Status == "Pending");
+
+        var accepted = await SyncAsync(receiverClient, Action(SyncActionTypes.TransferAccept,
+            new SyncActionData { TransferId = pending.Id }, Photo()));
+        var atAccept = await SyncAsync(receiverClient, Report(tool, "accept", Photo()));
+
+        Assert.Equal("applied", accepted.Results[0].Status);
+        Assert.Equal("applied", atAccept.Results[0].Status);
+        var reports = await ReportsAsync(site.Company.Client);
+        Assert.All(reports, r => Assert.Equal(site.Worker.Id, r.ResponsibleUserId));
+        Assert.Equal(ToolLiabilityStatus.DamageReported,
+            Assert.Single(await LiabilitiesAsync(site.Worker.Id)).Status);
+        Assert.Equal(ToolLiabilityStatus.Open, Assert.Single(await LiabilitiesAsync(receiver.Id)).Status);
+    }
+
+    [Fact]
+    public async Task The_administrator_decides_who_pays_and_the_amount_is_required()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()),
+            Report(tool, "card", Photo()));
+        var reports = await ReportsAsync(site.Company.Client);
+
+        var noAmount = await DecideAsync(site, reports[0].Id,
+            new DamageDecision { Status = "closed", Payer = "worker" });
+        var byWorker = await site.WorkerClient.PatchAsJsonAsync($"damage-reports/{reports[0].Id}/decide",
+            new DamageDecision { Status = "closed", Payer = "company" });
+        var confirmed = await (await DecideAsync(site, reports[0].Id,
+            new DamageDecision { Status = "closed", Payer = "worker", Amount = 700 })).ReadAsync<DamageReportDto>();
+        var companyPays = await (await DecideAsync(site, reports[1].Id,
+            new DamageDecision { Status = "closed", Payer = "company" })).ReadAsync<DamageReportDto>();
+
+        Assert.Equal(HttpStatusCode.BadRequest, noAmount.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byWorker.StatusCode);
+        Assert.Equal(700, confirmed.Amount);
+        Assert.Null(companyPays.Amount);
+        var debt = Assert.Single(await LiabilitiesAsync(site.Worker.Id), l => l.Status == ToolLiabilityStatus.Damaged);
+        Assert.Equal(700, debt.CompensationAmount);
+        // Репорт лишається в історії, працівник дістає сповіщення.
+        Assert.Equal(2, (await ReportsAsync(site.WorkerClient)).Count);
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(2, await context.NotificationOutbox.AsNoTracking()
+            .CountAsync(x => x.DedupKey == $"damage:{reports[0].Id}" || x.DedupKey == $"damage:{reports[1].Id}"));
+    }
+
+    [Fact]
+    public async Task A_rejected_report_frees_the_holder_and_the_worker_is_told()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+
+        (await DecideAsync(site, report.Id, new DamageDecision { Status = "rejected" })).EnsureSuccessStatusCode();
+
+        Assert.Equal(ToolLiabilityStatus.Open, Assert.Single(await LiabilitiesAsync(site.Worker.Id)).Status);
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.True(await context.NotificationOutbox.AsNoTracking().AnyAsync(x => x.DedupKey == $"damage:{report.Id}"));
+    }
+
+    [Fact]
+    public async Task The_next_taker_is_warned_blames_the_previous_holder_and_confirms_knowing()
+    {
+        var site = await SiteAsync();
+        var (next, nextClient) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn,
+            new SyncActionData { ToolId = tool, LocationId = site.Location }, Photo()));
+
+        var taken = await SyncAsync(nextClient, Take(site, tool), Report(tool, "take", Photo()));
+        var warned = (await SyncAsync(nextClient)).Changed.DamageReports.Single(r => r.ToolId == tool);
+        var known = await SyncAsync(nextClient, Action(SyncActionTypes.DamageAcknowledge,
+            new SyncActionData { DamageReportId = warned.Id }));
+        var details = await (await site.Company.Client.GetAsync($"damage-reports/{warned.Id}"))
+            .ReadAsync<DamageReportDetailsDto>();
+        var holders = await (await nextClient.GetAsync($"tools/{tool}/holders")).ReadAsync<List<DamageChainLink>>();
+
+        Assert.All(taken.Results, r => Assert.Equal("applied", r.Status));
+        Assert.Equal(site.Worker.Id, warned.ResponsibleUserId);
+        Assert.Equal("applied", known.Results[0].Status);
+        Assert.Contains(next.Id, details.AcknowledgedBy);
+        Assert.Equal(1500m, details.ItemPrice);
+        Assert.Equal(2, details.Chain.Count);
+        Assert.NotNull(details.Chain[1].TakePhotoSessionId);
+        Assert.NotNull(details.Chain[1].ReturnPhotoSessionId);
+        Assert.Equal(new[] { next.Id, site.Worker.Id }, holders.Select(h => h.UserId));
+    }
+
+    [Fact]
+    public async Task Another_company_sees_neither_reports_nor_holders()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+        var stranger = await TestCompany.RegisterAsync(factory);
+
+        var details = await stranger.Client.GetAsync($"damage-reports/{report.Id}");
+        var decide = await stranger.Client.PatchAsJsonAsync($"damage-reports/{report.Id}/decide",
+            new DamageDecision { Status = "rejected" });
+        var acknowledge = await stranger.Client.PostAsync($"damage-reports/{report.Id}/acknowledge", null);
+        var holders = await (await stranger.Client.GetAsync($"tools/{tool}/holders"))
+            .ReadAsync<List<DamageChainLink>>();
+
+        Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, decide.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, acknowledge.StatusCode);
+        Assert.Empty(holders);
+        Assert.Empty(await ReportsAsync(stranger.Client));
+    }
+
+    [Fact]
+    public async Task History_is_filtered_by_the_server()
+    {
+        var site = await SiteAsync();
+        var first = await ToolAsync(site);
+        var second = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, first), Take(site, second));
+
+        var response = await site.Company.Client.GetAsync($"tool-assignments?toolId={first}&_start=0&_end=10");
+        var issued = await (await site.Company.Client.GetAsync("tool-assignments?state=issued"))
+            .ReadAsync<List<ToolAssignmentDto>>();
+
+        Assert.Equal(first, Assert.Single(await response.ReadAsync<List<ToolAssignmentDto>>()).ToolId);
+        Assert.EndsWith("/1", response.Content.Headers.GetValues("Content-Range").Single());
+        Assert.Equal(2, issued.Count);
+    }
+
+    private async Task<(Guid Vehicle, Guid Category)> VehicleAsync(Site site)
+    {
+        var client = site.Company.Client;
+        var category = (await (await client.GetAsync("vehicle-categories")).ReadAsync<List<JsonElement>>())
+            .First(c => c.GetProperty("title").GetString() == "бетонозмішувач").GetProperty("id").GetGuid();
+        var status = (await (await client.GetAsync("vehicle-statuses")).ReadAsync<List<JsonElement>>())[0]
+            .GetProperty("id").GetGuid();
+        var vehicle = await CreatedIdAsync(client, "vehicles", new CreateVehicleDto(
+            category, status, null, null, $"BM{Random.Shared.Next(1000, 9999)}XX", null, 2020, 100m));
+        return (vehicle, category);
+    }
+
+    [Fact]
+    public async Task A_vehicle_accident_alerts_admins_and_the_debt_appears_only_with_an_amount()
+    {
+        var site = await SiteAsync();
+        var (vehicle, _) = await VehicleAsync(site);
+        var sides = new[] { Photo("front"), Photo("back"), Photo("left"), Photo("right"), Photo("dashboard") };
+        await SyncAsync(site.WorkerClient, Action(SyncActionTypes.VehicleTake, new SyncActionData
+        {
+            VehicleId = vehicle, LocationId = site.Location, Usage = 10
+        }, sides));
+
+        var sent = await SyncAsync(site.WorkerClient, Action(SyncActionTypes.DamageReport, new SyncActionData
+        {
+            VehicleId = vehicle, Stage = "card", Severity = "broken", ReportType = "accident",
+            Description = "зіткнення", Place = "вул. Довга", Usage = 20
+        }, Photo()));
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+        var checking = await (await DecideAsync(site, report.Id, new DamageDecision { Status = "checking" }))
+            .ReadAsync<DamageReportDto>();
+        var repair = await (await DecideAsync(site, report.Id, new DamageDecision
+        {
+            Status = "repair", Payer = "worker", Amount = 5000, RepairCost = 12000
+        })).ReadAsync<DamageReportDto>();
+
+        Assert.Equal("applied", sent.Results[0].Status);
+        Assert.Equal(("accident", "вул. Довга", 20m), (report.Type, report.Place, report.Usage!.Value));
+        Assert.Null(checking.Amount);
+        Assert.Equal((5000m, 12000m), (repair.Amount!.Value, repair.RepairCost!.Value));
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.True(await context.NotificationOutbox.AsNoTracking()
+            .AnyAsync(x => x.DedupKey.StartsWith($"accident:{report.Id}:")));
+    }
+
+    [Fact]
+    public async Task The_company_sets_required_sides_and_picks_contours_only_the_developer_adds()
+    {
+        var site = await SiteAsync();
+        var client = site.Company.Client;
+        var (vehicle, category) = await VehicleAsync(site);
+        var set = await (await site.WorkerClient.GetAsync("contours")).ReadAsync<ContourSetDto>();
+        var front = set.Contours.First(c => c.Kind == "vehicle" && c.Side == "front");
+        var drill = set.Contours.First(c => c.Kind == "tool");
+        var toolType = await IdOfAsync(client, "tool-types", "дриль");
+
+        var byOwner = await client.PostAsJsonAsync("contours", new SaveContourDto("tool", "x", "any", "M 0 0 L 1 1"));
+        var developer = await site.Company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        var script = await developer.PostAsJsonAsync("contours",
+            new SaveContourDto("tool", "x", "any", "<script>"));
+        var added = await (await developer.PostAsJsonAsync("contours",
+            new SaveContourDto("tool", "Лобзик", "any", "M 0 0 L 10 10 Z"))).ReadAsync<ContourDto>();
+        (await client.PutAsJsonAsync($"contours/vehicle-categories/{category}", new SetCategoryContoursDto(
+            ["front", "back"], new Dictionary<string, Guid?> { ["front"] = front.Id }))).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"contours/tool-types/{toolType}", new SetToolTypeContourDto(added.Id)))
+            .EnsureSuccessStatusCode();
+        var foreign = await client.PutAsJsonAsync($"contours/tool-types/{toolType}",
+            new SetToolTypeContourDto(front.Id));
+        var after = (await SyncAsync(site.WorkerClient)).Contours!;
+        var taken = await SyncAsync(site.WorkerClient, Action(SyncActionTypes.VehicleTake,
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location, Usage = 1 },
+            Photo("front"), Photo("back")));
+        (await developer.DeleteAsync($"contours/{added.Id}")).EnsureSuccessStatusCode();
+
+        Assert.True(set.Contours.Count >= 21);
+        Assert.NotEmpty(drill.Path);
+        Assert.Equal(HttpStatusCode.Forbidden, byOwner.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, script.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        Assert.Contains(after.Choices, c => c.VehicleCategoryId == category && c.ContourId == front.Id);
+        Assert.Contains(after.Choices, c => c.ToolTypeId == toolType && c.ContourId == added.Id);
+        Assert.Equal(["front", "back"], Assert.Single(after.Rules).Sides);
+        // Обов'язкові лише дві вибрані сторони.
+        Assert.Equal("applied", taken.Results[0].Status);
+    }
+}

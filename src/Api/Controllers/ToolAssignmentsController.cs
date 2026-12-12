@@ -29,8 +29,21 @@ namespace Api.Controllers
         public async Task<ActionResult<IReadOnlyList<ToolAssignmentDto>>> GetToolAssignments(
             [FromQuery(Name = "_start")] int? start,
             [FromQuery(Name = "_end")] int? end,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? toolId = null,
+            [FromQuery] Guid? userId = null,
+            [FromQuery] string? state = null)
         {
+            if (toolId is not null || userId is not null || !string.IsNullOrEmpty(state))
+            {
+                var (from, count) = Modules.Pagination.IsRequested(start, end)
+                    ? Modules.Pagination.ToRange(start!.Value, end!.Value)
+                    : (0, 500);
+                var (found, matching) = await queries.FilterAsync(toolId, userId, state, from, count, cancellationToken);
+                Modules.Pagination.SetContentRange(Response, from, found.Count, matching);
+                return Ok(found.Select(ToolAssignmentDto.FromDomain).ToList());
+            }
+
             if (Modules.Pagination.IsRequested(start, end))
             {
                 var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);

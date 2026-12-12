@@ -85,8 +85,25 @@ public class ActionEvidenceService(
     }
 
     public async Task<IReadOnlyList<string>> VehiclePhotoKindsAsync(Guid vehicleId,
-        CancellationToken cancellationToken) =>
-        await HasCounterAsync(vehicleId, cancellationToken) ? [.. VehicleSides, DashboardKind] : VehicleSides;
+        CancellationToken cancellationToken)
+    {
+        // Компанія може задати свої обов'язкові сторони для категорії; типово — чотири й панель.
+        var key = new VehicleId(vehicleId);
+        var category = await context.Vehicles.AsNoTracking()
+            .Where(v => v.Id == key)
+            .Select(v => v.Model!.VehicleCategoryId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (category is not null)
+        {
+            var categoryId = category.Value;
+            var rule = await context.VehiclePhotoRules.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.VehicleCategoryId == categoryId, cancellationToken);
+            if (rule is not null)
+                return rule.Sides.Split(',');
+        }
+
+        return await HasCounterAsync(vehicleId, cancellationToken) ? [.. VehicleSides, DashboardKind] : VehicleSides;
+    }
 
     public async Task<string?> CheckVehicleAsync(ActionEvidenceInput input, Guid vehicleId,
         CancellationToken cancellationToken)

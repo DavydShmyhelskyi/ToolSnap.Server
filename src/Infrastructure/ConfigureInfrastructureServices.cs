@@ -58,6 +58,7 @@ public static class ConfigureInfrastructureServices
                               ?? new FirebaseSettings());
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IActionEvidence, ActionEvidenceService>();
+        services.AddScoped<IDamageReports, DamageReportService>();
         services.AddSingleton(configuration.GetSection(AttentionSettings.SectionName).Get<AttentionSettings>()
                               ?? new AttentionSettings());
         services.AddSingleton(configuration.GetSection(NotificationSettings.SectionName).Get<NotificationSettings>()

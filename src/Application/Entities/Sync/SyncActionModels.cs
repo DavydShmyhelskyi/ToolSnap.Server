@@ -17,6 +17,8 @@ public static class SyncActionTypes
     public const string VehicleTransferCancel = "vehicleTransfer.cancel";
     public const string FuelAdd = "fuel.add";
     public const string LiabilityClaim = "liability.claim";
+    public const string DamageReport = "damage.report";
+    public const string DamageAcknowledge = "damage.acknowledge";
     public const string ShiftStart = "shift.start";
     public const string ShiftEnd = "shift.end";
     public const string BreakStart = "break.start";
@@ -66,6 +68,11 @@ public record SyncActionData
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
     public float? Confidence { get; init; }
+    public Guid? DamageReportId { get; init; }
+    public string? Stage { get; init; }
+    public string? Severity { get; init; }
+    public string? ReportType { get; init; }
+    public string? Place { get; init; }
 
     /// <summary>Телефон виявив підроблену геопозицію.</summary>
     public bool IsMocked { get; init; }

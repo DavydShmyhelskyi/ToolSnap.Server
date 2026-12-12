@@ -34,6 +34,7 @@ public static partial class DeveloperPermissions
         new("fleet.documents", "fleet", "^vehicle-documents(/|$)", "^vehicle-documents(/|$)"),
         new("fleet.fuel", "fleet", "^fuel-logs(/|$)", "^fuel-logs(/|$)"),
         new("damage.liabilities", "damage", "^tool-valuations/liabilities(/|$)", "^tool-valuations/liabilities(/|$)", true),
+        new("damage.reports", "damage", "^damage-reports(/|$)", "^damage-reports(/|$)"),
         new("damage.overdue", "damage", "^overdue-report(/|$)", null),
         new("damage.valuation", "damage", "^tool-valuations/(inventory|worker)(/|$)", null, true),
         new("work.reports", "work", "^work-reports(/|$)", "^work-reports(/|$)"),
@@ -44,6 +45,7 @@ public static partial class DeveloperPermissions
         new("people.locations", "people", "^locations(/|$)", "^locations(/|$)"),
         new("settings.dictionaries", "settings", $"^({Dictionaries})(/|$)", $"^({Dictionaries})(/|$)"),
         new("settings.import", "settings", @"^import/(tools|locations|vehicles)/", @"^import/(tools|locations|vehicles)/"),
+        new("settings.contours", "settings", "^contours(/|$)", "^contours/(vehicle-categories|tool-types)/"),
         new("settings.modules", "settings", "^modules(/|$)", "^modules(/|$)")
     ];
 

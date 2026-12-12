@@ -1,6 +1,7 @@
 using Application.Common.Availability;
 using Application.Common.Evidence;
 using Application.Common.Localization;
+using Application.Common.Interfaces.Services;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Rentals.Commands;
@@ -58,7 +59,8 @@ public class SyncActionExecutor(
     IPhotoSessionsQueries photoSessionQueries,
     IToolLiabilityQueries liabilityQueries,
     IDetectedToolRepository detectedTools,
-    IToolStatusQueries toolStatuses)
+    IToolStatusQueries toolStatuses,
+    IDamageReports damage)
 {
     private const int MaxFileBytes = 10 * 1024 * 1024;
 
@@ -112,6 +114,11 @@ public class SyncActionExecutor(
                 t => t.Id.Value),
             SyncActionTypes.FuelAdd => await AddFuelAsync(action, occurredAt, userId, ct),
             SyncActionTypes.LiabilityClaim => await SubmitClaimAsync(action, userId, ct),
+            SyncActionTypes.DamageReport => await ReportDamageAsync(action, occurredAt, userId, ct),
+            SyncActionTypes.DamageAcknowledge => await damage.AcknowledgeAsync(
+                data.DamageReportId ?? Guid.Empty, me, ct)
+                ? SyncOutcome.Applied()
+                : SyncOutcome.Rejected("Репорт не знайдено."),
             SyncActionTypes.ShiftStart => Result(await sender.Send(new StartWorkShiftCommand
             {
                 UserId = me,
@@ -345,6 +352,32 @@ public class SyncActionExecutor(
             data.Confidence ?? 0, data.RedFlagged), ct);
     }
 
+    private async Task<SyncOutcome> ReportDamageAsync(
+        PhoneAction action, DateTime occurredAt, UserId userId, CancellationToken ct)
+    {
+        var data = action.Data;
+        if (!HasEvidencePhotos(action) && data.PhotoSessionId is null)
+            return SyncOutcome.Rejected("Додайте фото пошкодження з камери.");
+        var session = await SessionAsync(action, userId, "return", ct);
+        if (session is null)
+            return SyncOutcome.Retry();
+
+        var (report, refusal) = await damage.CreateAsync(userId.Value, false, new NewDamageReport
+        {
+            ToolId = data.ToolId,
+            VehicleId = data.VehicleId,
+            Stage = data.Stage ?? "card",
+            Type = data.ReportType,
+            Severity = data.Severity ?? "partial",
+            Description = data.Description ?? data.DamageNote ?? "",
+            Place = data.Place,
+            Usage = data.Usage,
+            OccurredAt = occurredAt,
+            PhotoSessionId = session.Id.Value
+        }, ct);
+        return report is null ? SyncOutcome.Rejected(refusal!) : SyncOutcome.Applied(report.Id);
+    }
+
     private async Task<SyncOutcome> AcceptAsync(
         PhoneAction action, DateTime occurredAt, UserId userId, string actionTitle,
         Func<ActionEvidenceInput, Task<SyncOutcome>> accept, CancellationToken ct)
@@ -486,6 +519,8 @@ public class SyncActionExecutor(
             SyncActionTypes.VehicleTransferCancel => "Скасувати передачу техніки",
             SyncActionTypes.FuelAdd => $"Заправка {data.Liters} л на {data.Amount} грн",
             SyncActionTypes.LiabilityClaim => "Квитанція про відшкодування",
+            SyncActionTypes.DamageReport => "Репорт про пошкодження",
+            SyncActionTypes.DamageAcknowledge => "Підтвердження про пошкодження",
             SyncActionTypes.ShiftStart => "Почати зміну",
             SyncActionTypes.ShiftEnd => "Закінчити зміну",
             SyncActionTypes.BreakStart => "Почати перерву",

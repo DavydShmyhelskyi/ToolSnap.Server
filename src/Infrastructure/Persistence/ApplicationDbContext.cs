@@ -88,6 +88,11 @@ public partial class ApplicationDbContext(
     public bool TenantIsolationDisabled => currentTenant.IsolationDisabled;
 
     public DbSet<Company> Companies { get; set; }
+    public DbSet<Domain.Models.Damage.DamageReport> DamageReports { get; set; }
+    public DbSet<Domain.Models.Damage.DamageAcknowledgement> DamageAcknowledgements { get; set; }
+    public DbSet<Domain.Models.Damage.Contour> Contours { get; set; }
+    public DbSet<Domain.Models.Damage.ContourChoice> ContourChoices { get; set; }
+    public DbSet<Domain.Models.Damage.VehiclePhotoRule> VehiclePhotoRules { get; set; }
     public DbSet<Domain.Models.Developer.DeveloperGrant> DeveloperGrants { get; set; }
     public DbSet<Domain.Models.Developer.DeveloperAudit> DeveloperAudit { get; set; }
     public DbSet<Domain.Models.Developer.DeveloperRequest> DeveloperRequests { get; set; }

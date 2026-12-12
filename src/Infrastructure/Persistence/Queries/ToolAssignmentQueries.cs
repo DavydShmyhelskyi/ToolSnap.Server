@@ -27,6 +27,37 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<(IReadOnlyList<ToolAssignment> Page, int Total)> FilterAsync(
+            Guid? toolId, Guid? userId, string? state, int skip, int take, CancellationToken cancellationToken)
+        {
+            var query = context.ToolAssignments.AsNoTracking();
+            if (toolId is { } tool)
+            {
+                var key = new ToolId(tool);
+                query = query.Where(a => a.ToolId == key);
+            }
+
+            if (userId is { } user)
+            {
+                var key = new UserId(user);
+                query = query.Where(a => a.UserId == key);
+            }
+
+            var now = DateTime.UtcNow;
+            query = state switch
+            {
+                "issued" => query.Where(a => a.ReturnedAt == null),
+                "overdue" => query.Where(a => a.ReturnedAt == null && a.DueAt < now),
+                "returned" => query.Where(a => a.ReturnedAt != null && a.CancelledAt == null),
+                _ => query
+            };
+
+            var total = await query.CountAsync(cancellationToken);
+            var page = await query.OrderByDescending(a => a.TakenAt).ThenBy(a => a.Id)
+                .Skip(skip).Take(take).ToListAsync(cancellationToken);
+            return (page, total);
+        }
+
         public async Task<int> CountAsync(CancellationToken cancellationToken)
         {
             return await context.ToolAssignments.CountAsync(cancellationToken);

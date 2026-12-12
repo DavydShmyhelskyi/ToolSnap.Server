@@ -57,6 +57,484 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("companies", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Damage.Contour", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("path");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("side");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contours");
+
+                    b.ToTable("contours", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 22 50 L 22 34 L 30 18 L 70 18 L 78 34 L 78 50 L 22 50 Z M 32 22 L 68 22 L 73 34 L 27 34 Z M 28 40 L 38 40 M 62 40 L 72 40 M 26 50 L 26 56 L 34 56 L 34 50 M 66 50 L 66 56 L 74 56 L 74 50",
+                            Side = "front",
+                            Title = "Легковик"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 22 50 L 22 34 L 30 18 L 70 18 L 78 34 L 78 50 L 22 50 Z M 32 22 L 68 22 L 73 34 L 27 34 Z M 28 40 L 38 40 M 62 40 L 72 40 M 26 50 L 26 56 L 34 56 L 34 50 M 66 50 L 66 56 L 74 56 L 74 50",
+                            Side = "back",
+                            Title = "Легковик"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 46 L 6 34 L 24 30 L 36 16 L 64 16 L 78 30 L 94 34 L 94 46 L 6 46 Z M 18 46 C 18 42.7 20.7 40 24 40 C 27.3 40 30 42.7 30 46 C 30 49.3 27.3 52 24 52 C 20.7 52 18 49.3 18 46 Z M 70 46 C 70 42.7 72.7 40 76 40 C 79.3 40 82 42.7 82 46 C 82 49.3 79.3 52 76 52 C 72.7 52 70 49.3 70 46 Z",
+                            Side = "left",
+                            Title = "Легковик"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000004"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 46 L 6 34 L 24 30 L 36 16 L 64 16 L 78 30 L 94 34 L 94 46 L 6 46 Z M 18 46 C 18 42.7 20.7 40 24 40 C 27.3 40 30 42.7 30 46 C 30 49.3 27.3 52 24 52 C 20.7 52 18 49.3 18 46 Z M 70 46 C 70 42.7 72.7 40 76 40 C 79.3 40 82 42.7 82 46 C 82 49.3 79.3 52 76 52 C 72.7 52 70 49.3 70 46 Z",
+                            Side = "right",
+                            Title = "Легковик"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 24 50 L 24 10 L 76 10 L 76 50 Z M 30 16 L 70 16 L 70 30 L 30 30 Z M 30 40 L 40 40 M 60 40 L 70 40 M 28 50 L 28 58 L 36 58 L 36 50 M 64 50 L 64 58 L 72 58 L 72 50",
+                            Side = "front",
+                            Title = "Вантажівка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 24 50 L 24 10 L 76 10 L 76 50 Z M 30 16 L 70 16 L 70 30 L 30 30 Z M 30 40 L 40 40 M 60 40 L 70 40 M 28 50 L 28 58 L 36 58 L 36 50 M 64 50 L 64 58 L 72 58 L 72 50",
+                            Side = "back",
+                            Title = "Вантажівка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 4 44 L 4 12 L 62 12 L 62 44 Z M 64 44 L 64 20 L 84 20 L 96 32 L 96 44 Z M 70 24 L 82 24 L 90 32 L 70 32 Z M 12 46 C 12 42.7 14.7 40 18 40 C 21.3 40 24 42.7 24 46 C 24 49.3 21.3 52 18 52 C 14.7 52 12 49.3 12 46 Z M 28 46 C 28 42.7 30.7 40 34 40 C 37.3 40 40 42.7 40 46 C 40 49.3 37.3 52 34 52 C 30.7 52 28 49.3 28 46 Z M 76 46 C 76 42.7 78.7 40 82 40 C 85.3 40 88 42.7 88 46 C 88 49.3 85.3 52 82 52 C 78.7 52 76 49.3 76 46 Z",
+                            Side = "left",
+                            Title = "Вантажівка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 4 44 L 4 12 L 62 12 L 62 44 Z M 64 44 L 64 20 L 84 20 L 96 32 L 96 44 Z M 70 24 L 82 24 L 90 32 L 70 32 Z M 12 46 C 12 42.7 14.7 40 18 40 C 21.3 40 24 42.7 24 46 C 24 49.3 21.3 52 18 52 C 14.7 52 12 49.3 12 46 Z M 28 46 C 28 42.7 30.7 40 34 40 C 37.3 40 40 42.7 40 46 C 40 49.3 37.3 52 34 52 C 30.7 52 28 49.3 28 46 Z M 76 46 C 76 42.7 78.7 40 82 40 C 85.3 40 88 42.7 88 46 C 88 49.3 85.3 52 82 52 C 78.7 52 76 49.3 76 46 Z",
+                            Side = "right",
+                            Title = "Вантажівка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 24 50 L 24 16 C 30 10 70 10 76 16 L 76 50 Z M 30 18 L 70 18 L 72 32 L 28 32 Z M 30 40 L 40 40 M 60 40 L 70 40 M 28 50 L 28 57 L 36 57 L 36 50 M 64 50 L 64 57 L 72 57 L 72 50",
+                            Side = "front",
+                            Title = "Мікроавтобус"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 24 50 L 24 16 C 30 10 70 10 76 16 L 76 50 Z M 30 18 L 70 18 L 72 32 L 28 32 Z M 30 40 L 40 40 M 60 40 L 70 40 M 28 50 L 28 57 L 36 57 L 36 50 M 64 50 L 64 57 L 72 57 L 72 50",
+                            Side = "back",
+                            Title = "Мікроавтобус"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000011"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 46 L 6 14 L 68 14 L 82 28 L 94 34 L 94 46 Z M 66 18 L 78 28 L 66 28 Z M 40 14 L 40 46 M 18 46 C 18 42.7 20.7 40 24 40 C 27.3 40 30 42.7 30 46 C 30 49.3 27.3 52 24 52 C 20.7 52 18 49.3 18 46 Z M 72 46 C 72 42.7 74.7 40 78 40 C 81.3 40 84 42.7 84 46 C 84 49.3 81.3 52 78 52 C 74.7 52 72 49.3 72 46 Z",
+                            Side = "left",
+                            Title = "Мікроавтобус"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000012"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 46 L 6 14 L 68 14 L 82 28 L 94 34 L 94 46 Z M 66 18 L 78 28 L 66 28 Z M 40 14 L 40 46 M 18 46 C 18 42.7 20.7 40 24 40 C 27.3 40 30 42.7 30 46 C 30 49.3 27.3 52 24 52 C 20.7 52 18 49.3 18 46 Z M 72 46 C 72 42.7 74.7 40 78 40 C 81.3 40 84 42.7 84 46 C 84 49.3 81.3 52 78 52 C 74.7 52 72 49.3 72 46 Z",
+                            Side = "right",
+                            Title = "Мікроавтобус"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000013"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 16 L 6 6 L 16 6 M 84 6 L 94 6 L 94 16 M 94 44 L 94 54 L 84 54 M 16 54 L 6 54 L 6 44",
+                            Side = "front",
+                            Title = "Загальна рамка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000014"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 16 L 6 6 L 16 6 M 84 6 L 94 6 L 94 16 M 94 44 L 94 54 L 84 54 M 16 54 L 6 54 L 6 44",
+                            Side = "back",
+                            Title = "Загальна рамка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000015"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 16 L 6 6 L 16 6 M 84 6 L 94 6 L 94 16 M 94 44 L 94 54 L 84 54 M 16 54 L 6 54 L 6 44",
+                            Side = "left",
+                            Title = "Загальна рамка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000016"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "vehicle",
+                            Path = "M 6 16 L 6 6 L 16 6 M 84 6 L 94 6 L 94 16 M 94 44 L 94 54 L 84 54 M 16 54 L 6 54 L 6 44",
+                            Side = "right",
+                            Title = "Загальна рамка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000017"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "tool",
+                            Path = "M 14 18 L 58 18 L 66 22 L 80 22 L 80 30 L 66 30 L 58 34 L 40 34 L 36 52 L 20 52 L 26 34 L 14 34 Z M 80 26 L 94 26",
+                            Side = "any",
+                            Title = "Дриль"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000018"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "tool",
+                            Path = "M 16 20 L 60 20 L 70 24 L 70 30 L 60 34 L 44 34 L 42 46 L 46 56 L 24 56 L 30 46 L 32 34 L 16 34 Z M 70 27 L 90 27",
+                            Side = "any",
+                            Title = "Шуруповерт"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000019"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "tool",
+                            Path = "M 8 28 C 8 24 12 22 16 22 L 56 22 L 66 16 L 76 16 L 76 36 L 56 36 L 16 34 C 12 34 8 32 8 28 Z M 62 38 C 62 29.2 69.2 22 78 22 C 86.8 22 94 29.2 94 38 C 94 46.8 86.8 54 78 54 C 69.2 54 62 46.8 62 38 Z",
+                            Side = "any",
+                            Title = "Болгарка"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000020"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "tool",
+                            Path = "M 10 20 L 56 20 L 64 24 L 76 24 L 76 32 L 64 32 L 56 38 L 36 38 L 34 54 L 20 54 L 22 38 L 10 38 Z M 76 28 L 96 28 M 44 38 L 46 46 L 54 46 L 54 38",
+                            Side = "any",
+                            Title = "Перфоратор"
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-4000-8000-000000000021"),
+                            CreatedAt = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Kind = "tool",
+                            Path = "M 10 12 L 10 6 L 20 6 M 80 6 L 90 6 L 90 12 M 90 48 L 90 54 L 80 54 M 20 54 L 10 54 L 10 48",
+                            Side = "any",
+                            Title = "Загальний"
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.ContourChoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("ContourId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contour_id");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("side");
+
+                    b.Property<Guid?>("ToolTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_type_id");
+
+                    b.Property<Guid?>("VehicleCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_category_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contour_choices");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_contour_choices_company_id");
+
+                    b.HasIndex("ContourId")
+                        .HasDatabaseName("ix_contour_choices_contour_id");
+
+                    b.ToTable("contour_choices", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.DamageAcknowledgement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_damage_acknowledgements");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_damage_acknowledgements_company_id");
+
+                    b.HasIndex("ReportId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_damage_acknowledgements_report_id_user_id");
+
+                    b.ToTable("damage_acknowledgements", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.DamageReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("InvoiceFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_file_id");
+
+                    b.Property<Guid?>("LiabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("liability_id");
+
+                    b.Property<Guid?>("MaintenanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maintenance_id");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("Payer")
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("payer");
+
+                    b.Property<Guid?>("PhotoSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_session_id");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("place");
+
+                    b.Property<decimal?>("RepairCost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("repair_cost");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<Guid>("ReportedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reported_by_user_id");
+
+                    b.Property<Guid?>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_user_id");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("stage");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("type");
+
+                    b.Property<decimal?>("Usage")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("usage");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_damage_reports");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_damage_reports_company_id");
+
+                    b.HasIndex("ResponsibleUserId")
+                        .HasDatabaseName("ix_damage_reports_responsible_user_id");
+
+                    b.HasIndex("ToolId")
+                        .HasDatabaseName("ix_damage_reports_tool_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_damage_reports_vehicle_id");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("ix_damage_reports_company_id_status");
+
+                    b.ToTable("damage_reports", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.VehiclePhotoRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Sides")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sides");
+
+                    b.Property<Guid>("VehicleCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_category_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_photo_rules");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_photo_rules_company_id");
+
+                    b.HasIndex("CompanyId", "VehicleCategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vehicle_photo_rules_company_id_vehicle_category_id");
+
+                    b.ToTable("vehicle_photo_rules", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.DetectedTools.DetectedTool", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3282,6 +3760,53 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_work_shift_edits_shift_id");
 
                     b.ToTable("work_shift_edits", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.ContourChoice", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contour_choices_companies_company_id");
+
+                    b.HasOne("Domain.Models.Damage.Contour", null)
+                        .WithMany()
+                        .HasForeignKey("ContourId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contour_choices_contours_contour_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.DamageAcknowledgement", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_damage_acknowledgements_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.DamageReport", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_damage_reports_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.VehiclePhotoRule", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_photo_rules_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.DetectedTools.DetectedTool", b =>
