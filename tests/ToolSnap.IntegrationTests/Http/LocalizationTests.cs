@@ -32,6 +32,9 @@ public class LocalizationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         // Системні довідники перекладаються за ідентифікатором.
         Assert.Contains("drill", dictionary.Entries.Values);
+        // Службові моделі та вбудовані контури теж системні.
+        Assert.Contains("drill (generic)", dictionary.Entries.Values);
+        Assert.Contains("generic frame", dictionary.Entries.Values);
     }
 
     [Fact]
