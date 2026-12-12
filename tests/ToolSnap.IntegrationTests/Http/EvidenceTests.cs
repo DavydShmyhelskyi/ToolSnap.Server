@@ -160,7 +160,7 @@ public class EvidenceTests(ApiFactory factory)
         Assert.Equal(DateTime.UtcNow, evidence[0].ReceivedAt, TimeSpan.FromMinutes(1));
     }
 
-    private async Task FinishDetectionAsync(Guid session, params object[] detections)
+    private async Task FinishDetectionAsync(Guid session, params Seen[] detections)
     {
         using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -170,8 +170,7 @@ public class EvidenceTests(ApiFactory factory)
         await context.SaveChangesAsync();
     }
 
-    private static object Seen(string type, string? brand, string? model, double confidence) =>
-        new { toolType = type, brand, model, confidence, redFlagged = false };
+    private sealed record Seen(string ToolType, string? Brand, string? Model, double Confidence, bool RedFlagged = false);
 
     [Theory]
     [InlineData("пила", "exact", 0.95, "wrong_tool")]
@@ -205,7 +204,7 @@ public class EvidenceTests(ApiFactory factory)
                     (f, x) => x.PhotoSessionId)
                 .SingleAsync();
             await FinishDetectionAsync(pending!.Value,
-                Seen(type, brand, model == "exact" ? title : "зовсім інша", confidence));
+                new Seen(type, brand, model == "exact" ? title : "зовсім інша", confidence));
         }
 
         var flags = await FlagsAsync(site);
