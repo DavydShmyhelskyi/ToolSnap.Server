@@ -151,15 +151,23 @@ function Read-State {
     }
 }
 
+# Запуск поза Job Object і поза деревом процесів лаунчера (через WMI): такий процес переживе
+# завершення лаунчера. Повертає код WMI (0 — запущено).
+function Start-Detached([string]$CommandLine, [switch]$Visible) {
+    $window = [uint16]0
+    if ($Visible) { $window = [uint16]1 }
+    return (Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine               = $CommandLine
+            ProcessStartupInformation = (New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = $window })
+        }).ReturnValue
+}
+
 # adb сам запускає фоновий сервер. Запускаємо його поза Job Object, щоб він не загинув
 # разом із лаунчером (ним можуть користуватися Android Studio тощо).
 function Start-AdbServer([string]$Adb) {
     if (Test-PortListening 5037) { return }
-    $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine = "`"$Adb`" start-server"
-        ProcessStartupInformation = (New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 })
-    }
-    if ($result.ReturnValue -ne 0) { Write-Log "Не вдалося запустити adb-сервер (код $($result.ReturnValue))." }
+    $code = Start-Detached "`"$Adb`" start-server"
+    if ($code -ne 0) { Write-Log "Не вдалося запустити adb-сервер (код $code)." }
     foreach ($i in 1..50) { if (Test-PortListening 5037) { return }; Wait-Ui 200 }
 }
 
@@ -649,8 +657,14 @@ function Start-Api {
     }
 }
 
-# Браузер відкриваємо через explorer: інакше він потрапив би в Job Object і закрився б разом із лаунчером.
-function Open-Admin { Start-Process explorer.exe $AdminUrl }
+# Браузер і провідник відкриваємо поза Job Object: інакше щойно запущений браузер
+# закрився б разом із лаунчером.
+function Open-External([string]$Target) {
+    $code = Start-Detached "explorer.exe `"$Target`"" -Visible
+    if ($code -ne 0) { Show-Info "Не вдалося відкрити $Target (код $code)." }
+}
+
+function Open-Admin { Open-External $AdminUrl }
 
 function Start-Admin {
     Set-Status 'admin' 'busy'
@@ -1049,7 +1063,7 @@ $timer.Add_Tick({
     })
 
 $openAdmin.Add_Click({ Open-Admin })
-$logsButton.Add_Click({ Start-Process explorer.exe "`"$LogDir`"" })
+$logsButton.Add_Click({ Open-External $LogDir })
 $finishButton.Add_Click({ $form.Close() })
 $retryButton.Add_Click({ Invoke-Step { Start-Servers } })
 $runButton.Add_Click({ Invoke-Step { Invoke-Choice } })
@@ -1093,11 +1107,8 @@ $form.Add_Shown({
 
             # Сторож запускається через WMI: він не в Job Object і не є нащадком лаунчера.
             $command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Watchdog -LauncherPid $PID -LauncherStart $($script:State.LauncherStart)"
-            $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-                CommandLine = $command
-                ProcessStartupInformation = (New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 })
-            }
-            if ($result.ReturnValue -ne 0) { throw "Не вдалося запустити сторожовий процес (код $($result.ReturnValue)). Нічого не запускаю." }
+            $code = Start-Detached $command
+            if ($code -ne 0) { throw "Не вдалося запустити сторожовий процес (код $code). Нічого не запускаю." }
 
             Start-Servers
         }
