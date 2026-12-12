@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Infrastructure.Persistence;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -34,6 +36,27 @@ public partial class DeveloperAccessTests(ApiFactory factory)
 
     [GeneratedRegex(@"\{[^}]*\}")]
     private static partial Regex Parameter();
+
+    [Fact]
+    public async Task An_expired_access_closes_at_once()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var developer = await DeveloperInAsync(company, new() { ["tools.catalog"] = "view" });
+        var before = await developer.GetAsync("tools");
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var past = DateTime.UtcNow.AddMinutes(-1);
+            await context.DeveloperGrants.Where(g => g.CompanyId == company.Owner.CompanyId)
+                .ExecuteUpdateAsync(set => set.SetProperty(g => g.ExpiresAt, past));
+        }
+
+        var after = await developer.GetAsync("tools");
+
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, after.StatusCode);
+    }
 
     [Fact]
     public async Task Without_a_permission_every_company_route_answers_403()
