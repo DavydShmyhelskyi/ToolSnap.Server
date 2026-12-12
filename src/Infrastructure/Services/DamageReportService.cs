@@ -188,12 +188,13 @@ public class DamageReportService(
     {
         var history = context.ToolAssignments.AsNoTracking().Where(a => a.ToolId == tool && a.CancelledAt == null);
         var actor = new UserId(actorId);
+        // Репорт при прийнятті телефон надсилає ще до самого прийняття, тож запит може очікувати.
         if (stage == DamageStages.Accept)
         {
             var transfer = await context.ToolTransfers.AsNoTracking()
                 .Where(t => t.ToolAssignment!.ToolId == tool && t.ToUserId == actor
-                            && t.Status == ToolTransferStatus.Accepted)
-                .OrderByDescending(t => t.RespondedAt)
+                            && (t.Status == ToolTransferStatus.Pending || t.Status == ToolTransferStatus.Accepted))
+                .OrderByDescending(t => t.InitiatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
             if (transfer is not null) return (transfer.ToolAssignmentId.Value, transfer.FromUserId.Value);
         }
@@ -222,8 +223,8 @@ public class DamageReportService(
         {
             var transfer = await context.VehicleTransfers.AsNoTracking()
                 .Where(t => t.Assignment!.VehicleId == vehicle && t.ToUserId == actor
-                            && t.Status == VehicleTransferStatus.Accepted)
-                .OrderByDescending(t => t.RespondedAt)
+                            && (t.Status == VehicleTransferStatus.Pending || t.Status == VehicleTransferStatus.Accepted))
+                .OrderByDescending(t => t.InitiatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
             if (transfer is not null) return (transfer.VehicleAssignmentId.Value, transfer.FromUserId.Value);
         }

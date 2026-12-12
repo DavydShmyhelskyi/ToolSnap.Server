@@ -127,6 +127,29 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_report_sent_while_accepting_blames_the_previous_holder_before_the_transfer_is_done()
+    {
+        var site = await SiteAsync();
+        var (receiver, receiverClient) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool));
+        await SyncAsync(site.WorkerClient, Action(SyncActionTypes.ToolTransfer,
+            new SyncActionData { ToolId = tool, ToUserId = receiver.Id }));
+        var pending = (await SyncAsync(receiverClient)).Changed.Transfers.Single(t => t.Status == "Pending");
+
+        // Так робить телефон: репорт подається з вікна прийняття, саме прийняття — після нього.
+        var report = await SyncAsync(receiverClient, Report(tool, "accept", Photo()));
+        var accepted = await SyncAsync(receiverClient, Action(SyncActionTypes.TransferAccept,
+            new SyncActionData { TransferId = pending.Id }, Photo()));
+
+        Assert.Equal("applied", report.Results[0].Status);
+        Assert.Equal("applied", accepted.Results[0].Status);
+        Assert.Equal(site.Worker.Id, Assert.Single(await ReportsAsync(site.Company.Client)).ResponsibleUserId);
+        Assert.Equal(ToolLiabilityStatus.DamageReported,
+            Assert.Single(await LiabilitiesAsync(site.Worker.Id)).Status);
+    }
+
+    [Fact]
     public async Task The_administrator_decides_who_pays_and_the_amount_is_required()
     {
         var site = await SiteAsync();
