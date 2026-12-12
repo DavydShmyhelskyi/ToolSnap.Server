@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Application.Common.Developer;
 using Domain.Models.Roles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
 {
     /// <summary>Маршрути (шаблони), відкриті розробнику застосунку.</summary>
     [GeneratedRegex(
-        "^(auth|system|translations|languages|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
+        "^(auth|system|developer|translations|languages|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
         @"|^users/\{[^}]+\}/(change-password|fcm-token)$")]
     public static partial Regex AllowedRoutes();
 
@@ -26,8 +27,14 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
         if (user.Identity?.IsAuthenticated != true || !user.IsInRole(RoleNames.AppDeveloper)) return;
         if (context.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()) return;
 
-        var template = context.ActionDescriptor.AttributeRouteInfo?.Template?.Trim('/') ?? "";
-        if (AllowedRoutes().IsMatch(template)) return;
+        var template = Regex.Replace(
+            context.ActionDescriptor.AttributeRouteInfo?.Template?.Trim('/') ?? "", @"\{(\w+)(:[^}]+)?\}", "{$1}");
+        // У вибраній компанії — лише видане її замовником; власні маршрути розробника тоді не діють.
+        if (context.HttpContext.DeveloperGrant() is { } access)
+        {
+            if (DeveloperPermissions.Allows(access.Permissions, context.HttpContext.Request.Method, template)) return;
+        }
+        else if (AllowedRoutes().IsMatch(template)) return;
 
         context.Result = new ObjectResult("Розробнику застосунку дані компаній недоступні.")
         {

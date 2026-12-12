@@ -177,6 +177,10 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).
         "GET translations/{}", "PUT translations/{}", "DELETE translations/{}", "PUT auth/preferences",
         "PUT auth/company-language",
+        // Доступ розробника та запити перевіряє DeveloperAccessTests (чужий запис — 404 за компанією).
+        "DELETE developer-access/{}", "POST developer-access", "POST developer/redeem",
+        "POST developer/companies/{}/enter", "GET developer/requests/{}/file", "PATCH developer/requests/{}",
+        "POST developer-requests", "GET developer-requests/{}/file",
         // Чужі ідентифікатори в синхронізації та проблеми чужої компанії перевіряє SyncTests.
         "POST sync", "POST sync/review", "POST subscription/pay",
         // Запити входу в панель не належать компанії, поки їх не підтвердить користувач; перевіряє AdminLoginTests.

@@ -53,6 +53,7 @@ builder.Services.AddSingleton(new Application.Common.Settings.AdminLoginSettings
                     ?? builder.Environment.IsDevelopment()
 });
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
+builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.DeveloperAccess.Claims>();
 builder.Services.AddToolSnapRateLimits();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

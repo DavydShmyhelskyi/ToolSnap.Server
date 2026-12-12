@@ -88,6 +88,9 @@ public partial class ApplicationDbContext(
     public bool TenantIsolationDisabled => currentTenant.IsolationDisabled;
 
     public DbSet<Company> Companies { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperGrant> DeveloperGrants { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperAudit> DeveloperAudit { get; set; }
+    public DbSet<Domain.Models.Developer.DeveloperRequest> DeveloperRequests { get; set; }
     public DbSet<Domain.Models.Localization.Language> Languages { get; set; }
     public DbSet<Domain.Models.Localization.Translation> Translations { get; set; }
     public DbSet<StoredFile> Files { get; set; }
