@@ -6,6 +6,7 @@ using Infrastructure.BlobStorage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests;
@@ -34,6 +35,17 @@ public class InfrastructureRegistrationTests
         .Where(d => d.ServiceType == typeof(IHostedService))
         .Select(d => d.ImplementationType!)
         .ToArray();
+
+    [Fact]
+    public void In_process_dispatcher_delivers_ready_push_about_ten_seconds_after_detection()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var job = new NotificationDispatcherJob(
+            provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance);
+
+        Assert.True(Detection.DetectionJobProcessor.ReadyPushDelay + job.Interval <= TimeSpan.FromSeconds(15),
+            $"Push «результат готовий» запізнюється: прохід розсилки раз на {job.Interval.TotalSeconds} с.");
+    }
 
     [Fact]
     public void Background_jobs_run_in_api_by_default()

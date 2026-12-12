@@ -18,12 +18,14 @@ namespace Infrastructure.BackgroundJobs
         IServiceScopeFactory scopeFactory,
         ILogger<NotificationDispatcherJob> logger) : BackgroundService
     {
-        private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(30);
+        // Push «результат готовий» має прийти приблизно за 10 с після розпізнавання, тож прохід
+        // частий: запит захоплення дешевий (той самий інтервал, що в окремого сервісу).
+        private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(5);
 
         /// <summary>Скільки запис належить одному екземпляру, перш ніж його зможе взяти інший.</summary>
         public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
 
-        /// <summary>Пауза між проходами; окремий сервіс ставить коротшу.</summary>
+        /// <summary>Пауза між проходами; окремий сервіс бере її з <c>Worker:PollSeconds</c>.</summary>
         public TimeSpan Interval { get; init; } = DefaultInterval;
         private static readonly TimeSpan NoDeviceDelay = TimeSpan.FromMinutes(5);
         private static readonly TimeSpan NotConfiguredDelay = TimeSpan.FromMinutes(10);
