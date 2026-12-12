@@ -1,0 +1,8 @@
+{
+  "adminPath": "..\\ToolSnap.Admin",
+  "flutterPath": "..\\ToolSnap.Flutter",
+  "androidSdk": "",
+  "container": "toolsnap-db",
+  "dbUser": "postgres",
+  "adminPort": 5173
+}
