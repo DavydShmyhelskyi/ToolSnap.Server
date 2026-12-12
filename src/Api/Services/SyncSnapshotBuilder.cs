@@ -117,7 +117,8 @@ namespace Api.Services
                     t.Price,
                     t.CreatedAt,
                     held ? assignment!.UserId.Value : null,
-                    held ? null : assignment?.ReturnedLocationId?.Value);
+                    held ? null : assignment?.ReturnedLocationId?.Value,
+                    t.Nickname);
             }).ToList();
         }
 

@@ -133,6 +133,22 @@ public class NicknameTests(ApiFactory factory)
         Assert.DoesNotContain(name, hidden);
     }
 
+    [Fact]
+    public async Task A_new_nickname_reaches_the_phone_with_the_next_sync()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        var first = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null, [])))
+            .ReadAsync<SyncResponseDto>();
+
+        (await NameAsync(site.Company.Client, tool, "Жовтий")).EnsureSuccessStatusCode();
+        var next = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(first.Cursor, [])))
+            .ReadAsync<SyncResponseDto>();
+
+        Assert.False(next.Full);
+        Assert.Equal("Жовтий", next.Changed.Tools.Single(t => t.Id == tool).Nickname);
+    }
+
     [Theory]
     [InlineData("Синій", "nickname_mismatch")]
     [InlineData("жовтий", null)]

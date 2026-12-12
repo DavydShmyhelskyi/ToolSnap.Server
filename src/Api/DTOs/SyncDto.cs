@@ -41,7 +41,8 @@ namespace Api.DTOs
         decimal Price,
         DateTimeOffset CreatedAt,
         Guid? HolderId,
-        Guid? LocationId);
+        Guid? LocationId,
+        string? Nickname = null);
 
     public record SyncUserDto(Guid Id, string FullName, bool IsActive, double? Latitude, double? Longitude);
 

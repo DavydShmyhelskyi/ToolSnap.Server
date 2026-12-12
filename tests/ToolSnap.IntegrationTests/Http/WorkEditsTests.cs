@@ -80,6 +80,26 @@ public class WorkEditsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_own_edit_reaches_the_phone_with_the_next_sync()
+    {
+        var site = await SiteAsync();
+        var added = await (await site.WorkerClient.PostAsJsonAsync("work-shifts/manual", Shift(site, Yesterday, 8)))
+            .ReadAsync<WorkShiftDto>();
+        var first = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null, [])))
+            .ReadAsync<SyncResponseDto>();
+
+        (await site.WorkerClient.PatchAsJsonAsync($"work-shifts/{added.Id}/own", Shift(site, Yesterday, 9)))
+            .EnsureSuccessStatusCode();
+        var next = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(first.Cursor, [])))
+            .ReadAsync<SyncResponseDto>();
+
+        Assert.False(next.Full);
+        var shift = next.Changed.WorkShifts.Single(s => s.Id == added.Id);
+        Assert.Equal(540, shift.WorkedMinutes);
+        Assert.NotNull(shift.EditedAt);
+    }
+
+    [Fact]
     public async Task Overlaps_future_time_missing_reason_and_expired_dates_are_refused()
     {
         var site = await SiteAsync();
