@@ -226,6 +226,27 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_damaged_return_lands_in_the_same_list_of_reports()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn,
+            new SyncActionData
+            {
+                ToolId = tool, LocationId = site.Location, Damaged = true, DamageNote = "погнутий патрон"
+            }, Photo(), Photo("damage")));
+
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+        (await DecideAsync(site, report.Id, new DamageDecision { Status = "closed", Payer = "worker", Amount = 100 }))
+            .EnsureSuccessStatusCode();
+
+        Assert.Equal(("return", "погнутий патрон"), (report.Stage, report.Description));
+        // Та сама відповідальність, а не друга поряд.
+        var debt = Assert.Single(await LiabilitiesAsync(site.Worker.Id));
+        Assert.Equal((ToolLiabilityStatus.Damaged, 100m), (debt.Status, debt.CompensationAmount!.Value));
+    }
+
+    [Fact]
     public async Task History_is_filtered_by_the_server()
     {
         var site = await SiteAsync();

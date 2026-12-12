@@ -887,6 +887,73 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("developer_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.EditPolicy.CompanyEditPolicy", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("CloseHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("close_hour");
+
+                    b.Property<int>("CloseWorkingDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("close_working_day");
+
+                    b.Property<int>("MaxDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_days");
+
+                    b.HasKey("CompanyId")
+                        .HasName("pk_company_edit_policies");
+
+                    b.ToTable("company_edit_policies", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.EditPolicy.WorkReportEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid>("EditedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by");
+
+                    b.Property<string>("NewNote")
+                        .HasColumnType("text")
+                        .HasColumnName("new_note");
+
+                    b.Property<string>("OldNote")
+                        .HasColumnType("text")
+                        .HasColumnName("old_note");
+
+                    b.Property<int>("PhotosAdded")
+                        .HasColumnType("integer")
+                        .HasColumnName("photos_added");
+
+                    b.Property<int>("PhotosRemoved")
+                        .HasColumnType("integer")
+                        .HasColumnName("photos_removed");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_report_edits");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_work_report_edits_report_id");
+
+                    b.ToTable("work_report_edits", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Evidence.ActionEvidence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3456,6 +3523,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision")
                         .HasColumnName("latitude");
@@ -3570,6 +3641,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("position");
 
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<Guid>("ReportId")
                         .HasColumnType("uuid")
                         .HasColumnName("report_id");
@@ -3644,6 +3719,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
 
                     b.Property<double?>("EndLatitude")
                         .HasColumnType("double precision")
@@ -3732,6 +3811,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("new_started_at");
 
+                    b.Property<int?>("NewWorkedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_worked_minutes");
+
                     b.Property<DateTime?>("OldEndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("old_ended_at");
@@ -3739,6 +3822,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("OldStartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("old_started_at");
+
+                    b.Property<int?>("OldWorkedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("old_worked_minutes");
 
                     b.Property<string>("Reason")
                         .IsRequired()

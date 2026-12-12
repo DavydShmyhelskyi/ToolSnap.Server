@@ -177,6 +177,9 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).
         "GET translations/{}", "PUT translations/{}", "DELETE translations/{}", "PUT auth/preferences",
         "PUT auth/company-language",
+        // Правки своїх змін і звітів перевіряє WorkEditsTests (чужий запис — 404).
+        "PUT edit-policy", "POST work-shifts/manual", "PATCH work-shifts/{}/own", "PATCH work-reports/{}",
+        "POST work-reports/{}/photos", "DELETE work-reports/{}/photos/{}", "GET work-reports/{}/edits",
         // Репорти й контури перевіряє DamageReportTests; чужі репорти — нижче там само за компанією.
         "GET damage-reports/{}", "POST damage-reports", "PATCH damage-reports/{}/decide",
         "POST damage-reports/{}/acknowledge", "POST damage-reports/{}/invoice", "GET damage-reports/{}/invoice",

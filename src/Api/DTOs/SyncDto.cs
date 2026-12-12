@@ -97,7 +97,8 @@ namespace Api.DTOs
         SyncSectionsDto Changed,
         IReadOnlyDictionary<string, IReadOnlyList<Guid>> Deleted,
         SubscriptionDto? Subscription = null,
-        ContourSetDto? Contours = null);
+        ContourSetDto? Contours = null,
+        EditPolicyDto? EditPolicy = null);
 
     public record SyncProblemDto(
         Guid Id,

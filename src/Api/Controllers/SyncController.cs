@@ -13,6 +13,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers
 {
@@ -76,10 +77,16 @@ namespace Api.Controllers
             changed = changed with { DamageReports = reports };
             var contourSet = await ContoursController.SetAsync(context, cancellationToken);
 
+            var company = tenant.CompanyId;
+            var policy = await context.CompanyEditPolicies.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CompanyId == company, cancellationToken)
+                ?? new Domain.Models.EditPolicy.CompanyEditPolicy { CompanyId = company };
+
             var status = await subscription.GetAsync(tenant.CompanyId, cancellationToken);
             return Ok(new SyncResponseDto(cursor, since is null, results, changed, deleted,
                 SubscriptionDto.From(status, subscriptionSettings,
-                    await modules.EnabledAsync(tenant.CompanyId, cancellationToken)), contourSet));
+                    await modules.EnabledAsync(tenant.CompanyId, cancellationToken)), contourSet,
+                new EditPolicyDto(policy.MaxDays, policy.CloseWorkingDay, policy.CloseHour)));
         }
 
         /// <summary>Черга вимкненого пристрою: приймається на перегляд, не виконується.</summary>

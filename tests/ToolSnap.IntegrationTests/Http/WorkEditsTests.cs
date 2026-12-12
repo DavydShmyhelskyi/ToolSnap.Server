@@ -1,0 +1,156 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Api.DTOs;
+using Application.Common.EditPolicy;
+using Application.Common.Settings;
+using Domain.Models.EditPolicy;
+using Domain.Models.Modules;
+using Xunit;
+
+namespace ToolSnap.IntegrationTests.Http;
+
+/// <summary>Правки своїх змін і фотозвітів: строк, перетини, історія.</summary>
+[Collection(ApiCollection.Name)]
+public class WorkEditsTests(ApiFactory factory)
+{
+    private static readonly byte[] Pixel = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    private sealed record Site(TestCompany Company, UserDto Worker, HttpClient WorkerClient, Guid Location);
+
+    private async Task<Site> SiteAsync()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        (await company.Client.PutAsJsonAsync($"modules/{ModuleNames.WorkTime}", new SetCompanyModuleDto(true)))
+            .EnsureSuccessStatusCode();
+        (await company.Client.PutAsJsonAsync($"modules/{ModuleNames.WorkReport}", new SetCompanyModuleDto(true)))
+            .EnsureSuccessStatusCode();
+        var (user, worker) = await company.AddUserAsync("worker");
+        var types = await (await company.Client.GetAsync("location-types")).ReadAsync<List<JsonElement>>();
+        var location = await (await company.Client.PostAsJsonAsync("locations", new CreateLocationDto(
+            $"loc-{Guid.NewGuid():N}", types[0].GetProperty("id").GetGuid(), null, 50, 30))).ReadAsync<LocationDto>();
+        return new Site(company, user, worker, location.Id);
+    }
+
+    private static SaveOwnShiftDto Shift(Site site, DateTime start, double hours, string reason = "забув відмітити",
+        params OwnBreakDto[] breaks) => new(site.Location, start, start.AddHours(hours), breaks, reason);
+
+    private static DateTime Yesterday => DateTime.UtcNow.Date.AddDays(-1).AddHours(6);
+
+    [Fact]
+    public void The_deadline_is_the_earlier_of_the_two_limits_by_kyiv_time()
+    {
+        var kyiv = NotificationTime.Resolve("Europe/Kyiv");
+        var policy = new CompanyEditPolicy();
+        DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, kyiv);
+
+        // Середина місяця: сім днів від події.
+        var middle = EditDeadline.For(new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc), policy, kyiv);
+        // Кінець жовтня 2026: 1 листопада — неділя, тож період закривається в понеділок 2-го о 9:00.
+        var end = EditDeadline.For(new DateTime(2026, 10, 30, 8, 0, 0, DateTimeKind.Utc), policy, kyiv);
+
+        Assert.Equal(new DateTime(2026, 12, 17, 23, 59, 59), Local(middle));
+        Assert.Equal(new DateTime(2026, 11, 2, 9, 0, 0), Local(end));
+    }
+
+    [Fact]
+    public async Task A_worker_adds_and_edits_shifts_without_approval_and_the_history_shows_the_difference()
+    {
+        var site = await SiteAsync();
+
+        var added = await (await site.WorkerClient.PostAsJsonAsync("work-shifts/manual", Shift(site, Yesterday, 8)))
+            .ReadAsync<WorkShiftDto>();
+        var changed = await (await site.WorkerClient.PatchAsJsonAsync($"work-shifts/{added.Id}/own",
+                Shift(site, Yesterday, 9, "пішов пізніше",
+                    new OwnBreakDto(Yesterday.AddHours(4), Yesterday.AddHours(4.5)))))
+            .ReadAsync<WorkShiftDto>();
+        var edits = await (await site.Company.Client.GetAsync($"work-shifts/{added.Id}/edits"))
+            .ReadAsync<List<WorkShiftEditDto>>();
+
+        Assert.Equal(("manual", 480), (added.Source, added.WorkedMinutes));
+        Assert.Null(added.EditedAt);
+        Assert.Equal(510, changed.WorkedMinutes);
+        Assert.NotNull(changed.EditedAt);
+        var edit = Assert.Single(edits);
+        Assert.Equal(("пішов пізніше", 480, 510), (edit.Reason, edit.OldWorkedMinutes!.Value,
+            edit.NewWorkedMinutes!.Value));
+        Assert.Equal(site.Worker.Id, edit.EditedBy);
+    }
+
+    [Fact]
+    public async Task Overlaps_future_time_missing_reason_and_expired_dates_are_refused()
+    {
+        var site = await SiteAsync();
+        (await site.WorkerClient.PostAsJsonAsync("work-shifts/manual", Shift(site, Yesterday, 8)))
+            .EnsureSuccessStatusCode();
+        var old = DateTime.UtcNow.AddDays(-60);
+
+        async Task<HttpStatusCode> Add(SaveOwnShiftDto dto, HttpClient? client = null) =>
+            (await (client ?? site.WorkerClient).PostAsJsonAsync("work-shifts/manual", dto)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Add(Shift(site, Yesterday.AddHours(1), 2)));
+        Assert.Equal(HttpStatusCode.BadRequest, await Add(Shift(site, DateTime.UtcNow.AddHours(1), 1)));
+        Assert.Equal(HttpStatusCode.BadRequest, await Add(Shift(site, Yesterday.AddDays(-1), 2, "  ")));
+        Assert.Equal(HttpStatusCode.BadRequest, await Add(Shift(site, old, 2)));
+        // Адміністратор редагує й після строку.
+        Assert.Equal(HttpStatusCode.OK, await Add(Shift(site, old, 2), site.Company.Client));
+    }
+
+    [Fact]
+    public async Task The_policy_is_set_by_the_administrator_and_enforced_by_the_server()
+    {
+        var site = await SiteAsync();
+
+        var byWorker = await site.WorkerClient.PutAsJsonAsync("edit-policy", new EditPolicyDto(30, 1, 9));
+        (await site.Company.Client.PutAsJsonAsync("edit-policy", new EditPolicyDto(0, 1, 9))).EnsureSuccessStatusCode();
+        var policy = await (await site.WorkerClient.GetAsync("edit-policy")).ReadAsync<EditPolicyDto>();
+        var tooLate = await site.WorkerClient.PostAsJsonAsync("work-shifts/manual",
+            Shift(site, DateTime.UtcNow.AddDays(-3), 2));
+
+        Assert.Equal(HttpStatusCode.Forbidden, byWorker.StatusCode);
+        Assert.Equal(new EditPolicyDto(0, 1, 9), policy);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLate.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_report_is_edited_and_removed_photos_are_kept()
+    {
+        var site = await SiteAsync();
+        var sync = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null,
+        [
+            new SyncActionDto(Guid.NewGuid(), "report.create", DateTime.UtcNow.AddMinutes(-5), null,
+                new() { LocationId = site.Location, Note = "було" },
+                [new SyncFileDto("photo", "a.png", "image/png", Convert.ToBase64String(Pixel))])
+        ]))).ReadAsync<SyncResponseDto>();
+        Assert.Equal("applied", sync.Results[0].Status);
+        var report = sync.Changed.WorkReports.Single();
+
+        (await site.WorkerClient.PatchAsJsonAsync($"work-reports/{report.Id}", new EditWorkReportDto("стало")))
+            .EnsureSuccessStatusCode();
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Pixel);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "File", "b.png");
+        (await site.WorkerClient.PostAsync($"work-reports/{report.Id}/photos", form)).EnsureSuccessStatusCode();
+        (await site.WorkerClient.DeleteAsync($"work-reports/{report.Id}/photos/{report.Photos[0].Id}"))
+            .EnsureSuccessStatusCode();
+        var (_, other) = await site.Company.AddUserAsync("worker");
+        var foreign = await other.PatchAsJsonAsync($"work-reports/{report.Id}", new EditWorkReportDto("чуже"));
+        var after = await (await site.Company.Client.GetAsync($"work-reports/{report.Id}"))
+            .ReadAsync<WorkReportDto>();
+        var edits = await (await site.Company.Client.GetAsync($"work-reports/{report.Id}/edits"))
+            .ReadAsync<List<WorkReportEditDto>>();
+        var removed = await site.Company.Client.GetAsync($"work-reports/{report.Id}/photos/{report.Photos[0].Id}");
+
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal("стало", after.Note);
+        Assert.NotNull(after.EditedAt);
+        Assert.Single(after.Photos);
+        Assert.Equal(3, edits.Count);
+        Assert.Equal(("було", "стало"), (edits[0].OldNote, edits[0].NewNote));
+        // Прибране фото не стерте.
+        Assert.True(removed.IsSuccessStatusCode);
+    }
+}

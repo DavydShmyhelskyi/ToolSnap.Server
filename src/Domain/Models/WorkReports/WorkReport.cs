@@ -42,6 +42,17 @@ public class WorkReport
     public DateTime? ReviewedAt { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
+    /// <summary>Коли автор востаннє редагував звіт.</summary>
+    public DateTime? EditedAt { get; private set; }
+
+    public void Edit(string note, DateTime at)
+    {
+        Note = note;
+        EditedAt = at;
+        // Змінений звіт адміністратор переглядає знову.
+        Status = WorkReportStatuses.Submitted;
+    }
+
     public ICollection<WorkReportPhoto> Photos { get; private set; } = [];
     public ICollection<WorkReportTool> Tools { get; private set; } = [];
     public ICollection<WorkReportComment> Comments { get; private set; } = [];
@@ -92,6 +103,11 @@ public class WorkReportPhoto
     public StoredFileId FileId { get; private set; }
     public StoredFile? File { get; private set; }
     public int Position { get; private set; }
+
+    /// <summary>Прибране фото не стирається.</summary>
+    public DateTime? RemovedAt { get; private set; }
+
+    public void Remove(DateTime at) => RemovedAt = at;
 
     private WorkReportPhoto(Guid id, Guid reportId, StoredFileId fileId, int position)
     {

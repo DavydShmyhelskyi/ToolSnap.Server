@@ -40,7 +40,7 @@ public static partial class DeveloperPermissions
         new("work.reports", "work", "^work-reports(/|$)", "^work-reports(/|$)"),
         new("work.rentals", "work", "^(rentals|renters|statistics/rentals)(/|$)", "^(rentals|renters)(/|$)", true),
         new("people.users", "people", @"^users(/\{[^}]+\}(/devices)?)?$", @"^users/\{[^}]+\}/(activate|deactivate)$"),
-        new("people.hours", "people", "^(work-shifts|statistics/work-time|statistics/workers)(/|$)", "^work-shifts(/|$)", true),
+        new("people.hours", "people", "^(work-shifts|statistics/work-time|statistics/workers|edit-policy)(/|$)", "^(work-shifts|edit-policy)(/|$)", true),
         new("people.sync", "people", "^sync/problems(/|$)", "^sync/problems(/|$)"),
         new("people.locations", "people", "^locations(/|$)", "^locations(/|$)"),
         new("settings.dictionaries", "settings", $"^({Dictionaries})(/|$)", $"^({Dictionaries})(/|$)"),

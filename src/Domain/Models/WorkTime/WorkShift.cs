@@ -7,6 +7,9 @@ public static class WorkShiftSources
 {
     public const string Phone = "phone";
     public const string Admin = "admin";
+
+    /// <summary>Додана працівником вручну.</summary>
+    public const string Manual = "manual";
 }
 
 /// <summary>
@@ -38,6 +41,9 @@ public class WorkShift
 
     public string? Note { get; private set; }
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>Коли востаннє змінювали вже записаний час.</summary>
+    public DateTime? EditedAt { get; private set; }
 
     public ICollection<WorkBreak> Breaks { get; private set; } = [];
 
@@ -86,10 +92,22 @@ public class WorkShift
     {
         var edit = WorkShiftEdit.New(Id, editedBy, StartedAt, EndedAt, startedAt, endedAt, reason);
         StartedAt = startedAt;
+        EditedAt = DateTime.UtcNow;
         if (endedAt is { } end && IsOpen)
             OpenBreak?.End(end);
         EndedAt = endedAt;
         return edit;
+    }
+
+    /// <summary>Замінює перерви тими, що вказав працівник.</summary>
+    public void ReplaceBreaks(IEnumerable<(DateTime Start, DateTime End)> breaks)
+    {
+        Breaks = breaks.Select(b =>
+        {
+            var item = WorkBreak.New(Id, b.Start);
+            item.End(b.End);
+            return item;
+        }).ToList();
     }
 
     /// <summary>Відпрацьовано: від початку до кінця (або до <paramref name="now"/>) мінус перерви.</summary>
@@ -143,6 +161,14 @@ public class WorkShiftEdit
     public DateTime NewStartedAt { get; private set; }
     public DateTime? NewEndedAt { get; private set; }
     public string Reason { get; private set; }
+
+    /// <summary>Відпрацьовано до й після правки, хвилини.</summary>
+    public int? OldWorkedMinutes { get; private set; }
+
+    public int? NewWorkedMinutes { get; private set; }
+
+    public void Measure(int oldMinutes, int newMinutes) =>
+        (OldWorkedMinutes, NewWorkedMinutes) = (oldMinutes, newMinutes);
 
     private WorkShiftEdit(Guid id, Guid shiftId, UserId editedBy, DateTime editedAt,
         DateTime oldStartedAt, DateTime? oldEndedAt, DateTime newStartedAt, DateTime? newEndedAt, string reason)

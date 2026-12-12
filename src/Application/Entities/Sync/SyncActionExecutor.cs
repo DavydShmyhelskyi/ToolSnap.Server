@@ -254,8 +254,12 @@ public class SyncActionExecutor(
             Evidence = EvidenceOf(data, occurredAt, userId)
         }, ct), a => a.Id.Value);
 
-        if (returned.Status != SyncStatuses.Applied || !data.Damaged
-            || action.Files.FirstOrDefault(f => f.Kind == SyncFile.Damage) is not { } photo)
+        if (returned.Status != SyncStatuses.Applied || !data.Damaged)
+            return returned;
+
+        // Пошкодження при поверненні — той самий репорт, що й з інших місць.
+        await ReportReturnDamageAsync(action, occurredAt, userId, toolId, detected.PhotoSessionId.Value, ct);
+        if (action.Files.FirstOrDefault(f => f.Kind == SyncFile.Damage) is not { } photo)
             return returned;
 
         using var stream = new MemoryStream(photo.Content);
@@ -350,6 +354,33 @@ public class SyncActionExecutor(
         return await detectedTools.AddAsync(DetectedTool.New(
             session.Id, tool.ModelId, null, null, null, tool.SerialNumber,
             data.Confidence ?? 0, data.RedFlagged), ct);
+    }
+
+    private async Task ReportReturnDamageAsync(PhoneAction action, DateTime occurredAt, UserId userId,
+        ToolId toolId, Guid returnSessionId, CancellationToken ct)
+    {
+        var sessionId = returnSessionId;
+        var damaged = action.Files.Where(f => f.Kind == SyncFile.Damage).ToList();
+        if (damaged.Count > 0)
+        {
+            var onlyDamage = action with
+            {
+                Data = action.Data with { PhotoSessionId = null },
+                Files = damaged.Select(f => f with { Kind = SyncFile.Photo }).ToList()
+            };
+            if (await SessionAsync(onlyDamage, userId, "return", ct) is { } session)
+                sessionId = session.Id.Value;
+        }
+
+        await damage.CreateAsync(userId.Value, false, new NewDamageReport
+        {
+            ToolId = toolId.Value,
+            Stage = "return",
+            Severity = action.Data.Severity ?? "partial",
+            Description = action.Data.DamageNote ?? "",
+            OccurredAt = occurredAt,
+            PhotoSessionId = sessionId
+        }, ct);
     }
 
     private async Task<SyncOutcome> ReportDamageAsync(
