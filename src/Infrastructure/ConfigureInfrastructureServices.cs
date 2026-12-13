@@ -1,6 +1,7 @@
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Services;
+using Application.Common.Email;
 using Application.Common.Settings;
 using Infrastructure.Authentication;
 using Infrastructure.BackgroundJobs;
@@ -57,6 +58,13 @@ public static class ConfigureInfrastructureServices
         services.AddSingleton(configuration.GetSection(FirebaseSettings.SectionName).Get<FirebaseSettings>()
                               ?? new FirebaseSettings());
         services.AddScoped<INotificationService, NotificationService>();
+        var email = configuration.GetSection(EmailSettings.SectionName).Get<EmailSettings>() ?? new EmailSettings();
+        services.AddSingleton(email);
+        if (email.UsesSmtp)
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        else
+            services.AddSingleton<IEmailSender, LogEmailSender>();
+        services.AddScoped<IEmailChange, EmailChangeService>();
         services.AddScoped<IActionEvidence, ActionEvidenceService>();
         services.AddScoped<IDamageReports, DamageReportService>();
         services.AddSingleton(configuration.GetSection(AttentionSettings.SectionName).Get<AttentionSettings>()

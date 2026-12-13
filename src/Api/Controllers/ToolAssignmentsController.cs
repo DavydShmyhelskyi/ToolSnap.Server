@@ -36,9 +36,11 @@ namespace Api.Controllers
         {
             if (toolId is not null || userId is not null || !string.IsNullOrEmpty(state))
             {
+                // Порцію (_take) з пошуком і сортуванням ріже ListChunkFilter — йому потрібен
+                // увесь відфільтрований список, інакше лічильник обмежився б 500 записами.
                 var (from, count) = Modules.Pagination.IsRequested(start, end)
                     ? Modules.Pagination.ToRange(start!.Value, end!.Value)
-                    : (0, 500);
+                    : (0, Request.Query.ContainsKey("_take") ? int.MaxValue : 500);
                 var (found, matching) = await queries.FilterAsync(toolId, userId, state, from, count, cancellationToken);
                 Modules.Pagination.SetContentRange(Response, from, found.Count, matching);
                 return Ok(found.Select(ToolAssignmentDto.FromDomain).ToList());

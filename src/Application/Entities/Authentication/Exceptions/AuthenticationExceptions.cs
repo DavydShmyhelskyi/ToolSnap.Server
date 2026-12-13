@@ -9,6 +9,9 @@ namespace Application.Entities.Authentication.Exceptions
     public class InvalidCredentialsException()
         : AuthenticationException("Invalid email or password.");
 
+    public class TooManyAttemptsException()
+        : AuthenticationException("Забагато спроб. Спробуйте трохи пізніше.");
+
     public class EmailAlreadyExistsException(string email)
         : AuthenticationException($"User with email '{email}' already exists.");
 

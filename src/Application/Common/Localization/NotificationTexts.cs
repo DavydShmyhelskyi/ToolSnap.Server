@@ -13,6 +13,21 @@ public static class NotificationTexts
         ? urgent ? "Urgent request" : "New request to the developer"
         : urgent ? "Терміновий запит" : "Новий запит розробнику";
 
+    public static (string Title, string Body) TransferNew(bool english, bool vehicle, string subject, string from) =>
+        english
+            ? (vehicle ? "A vehicle is being handed to you" : "A tool is being handed to you",
+                $"{subject}. From: {from}.")
+            : (vehicle ? "Вам передають техніку" : "Вам передають інструмент", $"{subject}. Від: {from}.");
+
+    public static (string Title, string Body) TransferAnswer(bool english, bool accepted, string subject, string to) =>
+        english
+            ? (accepted ? "Handover accepted" : "Handover declined", $"{subject}. Recipient: {to}.")
+            : (accepted ? "Передачу прийнято" : "Передачу відхилено", $"{subject}. Отримувач: {to}.");
+
+    public static string CriticalDamageTitle(string? language, bool vehicle) => IsEnglish(language)
+        ? vehicle ? "Critical vehicle fault" : "A tool is out of order"
+        : vehicle ? "Критична несправність техніки" : "Інструмент не працює";
+
     public static string DeadlineTitle(string? language) =>
         IsEnglish(language) ? "Time to return the tool" : "Час повертати інструмент";
 

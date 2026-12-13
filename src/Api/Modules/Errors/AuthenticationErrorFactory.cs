@@ -11,6 +11,7 @@ public static class AuthenticationErrorFactory
             StatusCode = error switch
             {
                 InvalidCredentialsException => StatusCodes.Status401Unauthorized,
+                TooManyAttemptsException => StatusCodes.Status429TooManyRequests,
                 EmailAlreadyExistsException => StatusCodes.Status409Conflict,
                 UserNotActiveException => StatusCodes.Status403Forbidden,
                 AdminPanelForbiddenException => StatusCodes.Status403Forbidden,

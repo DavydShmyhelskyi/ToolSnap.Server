@@ -1,7 +1,8 @@
 namespace Application.Common.Interfaces.Services
 {
     /// <param name="Route">Екран застосунку, який відкрити при натисканні.</param>
-    public record PushMessage(string Title, string Body, string Route);
+    /// <param name="ReminderId">Видача, про термін якої нагадуємо.</param>
+    public record PushMessage(string Title, string Body, string Route, Guid? ReminderId = null);
 
     public enum PushOutcome
     {

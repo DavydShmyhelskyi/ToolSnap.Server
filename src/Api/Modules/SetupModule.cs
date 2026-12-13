@@ -24,6 +24,8 @@ namespace Api.Modules
                options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();
                options.Filters.Add<Api.Security.DeveloperAccess.Audit>();
                options.Filters.Add<Api.Security.ModuleFilter>();
+               // Порції списків панелі: пошук, фільтри й сортування на сервері.
+               options.Filters.Add<Api.Modules.ListChunkFilter>();
             });
             services.AddCors();
             services.AddMemoryCache();

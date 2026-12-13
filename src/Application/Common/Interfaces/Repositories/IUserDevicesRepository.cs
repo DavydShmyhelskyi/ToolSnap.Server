@@ -13,8 +13,16 @@ namespace Application.Common.Interfaces.Repositories
         /// <summary>Забути пристрій сесії (вихід, вимкнений push).</summary>
         Task RemoveForSessionAsync(UserSessionId sessionId, CancellationToken cancellationToken);
 
-        /// <summary>Пристрої, куди слати: сесія діє й не вимкнена.</summary>
-        Task<IReadOnlyList<UserDevice>> ActiveAsync(UserId userId, DateTime now, CancellationToken cancellationToken);
+        /// <summary>
+        /// Пристрої, куди слати: сесія діє, не вимкнена й підтверджувалась не раніше,
+        /// ніж <paramref name="staleAfter"/> тому.
+        /// </summary>
+        Task<IReadOnlyList<UserDevice>> ActiveAsync(
+            UserId userId, DateTime now, TimeSpan staleAfter, CancellationToken cancellationToken);
+
+        /// <summary>Видаляє пристрої без такої сесії.</summary>
+        /// <returns>Скільки записів видалено.</returns>
+        Task<int> RemoveInactiveAsync(DateTime now, TimeSpan staleAfter, CancellationToken cancellationToken);
 
         Task RemoveAsync(Guid deviceId, CancellationToken cancellationToken);
     }

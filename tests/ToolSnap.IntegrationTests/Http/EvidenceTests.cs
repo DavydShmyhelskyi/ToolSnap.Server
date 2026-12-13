@@ -125,6 +125,52 @@ public class EvidenceTests(ApiFactory factory)
         Assert.Equal(("from_panel", "tool_assignment", taken.Id), (flag.Code, flag.SubjectType, flag.SubjectId));
     }
 
+    [Fact]
+    public async Task The_session_list_says_who_photographed_which_tool()
+    {
+        var site = await SiteAsync();
+        var fromPanel = await ToolAsync(site);
+        var session = await SessionAsync(site.Company.Client, withPhoto: false);
+        (await TakeDirectAsync(site.Company.Client, site, fromPanel, session, site.Worker.Id)).EnsureSuccessStatusCode();
+        var fromPhone = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, SyncActionTypes.ToolTake, TakeData(site, fromPhone), null, File());
+
+        var sessions = await (await site.Company.Client.GetAsync("photo-sessions"))
+            .ReadAsync<List<PhotoSessionDto>>();
+
+        var panel = sessions.Single(s => s.Id == session);
+        Assert.Equal(fromPanel, panel.ToolId);
+        Assert.NotNull(panel.UserId);
+        var phone = sessions.Single(s => s.ToolId == fromPhone);
+        Assert.Equal(site.Worker.Id, phone.UserId);
+        Assert.Null(phone.VehicleId);
+    }
+
+    [Fact]
+    public async Task A_portion_and_picked_sessions_carry_the_same_subjects_as_the_whole_list()
+    {
+        var site = await SiteAsync();
+        for (var i = 0; i < 3; i++)
+            await SyncAsync(site.WorkerClient, SyncActionTypes.ToolTake,
+                TakeData(site, await ToolAsync(site)), null, File());
+        var admin = site.Company.Client;
+        Task<List<PhotoSessionDto>> ReadAsync(HttpResponseMessage response) =>
+            response.ReadAsync<List<PhotoSessionDto>>();
+
+        var whole = (await ReadAsync(await admin.GetAsync("photo-sessions")))
+            .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id).ToList();
+        var portion = await admin.GetAsync("photo-sessions?_from=1&_take=2&_sort=createdAt&_order=DESC");
+        var picked = await ReadAsync(await admin.GetAsync($"photo-sessions?ids={whole[2].Id}&ids={whole[0].Id}"));
+        var filtered = await ReadAsync(await admin.GetAsync(
+            $"photo-sessions?_from=0&_take=10&_sort=createdAt&toolId={whole[0].ToolId}"));
+
+        Assert.EndsWith($"/{whole.Count}", portion.Content.Headers.GetValues("Content-Range").Single());
+        Assert.Equal(whole.Skip(1).Take(2), await ReadAsync(portion));
+        Assert.Equal(new[] { whole[0], whole[2] }.OrderBy(s => s.Id), picked.OrderBy(s => s.Id));
+        Assert.All(whole, s => Assert.NotNull(s.ToolId));
+        Assert.Equal(whole[0], Assert.Single(filtered));
+    }
+
     [Theory]
     [InlineData("far_from_location")]
     [InlineData("no_location")]

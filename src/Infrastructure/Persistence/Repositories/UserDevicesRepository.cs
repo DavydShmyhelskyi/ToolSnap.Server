@@ -33,17 +33,30 @@ namespace Infrastructure.Persistence.Repositories
             await context.UserDevices.Where(d => d.SessionId == sessionId).ExecuteDeleteAsync(cancellationToken);
 
         public async Task<IReadOnlyList<UserDevice>> ActiveAsync(
-            UserId userId, DateTime now, CancellationToken cancellationToken) =>
-            await context.UserDevices
+            UserId userId, DateTime now, TimeSpan staleAfter, CancellationToken cancellationToken)
+        {
+            var seenAfter = now - staleAfter;
+            return await context.UserDevices
                 .AsNoTracking()
                 .Where(d => d.UserId == userId
-                            && (d.SessionId == null
-                                || context.UserSessions.Any(s => s.Id == d.SessionId
-                                                                 && s.RevokedAt == null
-                                                                 && s.ExpiresAt > now
-                                                                 && !s.Disabled)))
+                            && context.UserSessions.Any(s => s.Id == d.SessionId
+                                                             && s.RevokedAt == null
+                                                             && s.ExpiresAt > now
+                                                             && s.LastUsedAt > seenAfter))
                 .OrderBy(d => d.UpdatedAt)
                 .ToListAsync(cancellationToken);
+        }
+
+        public Task<int> RemoveInactiveAsync(DateTime now, TimeSpan staleAfter, CancellationToken cancellationToken)
+        {
+            var seenAfter = now - staleAfter;
+            return context.UserDevices
+                .Where(d => !context.UserSessions.Any(s => s.Id == d.SessionId
+                                                           && s.RevokedAt == null
+                                                           && s.ExpiresAt > now
+                                                           && s.LastUsedAt > seenAfter))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
 
         public async Task RemoveAsync(Guid deviceId, CancellationToken cancellationToken) =>
             await context.UserDevices.Where(d => d.Id == deviceId).ExecuteDeleteAsync(cancellationToken);

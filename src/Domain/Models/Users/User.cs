@@ -88,6 +88,13 @@ namespace Domain.Models.Users
         }
 
         public void ConfirmEmail() => ConfirmedEmail = true;
+
+        /// <summary>Нова пошта, підтверджена переходом за посиланням із листа.</summary>
+        public void ChangeEmail(string email)
+        {
+            Email = email.Trim();
+            ConfirmedEmail = true;
+        }
         /// <summary>Значення вже приведені до вигляду з <see cref="Logins"/>.</summary>
         public void SetLogins(string? username, string? phone)
         {

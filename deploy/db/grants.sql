@@ -18,3 +18,7 @@ GRANT SELECT, INSERT ON notification_outbox TO toolsnap_detection;
 
 -- Сервіс сповіщень перед push «результат готовий» перевіряє, чи результат уже забрано.
 GRANT SELECT ON detection_jobs TO toolsnap_notifications;
+-- А перед нагадуванням про термін — чи видачу ще не повернули й не скасували.
+GRANT SELECT ON tool_assignments TO toolsnap_notifications;
+-- А перед push «вам передають» — чи передача ще чекає відповіді.
+GRANT SELECT ON tool_transfers, vehicle_transfers, vehicle_assignments TO toolsnap_notifications;

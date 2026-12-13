@@ -67,6 +67,10 @@ public class AdminLoginTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Forbidden, panel.StatusCode);
         Assert.Equal(HttpStatusCode.OK, phone.StatusCode);
+        // Сторінка входу дізнається про це заздалегідь і не показує форму пароля.
+        var methods = await host.CreateClient().GetFromJsonAsync<global::Api.Controllers.AdminLoginMethodsDto>(
+            "auth/admin-login/methods");
+        Assert.False(methods!.Password);
     }
 
     [Fact]

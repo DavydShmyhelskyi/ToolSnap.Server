@@ -7,7 +7,10 @@ namespace Api.DTOs
         double Latitude,
         double Longitude,
         Guid ActionTypeId,
-        DateTimeOffset CreatedAt)
+        DateTimeOffset CreatedAt,
+        Guid? UserId = null,
+        Guid? ToolId = null,
+        Guid? VehicleId = null)
     {
         public static PhotoSessionDto FromDomain(PhotoSession photoSession) =>
             new(
@@ -15,7 +18,8 @@ namespace Api.DTOs
                 photoSession.Latitude,
                 photoSession.Longitude,
                 photoSession.ActionTypeId.Value,
-                photoSession.CreatedAt);
+                photoSession.CreatedAt,
+                photoSession.UserId);
     }
 
     public record CreatePhotoSessionDto(

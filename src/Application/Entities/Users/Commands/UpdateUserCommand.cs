@@ -68,6 +68,11 @@ namespace Application.Entities.Users.Commands
             var phone = Changed(request.Phone, entity.Phone, Logins.NormalizePhone);
             var username = Changed(request.Username, entity.Username, Logins.NormalizeUsername);
 
+            // Інакше підтвердження листом можна було б обійти.
+            if (currentUser.IsSelf(entity) && !string.Equals(email, entity.Email, StringComparison.OrdinalIgnoreCase))
+                return new UserActionForbiddenException(
+                    "Власну пошту змінюють у профілі: з паролем і листом підтвердження.");
+
             if (email is null && phone is null && username is null)
                 return new LoginRequiredException();
 

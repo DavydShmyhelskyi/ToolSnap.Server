@@ -7,10 +7,19 @@ namespace Application.Common.Localization;
 public static class SystemDictionaryNames
 {
     private const string Generic = " (generic)";
+    private const string GenericFirst = "generic ";
 
     /// <summary>Англійська назва системного запису; службові моделі — за назвою типу.</summary>
     public static bool TryEnglish(string title, out string english)
     {
+        // Службова модель буває названа й «generic напівпричіп».
+        if (title.StartsWith(GenericFirst, StringComparison.Ordinal))
+        {
+            var known = English.TryGetValue(title[GenericFirst.Length..].ToLowerInvariant(), out var kind);
+            english = known ? GenericFirst + kind : title;
+            return known;
+        }
+
         var generic = title.EndsWith(Generic, StringComparison.Ordinal);
         if (!English.TryGetValue((generic ? title[..^Generic.Length] : title).ToLowerInvariant(), out var name))
         {

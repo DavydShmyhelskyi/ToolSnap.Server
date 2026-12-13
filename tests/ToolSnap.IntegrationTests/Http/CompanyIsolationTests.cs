@@ -53,6 +53,10 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         ("POST", "users/{id}/reset-password", null),
         ("PATCH", "users/{id}/change-password", """{"currentPassword":"Passw0rd-itest","newPassword":"Passw0rd-new1"}"""),
         ("PATCH", "users/{id}/fcm-token", """{"fcmToken":"intruder-token"}"""),
+        ("GET", "users/{id}/email-change", null),
+        ("POST", "users/{id}/email-change", """{"newEmail":"intruder@itest.local","currentPassword":"Passw0rd-itest"}"""),
+        ("POST", "users/{id}/email-change/resend", null),
+        ("DELETE", "users/{id}/email-change", null),
         ("GET", "tools/{id}", null),
         ("PUT", "tools/{id}", """{"serialNumber":"intruder","price":1}"""),
         ("DELETE", "tools/{id}", null),
@@ -172,6 +176,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     [
         "POST auth/register", "POST auth/login", "POST auth/refresh", "POST auth/revoke",
         "POST auth/profile/photo", "POST users", "POST photo-sessions",
+        // Без входу й без ідентифікатора: компанію визначає токен із листа.
+        "POST email-change/confirm",
         // Чужі позначки й докази перевіряє EvidenceTests.
         "PATCH attention-flags/{}/review", "GET attention-flags/evidence/{}/{}",
         // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).

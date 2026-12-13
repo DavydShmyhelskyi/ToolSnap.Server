@@ -41,7 +41,8 @@ namespace Application.Entities.VehicleTransfers.Commands
         IVehicleTransferRepository transferRepository,
         IVehicleAssignmentRepository assignmentRepository,
         IApplicationDbContext dbContext,
-        IActionEvidence evidence)
+        IActionEvidence evidence,
+        ITransferNotifications notifications)
         : IRequestHandler<AcceptVehicleTransferCommand, Either<VehicleTransferException, VehicleTransfer>>
     {
         public async Task<Either<VehicleTransferException, VehicleTransfer>> Handle(
@@ -93,6 +94,7 @@ namespace Application.Entities.VehicleTransfers.Commands
                         entity.Id.Value, EvidenceActions.Accept, proof.PhotoSessionId), cancellationToken);
 
                 transaction.Commit();
+                await notifications.VehicleAsync(entity.Id.Value, cancellationToken);
                 return result;
             }
             catch (Exception ex)
@@ -105,7 +107,8 @@ namespace Application.Entities.VehicleTransfers.Commands
 
     public class RejectVehicleTransferCommandHandler(
         IVehicleOperationQueries operationQueries,
-        IVehicleTransferRepository repository)
+        IVehicleTransferRepository repository,
+        ITransferNotifications notifications)
         : IRequestHandler<RejectVehicleTransferCommand, Either<VehicleTransferException, VehicleTransfer>>
     {
         public async Task<Either<VehicleTransferException, VehicleTransfer>> Handle(
@@ -128,7 +131,9 @@ namespace Application.Entities.VehicleTransfers.Commands
             try
             {
                 entity.Reject();
-                return await repository.UpdateAsync(entity, cancellationToken);
+                var result = await repository.UpdateAsync(entity, cancellationToken);
+                await notifications.VehicleAsync(result.Id.Value, cancellationToken);
+                return result;
             }
             catch (Exception ex)
             {

@@ -400,3 +400,6 @@ api-run.log
 # Лаунчер для тестування: власні налаштування та тимчасові файли (стан/PID, QR, журнали, кеш)
 scripts/dev-launcher.local.json
 scripts/.dev-launcher/
+
+# Листи постачальника «log» (Email:Provider=log)
+mail-outbox/

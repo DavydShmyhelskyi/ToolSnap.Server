@@ -43,6 +43,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("AdminLogin:AllowPassword", "true");
         // Усі тести йдуть з однієї «адреси»; самі обмеження перевіряє окремий тест.
         builder.UseSetting("RateLimits:LoginPerMinute", "100000");
+        // Блокування за невдачами не має залежати від порядку тестів.
+        builder.UseSetting("Login:MaxFailures", "100000");
+        builder.UseSetting("Login:MaxFailuresPerLogin", "100000");
         builder.UseSetting("RateLimits:RegisterPerHour", "100000");
         builder.UseSetting("Seed:AppDeveloperEmail", AppDeveloperEmail);
         builder.UseSetting("Seed:AppDeveloperPassword", TestCompany.Password);

@@ -49,9 +49,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddSingleton(new Application.Common.Settings.AdminLoginSettings
 {
-    AllowPassword = builder.Configuration.GetValue<bool?>("AdminLogin:AllowPassword")
-                    ?? builder.Environment.IsDevelopment()
+    // Типово пароль у панель дозволено скрізь; «false» лишає тільки вхід через застосунок.
+    AllowPassword = builder.Configuration.GetValue<bool?>("AdminLogin:AllowPassword") ?? true
 });
+builder.Services.AddSingleton(provider => new Application.Common.Security.LoginAttempts(
+    provider.GetRequiredService<IConfiguration>().GetSection("Login")
+        .Get<Application.Common.Security.LoginAttemptSettings>() ?? new()));
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
 builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.DeveloperAccess.Claims>();
 builder.Services.AddToolSnapRateLimits();
@@ -66,6 +69,12 @@ if (ConfigureInfrastructureServices.BackgroundJobsInProcess(builder.Configuratio
 builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();
+
+// Поза розробкою постачальник log означає, що листи не доходять ні до кого: про це має бути видно
+// одразу, а не лише зі скарги «лист не прийшов».
+if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<EmailSettings>().UsesSmtp)
+    app.Logger.LogWarning(
+        "УВАГА: листи НЕ надсилаються (Email:Provider=log). Для справжніх листів задайте Email:Provider=smtp (docs/email.md).");
 
 // Swagger
 if (app.Environment.IsDevelopment())

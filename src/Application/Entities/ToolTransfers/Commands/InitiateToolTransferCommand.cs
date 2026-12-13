@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Services;
 using Application.Common.Persistence;
 using Application.Common.Availability;
 using Application.Common.Interfaces.Repositories;
@@ -24,7 +25,8 @@ namespace Application.Entities.ToolTransfers.Commands
         IUsersQueries usersQueries,
         IToolsQueries toolsQueries,
         IToolAssignmentQueries assignmentQueries,
-        IToolStatusQueries toolStatuses)
+        IToolStatusQueries toolStatuses,
+        ITransferNotifications notifications)
         : IRequestHandler<InitiateToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
         public async Task<Either<ToolTransferException, ToolTransfer>> Handle(
@@ -77,7 +79,9 @@ namespace Application.Entities.ToolTransfers.Commands
             try
             {
                 var transfer = ToolTransfer.New(assignmentId, fromUserId, toUserId);
-                return await transferRepository.AddAsync(transfer, cancellationToken);
+                var added = await transferRepository.AddAsync(transfer, cancellationToken);
+                await notifications.ToolAsync(added.Id.Value, cancellationToken);
+                return added;
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))
             {

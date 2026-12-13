@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.ToolTransfers.Exceptions;
 using Domain.Models.ToolTransfers;
 using Domain.Models.Users;
@@ -16,7 +17,8 @@ namespace Application.Entities.ToolTransfers.Commands
 
     public class RejectToolTransferCommandHandler(
         IToolTransferQueries transferQueries,
-        IToolTransferRepository transferRepository)
+        IToolTransferRepository transferRepository,
+        ITransferNotifications notifications)
         : IRequestHandler<RejectToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
         public async Task<Either<ToolTransferException, ToolTransfer>> Handle(
@@ -50,7 +52,9 @@ namespace Application.Entities.ToolTransfers.Commands
             try
             {
                 transfer.Reject();
-                return await transferRepository.UpdateAsync(transfer, cancellationToken);
+                var rejected = await transferRepository.UpdateAsync(transfer, cancellationToken);
+                await notifications.ToolAsync(rejected.Id.Value, cancellationToken);
+                return rejected;
             }
             catch (Exception ex)
             {

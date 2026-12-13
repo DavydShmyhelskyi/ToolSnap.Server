@@ -12,6 +12,15 @@ public class NotificationSettings
     /// поясу користувача чи компанії в базі немає, тому він один для всієї системи.
     /// </summary>
     public string TimeZone { get; init; } = "Europe/Kyiv";
+
+    /// <summary>
+    /// Скільки днів пристрій може не підтверджувати сесію (оновлення токена), перш ніж
+    /// push на нього припиняється, а запис видаляється. Телефон зареєструється знову,
+    /// щойно застосунок відкриють.
+    /// </summary>
+    public int DeviceStaleDays { get; init; } = 30;
+
+    public TimeSpan DeviceStaleAfter => TimeSpan.FromDays(Math.Max(1, DeviceStaleDays));
 }
 
 /// <summary>

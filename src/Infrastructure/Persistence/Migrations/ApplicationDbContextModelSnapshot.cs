@@ -2684,6 +2684,56 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("admin_login_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Users.EmailChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("NewEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_email");
+
+                    b.Property<string>("Stamp")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("stamp");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_change_requests");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_change_requests_token_hash");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_email_change_requests_user_id_created_at");
+
+                    b.ToTable("email_change_requests", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4504,6 +4554,16 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("ToolStatus");
+                });
+
+            modelBuilder.Entity("Domain.Models.Users.EmailChangeRequest", b =>
+                {
+                    b.HasOne("Domain.Models.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_change_requests_users_user_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Users.User", b =>

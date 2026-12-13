@@ -33,7 +33,8 @@ namespace Application.Entities.ToolTransfers.Commands
         IToolsQueries toolsQueries,
         IToolStatusQueries toolStatuses,
         IApplicationDbContext dbContext,
-        IActionEvidence evidence)
+        IActionEvidence evidence,
+        ITransferNotifications notifications)
         : IRequestHandler<AcceptToolTransferCommand, Either<ToolTransferException, ToolTransfer>>
     {
         public async Task<Either<ToolTransferException, ToolTransfer>> Handle(
@@ -127,6 +128,7 @@ namespace Application.Entities.ToolTransfers.Commands
                     () => Task.FromResult<ToolTransfer>(null!));
 
                 transaction.Commit();
+                await notifications.ToolAsync(transfer.Id.Value, cancellationToken);
                 return updated;
             }
             catch (Exception ex)

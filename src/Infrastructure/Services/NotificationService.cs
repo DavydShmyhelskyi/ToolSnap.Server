@@ -30,7 +30,7 @@ namespace Infrastructure.Services
                     Fid = deviceId,
                     Notification = new Notification { Title = message.Title, Body = message.Body },
                     // Застосунок за цим відкриває екран і синхронізується.
-                    Data = new Dictionary<string, string> { ["route"] = message.Route, ["sync"] = "1" },
+                    Data = Data(message),
                     Android = new AndroidConfig { Priority = Priority.High }
                 }, cancellationToken);
                 return PushOutcome.Delivered;
@@ -48,6 +48,15 @@ namespace Infrastructure.Services
                 logger.LogWarning(ex, "Push не надіслано: збій зв'язку з Firebase.");
                 return PushOutcome.Retry;
             }
+        }
+
+        private static Dictionary<string, string> Data(PushMessage message)
+        {
+            var data = new Dictionary<string, string> { ["route"] = message.Route, ["sync"] = "1" };
+            // Телефон прибирає своє локальне нагадування про той самий термін.
+            if (message.ReminderId is { } id)
+                data["reminder"] = id.ToString();
+            return data;
         }
 
         private FirebaseMessaging? Messaging()

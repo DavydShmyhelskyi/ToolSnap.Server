@@ -107,6 +107,7 @@ public partial class ApplicationDbContext(
     public DbSet<User> Users { get; set; }
     public DbSet<UserSession> UserSessions { get; set; }
     public DbSet<UserDevice> UserDevices { get; set; }
+    public DbSet<EmailChangeRequest> EmailChangeRequests { get; set; }
     public DbSet<Domain.Models.Imports.ImportBatch> ImportBatches { get; set; }
     public DbSet<Tool> Tools { get; set; }
     public DbSet<ToolStatus> ToolStatuses { get; set; }
@@ -153,6 +154,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<User>().Property<string>(nameof(User.Phone)).HasConversion(encrypted);
         modelBuilder.Entity<User>().Property<string>(nameof(User.FcmToken)).HasConversion(encrypted);
         modelBuilder.Entity<UserDevice>().Property<string>(nameof(UserDevice.FcmToken)).HasConversion(encrypted);
+        modelBuilder.Entity<EmailChangeRequest>().Property<string>(nameof(EmailChangeRequest.NewEmail)).HasConversion(encrypted);
         modelBuilder.Entity<Domain.Models.Rentals.Renter>().Property<string>(nameof(Domain.Models.Rentals.Renter.Phone)).HasConversion(encrypted);
         modelBuilder.Entity<Domain.Models.Rentals.Renter>().Property<string>(nameof(Domain.Models.Rentals.Renter.DocumentNote)).HasConversion(encrypted);
 
