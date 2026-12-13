@@ -19,6 +19,9 @@ namespace Api.Modules;
 /// </remarks>
 public class ListChunkFilter : IAsyncResultFilter
 {
+    /// <summary>Позначка в <c>HttpContext.Items</c>: порцію вже вирізала база.</summary>
+    public const string AlreadyChunked = "list-chunked";
+
     private const int MaxTake = 5000;
     private static readonly ConcurrentDictionary<Type, Dictionary<string, PropertyInfo>> Properties = new();
     private static readonly StringComparer Text =
@@ -30,6 +33,7 @@ public class ListChunkFilter : IAsyncResultFilter
     {
         var request = context.HttpContext.Request;
         if (HttpMethods.IsGet(request.Method)
+            && !context.HttpContext.Items.ContainsKey(AlreadyChunked)
             && int.TryParse(request.Query["_take"], out var take) && take > 0
             && context.Result is ObjectResult { Value: IEnumerable list and not string } result
             && (result.StatusCode ?? StatusCodes.Status200OK) == StatusCodes.Status200OK)

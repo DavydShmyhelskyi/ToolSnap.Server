@@ -21,9 +21,13 @@ namespace Api.Controllers
         [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<PhotoSessionDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<PhotoSessionDto>>> GetPhotoSessions(
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid[]? ids = null)
         {
-            var photoSessions = await queries.GetAllAsync(cancellationToken);
+            // Панелі для підписів у таблицях потрібні лише кілька сесій, а для списку — одна порція.
+            var photoSessions = ids is { Length: > 0 }
+                ? await queries.GetByIdsAsync(ids, cancellationToken)
+                : await ChunkAsync(cancellationToken) ?? await queries.GetAllAsync(cancellationToken);
 
             var subjects = await queries.GetSubjectsAsync(photoSessions, cancellationToken);
             var result = photoSessions
@@ -36,6 +40,31 @@ namespace Api.Controllers
                 .ToList();
 
             return Ok(result);
+        }
+
+        private static readonly string[] DatabaseSorts = ["id", "createdAt", "latitude", "longitude"];
+
+        /// <summary>
+        /// Порція прямо з бази — коли просять лише «з, скільки й у якому порядку». Пошук і фільтри
+        /// за іншими полями, як і в решті списків, ріже <see cref="Modules.ListChunkFilter"/>.
+        /// </summary>
+        private async Task<IReadOnlyList<Domain.Models.PhotoSessions.PhotoSession>?> ChunkAsync(
+            CancellationToken cancellationToken)
+        {
+            var query = Request.Query;
+            var sort = query["_sort"].ToString();
+            if (!int.TryParse(query["_take"], out var take) || take <= 0
+                || !DatabaseSorts.Contains(sort)
+                || query.Keys.Any(key => key is not ("_from" or "_take" or "_sort" or "_order")))
+                return null;
+
+            _ = int.TryParse(query["_from"], out var from);
+            from = Math.Max(from, 0);
+            var (rows, total) = await queries.GetChunkAsync(from, Math.Min(take, 5000), sort,
+                query["_order"].ToString().Equals("DESC", StringComparison.OrdinalIgnoreCase), cancellationToken);
+            Modules.Pagination.SetContentRange(Response, from, rows.Count, total);
+            HttpContext.Items[Modules.ListChunkFilter.AlreadyChunked] = true;
+            return rows;
         }
 
         [HttpGet("{id:guid}")]

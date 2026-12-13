@@ -1,4 +1,8 @@
 using Application.Common.Interfaces.Queries;
+using Domain.Models.DetectedTools;
+using Domain.Models.ToolAssignments;
+using Domain.Models.ToolTransfers;
+using Domain.Models.Vehicles;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -11,6 +15,29 @@ namespace Infrastructure.Persistence.Queries
         public async Task<IReadOnlyList<PhotoSession>> GetAllAsync(CancellationToken cancellationToken)
         {
             return await context.PhotoSessions.ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<PhotoSession>> GetByIdsAsync(
+            IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+        {
+            var wanted = ids.Select(x => new PhotoSessionId(x)).ToList();
+            return await context.PhotoSessions.Where(s => wanted.Contains(s.Id)).ToListAsync(cancellationToken);
+        }
+
+        public async Task<(IReadOnlyList<PhotoSession> Rows, int Total)> GetChunkAsync(
+            int from, int take, string sort, bool descending, CancellationToken cancellationToken)
+        {
+            IQueryable<PhotoSession> query = context.PhotoSessions;
+            var ordered = sort switch
+            {
+                "createdAt" => descending ? query.OrderByDescending(s => s.CreatedAt) : query.OrderBy(s => s.CreatedAt),
+                "latitude" => descending ? query.OrderByDescending(s => s.Latitude) : query.OrderBy(s => s.Latitude),
+                "longitude" => descending ? query.OrderByDescending(s => s.Longitude) : query.OrderBy(s => s.Longitude),
+                _ => descending ? query.OrderByDescending(s => s.Id) : query.OrderBy(s => s.Id)
+            };
+            // Однакові значення не мають перестрибувати між порціями.
+            var rows = await ordered.ThenBy(s => s.Id).Skip(from).Take(take).ToListAsync(cancellationToken);
+            return (rows, await query.CountAsync(cancellationToken));
         }
 
         public async Task<Option<PhotoSession>> GetByIdAsync(PhotoSessionId photoSessionId, CancellationToken cancellationToken)
@@ -37,25 +64,40 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
             var detectedIds = detected.Select(d => d.Id).ToList();
 
-            var toolAssignments = await context.ToolAssignments.AsNoTracking().ToListAsync(cancellationToken);
-            var toolTransfers = await context.ToolTransfers.AsNoTracking().ToListAsync(cancellationToken);
-            var vehicleAssignments = await context.VehicleAssignments.AsNoTracking().ToListAsync(cancellationToken);
-            var vehicleTransfers = await context.VehicleTransfers.AsNoTracking().ToListAsync(cancellationToken);
+            // Читаємо лише видачі, закріплення й передачі, на які посилаються саме ці сесії.
+            var subjects = evidence.Select(e => e.SubjectId).Distinct().ToList();
+            var toolAssignmentIds = subjects.Select(x => new ToolAssignmentId(x)).ToList();
+            var toolTransferIds = subjects.Select(x => new ToolTransferId(x)).ToList();
+            var vehicleAssignmentIds = subjects.Select(x => new VehicleAssignmentId(x)).ToList();
+            var vehicleTransferIds = subjects.Select(x => new VehicleTransferId(x)).ToList();
 
-            var toolOfAssignment = toolAssignments.ToDictionary(a => a.Id.Value, a => a.ToolId.Value);
-            var toolOfSubject = new Dictionary<Guid, Guid>(toolOfAssignment);
-            foreach (var t in toolTransfers)
-                if (toolOfAssignment.TryGetValue(t.ToolAssignmentId.Value, out var tool))
-                    toolOfSubject[t.Id.Value] = tool;
+            var toolOfSubject = new Dictionary<Guid, Guid>();
+            foreach (var row in await context.ToolAssignments.AsNoTracking()
+                         .Where(a => toolAssignmentIds.Contains(a.Id))
+                         .Select(a => new { a.Id, a.ToolId }).ToListAsync(cancellationToken))
+                toolOfSubject[row.Id.Value] = row.ToolId.Value;
+            foreach (var row in await context.ToolTransfers.AsNoTracking()
+                         .Where(t => toolTransferIds.Contains(t.Id))
+                         .Select(t => new { t.Id, t.ToolAssignment!.ToolId }).ToListAsync(cancellationToken))
+                toolOfSubject[row.Id.Value] = row.ToolId.Value;
 
-            var vehicleOfAssignment = vehicleAssignments.ToDictionary(a => a.Id.Value, a => a.VehicleId.Value);
-            var vehicleOfSubject = new Dictionary<Guid, Guid>(vehicleOfAssignment);
-            foreach (var t in vehicleTransfers)
-                if (vehicleOfAssignment.TryGetValue(t.VehicleAssignmentId.Value, out var vehicle))
-                    vehicleOfSubject[t.Id.Value] = vehicle;
+            var vehicleOfSubject = new Dictionary<Guid, Guid>();
+            foreach (var row in await context.VehicleAssignments.AsNoTracking()
+                         .Where(a => vehicleAssignmentIds.Contains(a.Id))
+                         .Select(a => new { a.Id, a.VehicleId }).ToListAsync(cancellationToken))
+                vehicleOfSubject[row.Id.Value] = row.VehicleId.Value;
+            foreach (var row in await context.VehicleTransfers.AsNoTracking()
+                         .Where(t => vehicleTransferIds.Contains(t.Id))
+                         .Select(t => new { t.Id, t.Assignment!.VehicleId }).ToListAsync(cancellationToken))
+                vehicleOfSubject[row.Id.Value] = row.VehicleId.Value;
 
+            var returnedIds = detectedIds.Select(x => (DetectedToolId?)x).ToList();
             var ofDetected = new Dictionary<Guid, (Guid Tool, Guid User)>();
-            foreach (var a in toolAssignments)
+            foreach (var a in await context.ToolAssignments.AsNoTracking()
+                         .Where(a => detectedIds.Contains(a.TakenDetectedToolId)
+                                     || returnedIds.Contains(a.ReturnedDetectedToolId))
+                         .Select(a => new { a.TakenDetectedToolId, a.ReturnedDetectedToolId, a.ToolId, a.UserId })
+                         .ToListAsync(cancellationToken))
             {
                 if (detectedIds.Contains(a.TakenDetectedToolId))
                     ofDetected[a.TakenDetectedToolId.Value] = (a.ToolId.Value, a.UserId.Value);

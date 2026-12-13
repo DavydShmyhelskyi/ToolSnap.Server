@@ -146,6 +146,31 @@ public class EvidenceTests(ApiFactory factory)
         Assert.Null(phone.VehicleId);
     }
 
+    [Fact]
+    public async Task A_portion_and_picked_sessions_carry_the_same_subjects_as_the_whole_list()
+    {
+        var site = await SiteAsync();
+        for (var i = 0; i < 3; i++)
+            await SyncAsync(site.WorkerClient, SyncActionTypes.ToolTake,
+                TakeData(site, await ToolAsync(site)), null, File());
+        var admin = site.Company.Client;
+        Task<List<PhotoSessionDto>> ReadAsync(HttpResponseMessage response) =>
+            response.ReadAsync<List<PhotoSessionDto>>();
+
+        var whole = (await ReadAsync(await admin.GetAsync("photo-sessions")))
+            .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id).ToList();
+        var portion = await admin.GetAsync("photo-sessions?_from=1&_take=2&_sort=createdAt&_order=DESC");
+        var picked = await ReadAsync(await admin.GetAsync($"photo-sessions?ids={whole[2].Id}&ids={whole[0].Id}"));
+        var filtered = await ReadAsync(await admin.GetAsync(
+            $"photo-sessions?_from=0&_take=10&_sort=createdAt&toolId={whole[0].ToolId}"));
+
+        Assert.EndsWith($"/{whole.Count}", portion.Content.Headers.GetValues("Content-Range").Single());
+        Assert.Equal(whole.Skip(1).Take(2), await ReadAsync(portion));
+        Assert.Equal(new[] { whole[0], whole[2] }.OrderBy(s => s.Id), picked.OrderBy(s => s.Id));
+        Assert.All(whole, s => Assert.NotNull(s.ToolId));
+        Assert.Equal(whole[0], Assert.Single(filtered));
+    }
+
     [Theory]
     [InlineData("far_from_location")]
     [InlineData("no_location")]

@@ -10,6 +10,13 @@ namespace Application.Common.Interfaces.Queries
     public interface IPhotoSessionsQueries
     {
         Task<IReadOnlyList<PhotoSession>> GetAllAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<PhotoSession>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken);
+
+        /// <summary>Порція списку, відсортованого в базі, і скільки записів усього.</summary>
+        /// <param name="sort">"id", "createdAt", "latitude" або "longitude".</param>
+        Task<(IReadOnlyList<PhotoSession> Rows, int Total)> GetChunkAsync(
+            int from, int take, string sort, bool descending, CancellationToken cancellationToken);
+
         Task<Option<PhotoSession>> GetByIdAsync(PhotoSessionId photoSessionId, CancellationToken cancellationToken);
         Task<IReadOnlyDictionary<Guid, PhotoSessionSubject>> GetSubjectsAsync(
             IReadOnlyList<PhotoSession> sessions, CancellationToken cancellationToken);
