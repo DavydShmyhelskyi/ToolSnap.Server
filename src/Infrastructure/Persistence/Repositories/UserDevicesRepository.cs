@@ -32,15 +32,6 @@ namespace Infrastructure.Persistence.Repositories
         public async Task RemoveForSessionAsync(UserSessionId sessionId, CancellationToken cancellationToken) =>
             await context.UserDevices.Where(d => d.SessionId == sessionId).ExecuteDeleteAsync(cancellationToken);
 
-        public async Task RemoveForUserAsync(
-            UserId userId, UserSessionId? except, CancellationToken cancellationToken)
-        {
-            var devices = context.UserDevices.Where(d => d.UserId == userId);
-            if (except is not null)
-                devices = devices.Where(d => d.SessionId != except);
-            await devices.ExecuteDeleteAsync(cancellationToken);
-        }
-
         public async Task<IReadOnlyList<UserDevice>> ActiveAsync(
             UserId userId, DateTime now, TimeSpan staleAfter, CancellationToken cancellationToken)
         {
