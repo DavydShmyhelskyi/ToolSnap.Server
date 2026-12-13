@@ -35,6 +35,10 @@ public class LocalizationTests(ApiFactory factory)
         // Службові моделі та вбудовані контури теж системні.
         Assert.Contains("drill (generic)", dictionary.Entries.Values);
         Assert.Contains("generic frame", dictionary.Entries.Values);
+        // Службову назву «generic <категорія>» перекладено, назви компаній лишаються як є.
+        Assert.True(SystemDictionaryNames.TryEnglish("generic напівпричіп", out var trailer));
+        Assert.Equal("generic semi-trailer", trailer);
+        Assert.False(SystemDictionaryNames.TryEnglish("generic моя назва", out _));
     }
 
     [Fact]

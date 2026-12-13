@@ -125,6 +125,27 @@ public class EvidenceTests(ApiFactory factory)
         Assert.Equal(("from_panel", "tool_assignment", taken.Id), (flag.Code, flag.SubjectType, flag.SubjectId));
     }
 
+    [Fact]
+    public async Task The_session_list_says_who_photographed_which_tool()
+    {
+        var site = await SiteAsync();
+        var fromPanel = await ToolAsync(site);
+        var session = await SessionAsync(site.Company.Client, withPhoto: false);
+        (await TakeDirectAsync(site.Company.Client, site, fromPanel, session, site.Worker.Id)).EnsureSuccessStatusCode();
+        var fromPhone = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, SyncActionTypes.ToolTake, TakeData(site, fromPhone), null, File());
+
+        var sessions = await (await site.Company.Client.GetAsync("photo-sessions"))
+            .ReadAsync<List<PhotoSessionDto>>();
+
+        var panel = sessions.Single(s => s.Id == session);
+        Assert.Equal(fromPanel, panel.ToolId);
+        Assert.NotNull(panel.UserId);
+        var phone = sessions.Single(s => s.ToolId == fromPhone);
+        Assert.Equal(site.Worker.Id, phone.UserId);
+        Assert.Null(phone.VehicleId);
+    }
+
     [Theory]
     [InlineData("far_from_location")]
     [InlineData("no_location")]

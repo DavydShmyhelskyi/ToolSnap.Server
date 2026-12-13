@@ -25,8 +25,14 @@ namespace Api.Controllers
         {
             var photoSessions = await queries.GetAllAsync(cancellationToken);
 
+            var subjects = await queries.GetSubjectsAsync(photoSessions, cancellationToken);
             var result = photoSessions
-                .Select(PhotoSessionDto.FromDomain)
+                .Select(session => PhotoSessionDto.FromDomain(session) with
+                {
+                    UserId = subjects[session.Id.Value].UserId,
+                    ToolId = subjects[session.Id.Value].ToolId,
+                    VehicleId = subjects[session.Id.Value].VehicleId
+                })
                 .ToList();
 
             return Ok(result);
