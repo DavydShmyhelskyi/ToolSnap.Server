@@ -195,6 +195,7 @@ public partial class EmailChangeTests(ApiFactory factory)
 
         (await s.Owner.PatchAsJsonAsync($"users/{s.Id}/change-password",
             new ChangePasswordDto(TestCompany.Password, "An0ther-password"))).EnsureSuccessStatusCode();
+        Assert.Null(await PendingAsync(s));
         await ConfirmAsync(s, s.Mail.Token(email));
 
         Assert.Equal(s.OldEmail, (await StoredAsync(s)).Email);

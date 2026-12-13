@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers
 {
+    public record AdminLoginMethodsDto(bool Password);
+
     /// <summary>
     /// Вхід у панель із підтвердженням у телефоні: панель показує код, власник вводить його
     /// в застосунку й підтверджує, після чого панель сама отримує сесію.
@@ -20,8 +22,14 @@ namespace Api.Controllers
     [ApiController]
     [Route("auth/admin-login")]
     [AllowWithoutSubscription]
-    public class AdminLoginController(ISender sender, SessionSettings sessionSettings) : ControllerBase
+    public class AdminLoginController(
+        ISender sender, SessionSettings sessionSettings, AdminLoginSettings settings) : ControllerBase
     {
+        /// <summary>Які способи входу є: сторінка входу не показує форму, що завжди відмовить.</summary>
+        [HttpGet("methods")]
+        [AllowAnonymous]
+        public ActionResult<AdminLoginMethodsDto> Methods() => Ok(new AdminLoginMethodsDto(settings.AllowPassword));
+
         /// <summary>Панель просить код. Секрет, який вона отримує, не збігається з кодом.</summary>
         [HttpPost("request")]
         [AllowAnonymous]

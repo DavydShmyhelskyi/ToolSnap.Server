@@ -27,7 +27,11 @@ public class EmailChangeService(
     public async Task<PendingEmail?> PendingAsync(UserId userId, CancellationToken cancellationToken)
     {
         var request = await LatestAsync(userId, cancellationToken);
-        return request is null ? null : new PendingEmail(request.NewEmail, request.ExpiresAt);
+        var user = await UserAsync(userId, cancellationToken);
+        // Після зміни пароля посилання не діє — тоді й «очікує підтвердження» не показуємо.
+        return request is null || user is null || request.Stamp != Stamp(user)
+            ? null
+            : new PendingEmail(request.NewEmail, request.ExpiresAt);
     }
 
     public async Task<EmailChangeResult> RequestAsync(UserId userId, string newEmail, string currentPassword,
