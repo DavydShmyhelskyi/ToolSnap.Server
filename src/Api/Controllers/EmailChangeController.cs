@@ -2,6 +2,8 @@ using Api.Modules.Errors;
 using Api.Security;
 using Application.Common.Email;
 using Application.Common.Localization;
+using Application.Common.Settings;
+using Domain.Models.Roles;
 using Domain.Models.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,14 +13,16 @@ namespace Api.Controllers
 {
     public record EmailChangeDto(string NewEmail, string CurrentPassword);
 
-    public record PendingEmailDto(string? PendingEmail, DateTime? ExpiresAt);
+    /// <param name="NotDelivered">Сервер у режимі журналу: лист із посиланням нікуди не пішов.</param>
+    public record PendingEmailDto(string? PendingEmail, DateTime? ExpiresAt, bool NotDelivered = false);
 
     /// <summary>
     /// Власна пошта — справа лише самої людини: <c>RequireSelf</c> тут не годиться, бо
     /// пропускає власника й адміністратора.
     /// </summary>
     [ApiController]
-    public class EmailChangeController(IEmailChange emails) : ControllerBase
+    public class EmailChangeController(
+        IEmailChange emails, EmailSettings settings, IWebHostEnvironment environment) : ControllerBase
     {
         [HttpGet("users/{id:guid}/email-change")]
         [AllowWithoutSubscription]
@@ -27,7 +31,7 @@ namespace Api.Controllers
         {
             if (!Own(id)) return Forbid();
             var pending = await emails.PendingAsync(new UserId(id), cancellationToken);
-            return Ok(new PendingEmailDto(pending?.Email, pending?.ExpiresAt));
+            return Ok(new PendingEmailDto(pending?.Email, pending?.ExpiresAt, NotDelivered()));
         }
 
         [HttpPost("users/{id:guid}/email-change")]
@@ -78,6 +82,10 @@ namespace Api.Controllers
 
         private bool Own(Guid id) => User.GetUserId() == id;
 
+        // Про налаштування сервера кажемо лише тим, хто працює в панелі; у розробці журнал — норма.
+        private bool NotDelivered() =>
+            !environment.IsDevelopment() && !settings.UsesSmtp && !User.IsInRole(RoleNames.Worker);
+
         private ContentResult Html(string page)
         {
             Response.Headers.CacheControl = "no-store";
@@ -89,6 +97,6 @@ namespace Api.Controllers
         private ActionResult<PendingEmailDto> Reply(EmailChangeResult result)
             => result.Error is { } error
                 ? StatusCode(result.Status, ApiError.From(error, result.Status))
-                : Ok(new PendingEmailDto(result.Pending!.Email, result.Pending.ExpiresAt));
+                : Ok(new PendingEmailDto(result.Pending!.Email, result.Pending.ExpiresAt, NotDelivered()));
     }
 }

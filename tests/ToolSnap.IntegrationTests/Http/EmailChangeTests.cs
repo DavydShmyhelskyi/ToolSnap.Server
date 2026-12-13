@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -73,6 +76,55 @@ public partial class EmailChangeTests(ApiFactory factory)
 
     private static async Task<string> CodeAsync(HttpResponseMessage response)
         => (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
+
+    private sealed class Journal : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Warnings { get; } = [];
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning) Warnings.Enqueue(formatter(state, exception));
+        }
+        public void Dispose() { }
+    }
+
+    [Theory]
+    [InlineData("Production", "log", true)]
+    [InlineData("Production", "smtp", false)]
+    [InlineData("Development", "log", false)]
+    public async Task A_server_that_only_logs_letters_says_so_outside_development(
+        string environment, string provider, bool warns)
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (_, worker) = await company.AddUserAsync("worker");
+        var journal = new Journal();
+        var host = factory.WithWebHostBuilder(builder => builder
+            .UseEnvironment(environment)
+            .UseSetting("Email:Provider", provider)
+            .ConfigureLogging(logging => logging.AddProvider(journal)));
+        var owner = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        owner.DefaultRequestHeaders.Authorization = new("Bearer", company.Owner.AccessToken);
+
+        var pending = await (await owner.GetAsync($"users/{company.Owner.Id}/email-change"))
+            .ReadAsync<PendingEmailDto>();
+
+        Assert.Equal(warns, pending.NotDelivered);
+        Assert.Equal(warns, journal.Warnings.Any(w => w.Contains("листи НЕ надсилаються")));
+    }
+
+    [Fact]
+    public async Task A_worker_is_not_told_about_the_server_settings()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (user, worker) = await company.AddUserAsync("worker");
+
+        var pending = await (await worker.GetAsync($"users/{user.Id}/email-change")).ReadAsync<PendingEmailDto>();
+
+        Assert.False(pending.NotDelivered);
+    }
 
     [Fact]
     public async Task The_old_email_works_until_the_link_is_confirmed_once()

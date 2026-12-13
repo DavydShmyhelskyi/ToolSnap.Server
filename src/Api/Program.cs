@@ -67,6 +67,12 @@ builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();
 
+// Поза розробкою постачальник log означає, що листи не доходять ні до кого: про це має бути видно
+// одразу, а не лише зі скарги «лист не прийшов».
+if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<EmailSettings>().UsesSmtp)
+    app.Logger.LogWarning(
+        "УВАГА: листи НЕ надсилаються (Email:Provider=log). Для справжніх листів задайте Email:Provider=smtp (docs/email.md).");
+
 // Swagger
 if (app.Environment.IsDevelopment())
 {
