@@ -71,6 +71,11 @@ public class ListChunkFilter : IAsyncResultFilter
             // Віртуальний фільтр стану видачі: такого поля запис не має.
             if (key == "state" && !properties.ContainsKey(key) && properties.ContainsKey("returnedAt"))
                 rows = rows.Where(item => InState(item, properties, wanted));
+            // «hasTool=true» — записи з непорожнім ToolId.
+            else if (key.StartsWith("has", StringComparison.OrdinalIgnoreCase)
+                     && properties.TryGetValue(key[3..] + "Id", out var link))
+                rows = rows.Where(item => (link.GetValue(item) is not null).ToString()
+                    .Equals(wanted, StringComparison.OrdinalIgnoreCase));
             // Невідомий ключ — параметр самого ендпоінта (період, plate тощо).
             else if (properties.TryGetValue(key, out var property))
                 rows = rows.Where(item => Matches(property.GetValue(item), wanted));

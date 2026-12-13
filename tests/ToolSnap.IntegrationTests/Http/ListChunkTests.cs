@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Api.DTOs;
+using Api.Modules;
+using Microsoft.AspNetCore.Http;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests.Http;
@@ -42,6 +44,36 @@ public class ListChunkTests(ApiFactory factory)
 
         // Без _take — увесь список, як і раніше.
         Assert.Equal(5, (await UsersAsync(company.Client, "q=пошуков")).Names.Count);
+    }
+
+    private sealed record Row(string Name, Guid? ToolId, DateTime? ReturnedAt, DateTime? CancelledAt, bool IsOverdue);
+
+    private static List<string> Names(string query)
+    {
+        var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        List<object> rows =
+        [
+            new Row("видано", Guid.NewGuid(), null, null, false),
+            new Row("прострочено", null, null, null, true),
+            new Row("повернуто", Guid.NewGuid(), day, null, false),
+            new Row("скасовано", null, day.AddDays(1), day.AddDays(1), false)
+        ];
+        var parsed = new QueryCollection(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query));
+        return ListChunkFilter.Apply(rows, parsed, 50).Rows.Cast<Row>().Select(r => r.Name).ToList();
+    }
+
+    [Fact]
+    public void State_links_and_empty_values_are_filtered_and_sorted_like_in_the_panel()
+    {
+        Assert.Equal(["видано", "прострочено"], Names("?state=issued"));
+        Assert.Equal(["прострочено"], Names("?state=overdue"));
+        Assert.Equal(["повернуто"], Names("?state=returned"));
+        Assert.Equal(["видано", "повернуто"], Names("?hasTool=true"));
+        // Порожні значення — у кінці за будь-якого напрямку.
+        Assert.Equal(["скасовано", "повернуто", "видано", "прострочено"], Names("?_sort=returnedAt&_order=DESC"));
+        Assert.Equal(["повернуто", "скасовано", "видано", "прострочено"], Names("?_sort=returnedAt&_order=ASC"));
+        // Невідомий параметр (період самого ендпоінта) нічого не відсіює.
+        Assert.Equal(4, Names("?from=2026-11-01").Count);
     }
 
     [Fact]
