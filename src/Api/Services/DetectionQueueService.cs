@@ -72,7 +72,7 @@ public class DetectionQueueService(
 
         if (current.Status == DetectionJobStatuses.Succeeded)
         {
-            await jobs.MarkSeenAsync(current.Id, DateTime.UtcNow, cancellationToken);
+            await MarkSeenByOwnerAsync(current, userId, cancellationToken);
             return new OkObjectResult(SuccessBody(current));
         }
 
@@ -85,6 +85,15 @@ public class DetectionQueueService(
             : new ObjectResult(new DetectionRefusal($"Розпізнавання не вдалося: {current.Error}", current.Id))
                 { StatusCode = StatusCodes.Status500InternalServerError };
     }
+
+    /// <summary>
+    /// «Результат отримано» скасовує push, тому позначку ставить лише власник завдання:
+    /// перегляд адміністратором не повинен лишати працівника без сповіщення.
+    /// </summary>
+    private Task MarkSeenByOwnerAsync(DetectionJob job, Guid readerId, CancellationToken cancellationToken)
+        => job.UserId.Value == readerId
+            ? jobs.MarkSeenAsync(job.Id, DateTime.UtcNow, cancellationToken)
+            : Task.CompletedTask;
 
     /// <summary>
     /// Скасування власником завдання (лише своє, у своїй компанії; чуже — 404). Ідемпотентне:
@@ -111,8 +120,8 @@ public class DetectionQueueService(
         if (job is null || (!user.IsPrivileged() && user.GetUserId() != job.UserId.Value))
             return new NotFoundResult();
 
-        if (job.Status == DetectionJobStatuses.Succeeded)
-            await jobs.MarkSeenAsync(job.Id, DateTime.UtcNow, cancellationToken);
+        if (job.Status == DetectionJobStatuses.Succeeded && user.GetUserId() is { } readerId)
+            await MarkSeenByOwnerAsync(job, readerId, cancellationToken);
 
         using var result = job.Result is null ? null : JsonDocument.Parse(job.Result);
         return new OkObjectResult(new

@@ -469,14 +469,18 @@ public class DetectionQueueTests(ApiFactory factory)
     /// <summary>Кілька завершених завдань одного власника (з пристроєм для push); Gemini відповідає
     /// із затримкою <paramref name="geminiDelay"/>, усі завдання обробляються одночасно.</summary>
     private async Task<(Host Host, HttpClient Client, Guid[] Jobs, CountingPush Push,
-        Infrastructure.BackgroundJobs.NotificationDispatcherJob Dispatcher)> FinishedJobsAsync(int count, TimeSpan geminiDelay)
+        Infrastructure.BackgroundJobs.NotificationDispatcherJob Dispatcher)> FinishedJobsAsync(int count, TimeSpan geminiDelay,
+        Func<Host, TestCompany, Task<(HttpClient Client, Guid UserId)>>? jobOwner = null)
     {
         var host = await HostAsync();
         host.Gemini.Delay = geminiDelay;
         var push = new CountingPush();
         var company = await TestCompany.RegisterAsync(factory);
-        var client = host.Client(company.Owner.AccessToken);
-        (await client.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",
+        // Типово завдання створює власник компанії; [jobOwner] — інший користувач.
+        var (client, userId) = jobOwner is null
+            ? (host.Client(company.Owner.AccessToken), company.Owner.Id)
+            : await jobOwner(host, company);
+        (await client.PatchAsJsonAsync($"users/{userId}/fcm-token",
             new SetUserFcmTokenDto($"fid-{Guid.NewGuid():N}"))).EnsureSuccessStatusCode();
         var jobs = new Guid[count];
         for (var i = 0; i < count; i++)
@@ -531,6 +535,32 @@ public class DetectionQueueTests(ApiFactory factory)
 
         Assert.Empty(push.Sent);
         Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Skipped, Assert.Single(await ReadyItemsAsync(job)).Status);
+    }
+
+    [Fact]
+    public async Task An_admin_opening_the_result_first_does_not_take_the_workers_push()
+    {
+        HttpClient? admin = null;
+        var (host, _, jobs, push, dispatcher) = await FinishedJobsAsync(1, TimeSpan.Zero, async (h, company) =>
+        {
+            admin = h.Client(company.Owner.AccessToken);
+            var (worker, workerClient) = await company.AddUserAsync("worker");
+            return (h.Client(workerClient.DefaultRequestHeaders.Authorization!.Parameter!), worker.Id);
+        });
+        await using var _host = host;
+        var job = jobs[0];
+        var session = (await JobRowAsync(job)).PhotoSessionId.Value;
+
+        // Адміністратор дивиться результат обома шляхами: за статусом і повторним POST.
+        (await admin!.GetAsync($"detection-jobs/{job}")).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"photos-for-detection/detect/{session}", null)).EnsureSuccessStatusCode();
+        var seen = await SeenAtAsync(job);
+        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddSeconds(15));
+        await dispatcher.RunAsync(CancellationToken.None, DateTime.UtcNow.AddMinutes(5));
+
+        Assert.Null(seen);
+        Assert.Equal($"/detection/{job}", Assert.Single(push.Sent).Route);
+        Assert.Equal(Domain.Models.Notifications.OutboxStatuses.Sent, Assert.Single(await ReadyItemsAsync(job)).Status);
     }
 
     private async Task<DetectionJob> JobRowAsync(Guid job)
