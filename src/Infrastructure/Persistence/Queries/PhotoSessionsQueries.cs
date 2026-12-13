@@ -54,24 +54,26 @@ namespace Infrastructure.Persistence.Queries
                 if (vehicleOfAssignment.TryGetValue(t.VehicleAssignmentId.Value, out var vehicle))
                     vehicleOfSubject[t.Id.Value] = vehicle;
 
-            var toolOfDetected = new Dictionary<Guid, Guid>();
+            var ofDetected = new Dictionary<Guid, (Guid Tool, Guid User)>();
             foreach (var a in toolAssignments)
             {
-                if (detectedIds.Contains(a.TakenDetectedToolId)) toolOfDetected[a.TakenDetectedToolId.Value] = a.ToolId.Value;
-                if (a.ReturnedDetectedToolId is { } returned) toolOfDetected[returned.Value] = a.ToolId.Value;
+                if (detectedIds.Contains(a.TakenDetectedToolId))
+                    ofDetected[a.TakenDetectedToolId.Value] = (a.ToolId.Value, a.UserId.Value);
+                if (a.ReturnedDetectedToolId is { } returned)
+                    ofDetected[returned.Value] = (a.ToolId.Value, a.UserId.Value);
             }
 
             return sessions.ToDictionary(s => s.Id.Value, s =>
             {
                 var own = evidence.Where(e => e.PhotoSessionId == s.Id.Value).ToList();
+                var issued = detected.Where(d => d.PhotoSessionId == s.Id && ofDetected.ContainsKey(d.Id.Value))
+                    .Select(d => ((Guid Tool, Guid User)?)ofDetected[d.Id.Value])
+                    .FirstOrDefault();
                 var tool = own.Select(e => toolOfSubject.TryGetValue(e.SubjectId, out var id) ? id : (Guid?)null)
-                    .FirstOrDefault(id => id is not null)
-                    ?? detected.Where(d => d.PhotoSessionId == s.Id)
-                        .Select(d => toolOfDetected.TryGetValue(d.Id.Value, out var id) ? id : (Guid?)null)
-                        .FirstOrDefault(id => id is not null);
+                    .FirstOrDefault(id => id is not null) ?? issued?.Tool;
                 var vehicle = own.Select(e => vehicleOfSubject.TryGetValue(e.SubjectId, out var id) ? id : (Guid?)null)
                     .FirstOrDefault(id => id is not null);
-                return new PhotoSessionSubject(s.UserId ?? own.FirstOrDefault()?.UserId, tool, vehicle);
+                return new PhotoSessionSubject(s.UserId ?? own.FirstOrDefault()?.UserId ?? issued?.User, tool, vehicle);
             });
         }
 
