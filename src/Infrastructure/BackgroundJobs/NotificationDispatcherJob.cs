@@ -65,6 +65,7 @@ namespace Infrastructure.BackgroundJobs
             var push = scope.ServiceProvider.GetRequiredService<INotificationService>();
             var detectionJobs = scope.ServiceProvider.GetRequiredService<IDetectionJobs>();
             var assignments = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
+            var transfers = scope.ServiceProvider.GetRequiredService<ITransferNotifications>();
             var staleAfter = (scope.ServiceProvider.GetService<NotificationSettings>() ?? new NotificationSettings())
                 .DeviceStaleAfter;
 
@@ -106,6 +107,11 @@ namespace Infrastructure.BackgroundJobs
                         // Повернення чи скасування дійшло (зокрема з телефона без мережі) раніше,
                         // ніж нагадування пішло.
                         item.Skip("Видачу вже закрито.");
+                    else if (item.Kind is OutboxKinds.ToolTransferNew or OutboxKinds.VehicleTransferNew
+                             && item.ReferenceId is { } transferId
+                             && !await transfers.IsPendingAsync(
+                                 transferId, item.Kind == OutboxKinds.VehicleTransferNew, cancellationToken))
+                        item.Skip("Передачу вже скасовано чи на неї відповіли.");
                     else
                     {
                         // Усі пристрої користувача з активною сесією.

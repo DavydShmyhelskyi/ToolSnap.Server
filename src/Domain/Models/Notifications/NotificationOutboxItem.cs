@@ -20,6 +20,16 @@ public static class OutboxKinds
 
     /// <summary>Розпізнавання завершилось, а клієнт результат ще не забрав (крок 7).</summary>
     public const string DetectionReady = "detection_ready";
+
+    /// <summary>Нова передача отримувачу: не надсилається, якщо відповідь уже є або її скасували.</summary>
+    public const string ToolTransferNew = "tool_transfer_new";
+
+    public const string VehicleTransferNew = "vehicle_transfer_new";
+
+    /// <summary>Відправнику: передачу прийнято чи відхилено.</summary>
+    public const string TransferAnswer = "transfer_answer";
+
+    public const string CriticalDamage = "critical_damage";
 }
 
 /// <summary>

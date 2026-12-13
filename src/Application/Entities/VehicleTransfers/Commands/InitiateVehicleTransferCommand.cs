@@ -1,5 +1,6 @@
 ﻿using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.VehicleTransfers.Exceptions;
 using Domain.Models.Users;
 using Domain.Models.Vehicles;
@@ -22,7 +23,8 @@ namespace Application.Entities.VehicleTransfers.Commands
     public class InitiateVehicleTransferCommandHandler(
         IVehicleOperationQueries operationQueries,
         IVehicleTransferRepository repository,
-        IUsersQueries usersQueries)
+        IUsersQueries usersQueries,
+        ITransferNotifications notifications)
         : IRequestHandler<InitiateVehicleTransferCommand, Either<VehicleTransferException, VehicleTransfer>>
     {
         public async Task<Either<VehicleTransferException, VehicleTransfer>> Handle(
@@ -51,7 +53,9 @@ namespace Application.Entities.VehicleTransfers.Commands
             try
             {
                 var transfer = VehicleTransfer.New(assignment.Id, fromUserId, toUserId);
-                return await repository.AddAsync(transfer, cancellationToken);
+                var added = await repository.AddAsync(transfer, cancellationToken);
+                await notifications.VehicleAsync(added.Id.Value, cancellationToken);
+                return added;
             }
             catch (Exception ex)
             {
