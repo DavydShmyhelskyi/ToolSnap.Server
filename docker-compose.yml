@@ -49,6 +49,12 @@ services:
       # Доставку сповіщень і розпізнавання роблять окремі сервіси; ключ Gemini API не потрібен.
       BackgroundJobs__InProcess: "false"
       FileStorage__Root: /data/uploads
+      # Листи (docs/email.md): типово лише в журнал.
+      Email__Provider: ${EMAIL_PROVIDER:-log}
+      Email__User: ${EMAIL_USER:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__PublicBaseUrl: ${EMAIL_PUBLIC_BASE_URL:-}
+      Email__OutboxDirectory: /data/uploads/mail-outbox
     volumes:
       - uploads:/data/uploads
     ports:
