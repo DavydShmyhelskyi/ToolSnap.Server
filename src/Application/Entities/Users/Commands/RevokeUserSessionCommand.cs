@@ -20,6 +20,7 @@ namespace Application.Entities.Users.Commands
         IUsersQueries queries,
         IRolesQueries rolesQueries,
         IUserSessionRepository sessions,
+        IUserDevicesRepository devices,
         ICurrentUser currentUser)
         : IRequestHandler<RevokeUserSessionCommand, Either<UserException, LanguageExt.Unit>>
     {
@@ -49,6 +50,7 @@ namespace Application.Entities.Users.Commands
 
             session.Disable(DateTime.UtcNow);
             await sessions.TrySaveAsync(cancellationToken);
+            await devices.RemoveForSessionAsync(session.Id, cancellationToken);
             return LanguageExt.Unit.Default;
         }
     }

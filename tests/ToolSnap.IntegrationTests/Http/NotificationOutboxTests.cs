@@ -108,6 +108,47 @@ public class NotificationOutboxTests(ApiFactory factory)
         Assert.Equal(OutboxStatuses.Sent, (await ItemAsync(setup, key)).Status);
     }
 
+    /// <summary>Перший push висить довше за оренду, і тим часом черга дістається другому екземпляру.</summary>
+    private sealed class SlowFirstPush(Func<Task> meanwhile) : INotificationService
+    {
+        public List<string> Titles { get; } = [];
+
+        public async Task<PushOutcome> SendPushAsync(string deviceId, PushMessage message, CancellationToken cancellationToken)
+        {
+            Titles.Add(message.Title);
+            if (Titles.Count == 1) await meanwhile();
+            return PushOutcome.Delivered;
+        }
+    }
+
+    [Fact]
+    public async Task A_slow_worker_does_not_make_the_other_one_send_the_same_reminder_twice()
+    {
+        var setup = await NewAsync(PushOutcome.Delivered);
+        var started = DateTime.UtcNow.AddSeconds(5);
+        SlowFirstPush push = null!;
+        NotificationDispatcherJob other = null!;
+        push = new SlowFirstPush(async () =>
+            await other.RunAsync(CancellationToken.None, started + NotificationDispatcherJob.Lease + TimeSpan.FromMinutes(1)));
+        var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddScoped<INotificationService>(_ => push)));
+        NotificationDispatcherJob Job() => new(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance);
+        other = Job();
+        foreach (var title in new[] { "перше", "друге" })
+        {
+            using var scope = host.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>().DisableIsolation();
+            await scope.ServiceProvider.GetRequiredService<INotificationOutbox>().EnqueueAsync(
+                setup.Owner, "test", $"{title}:{Guid.NewGuid():N}", null, title, "Текст", "/tools",
+                CancellationToken.None);
+        }
+
+        await Job().RunAsync(CancellationToken.None, started);
+
+        Assert.Equal(1, push.Titles.Count(t => t == "друге"));
+    }
+
     [Fact]
     public async Task A_failed_send_is_retried_with_growing_pauses_and_then_given_up()
     {

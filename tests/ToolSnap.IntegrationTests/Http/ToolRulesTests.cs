@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Domain.Models.Notifications;
 
 namespace ToolSnap.IntegrationTests.Http;
 
@@ -85,6 +86,55 @@ public class ToolRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.True(first.IsSuccessStatusCode, await first.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+    }
+
+    private sealed class CountingPush : INotificationService
+    {
+        public List<PushMessage> Sent { get; } = [];
+
+        public Task<PushOutcome> SendPushAsync(string deviceId, PushMessage message, CancellationToken cancellationToken)
+        {
+            Sent.Add(message);
+            return Task.FromResult(PushOutcome.Delivered);
+        }
+    }
+
+    /// <summary>Нагадування вже в черзі, а видачу скасовано (чи повернуто) до розсилки.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_queued_reminder_is_sent_only_while_the_tool_is_still_taken(bool cancelled)
+    {
+        var taken = await TakeToolAsync(dueAt: DateTime.UtcNow.AddMinutes(30));
+        (await taken.Company.Client.PatchAsJsonAsync($"users/{taken.Company.Owner.Id}/fcm-token",
+            new SetUserFcmTokenDto($"token-{Guid.NewGuid():N}"))).EnsureSuccessStatusCode();
+        var push = new CountingPush();
+        var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddScoped<INotificationService>(_ => push)));
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+                .Where(x => x.Status == OutboxStatuses.Pending)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, OutboxStatuses.Skipped));
+        await new DeadlineCheckerJob(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance)
+            .RunAsync(CancellationToken.None);
+        if (cancelled)
+            (await taken.Company.Client.PatchAsJsonAsync($"tool-assignments/{taken.AssignmentId}/cancel",
+                new { reason = "помилка" })).EnsureSuccessStatusCode();
+
+        await new NotificationDispatcherJob(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<NotificationDispatcherJob>.Instance)
+            .RunAsync(CancellationToken.None);
+
+        var sent = push.Sent.Where(m => m.ReminderId == taken.AssignmentId).ToList();
+        if (cancelled)
+            Assert.Empty(sent);
+        else
+            Assert.Equal("/return", Assert.Single(sent).Route);
+        using var check = factory.Services.CreateScope();
+        var item = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .AsNoTracking().SingleAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}");
+        Assert.Equal(cancelled ? OutboxStatuses.Skipped : OutboxStatuses.Sent, item.Status);
     }
 
     private sealed class FakePush(string deliverableToken) : INotificationService

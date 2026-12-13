@@ -306,6 +306,28 @@ public class DetectionQueueTests(ApiFactory factory)
         Assert.Equal(2, host.Gemini.Calls);
     }
 
+    /// <summary>Скасування без мережі дійшло вже після розпізнавання.</summary>
+    [Fact]
+    public async Task A_late_cancel_stops_the_ready_push_and_shows_the_job_as_cancelled()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var session = await SessionWithPhotoAsync(client);
+        var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+
+        var cancel = await (await client.PatchAsync($"detection-jobs/{job}/cancel", null)).ReadAsync<JsonElement>();
+
+        Assert.True(cancel.GetProperty("cancelled").GetBoolean());
+        var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();
+        Assert.Equal("cancelled", status.GetProperty("status").GetString());
+        using var scope = factory.Services.CreateScope();
+        var item = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .AsNoTracking().SingleAsync(x => x.DedupKey == $"detection:{job}");
+        Assert.Equal("skipped", item.Status);
+    }
+
     [Fact]
     public async Task The_same_photos_again_come_from_the_cache_without_calling_gemini()
     {
@@ -704,7 +726,7 @@ public class DetectionQueueTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Cancelling_a_finished_job_keeps_its_result()
+    public async Task Cancelling_a_job_whose_result_was_seen_keeps_it()
     {
         await using var host = await HostAsync();
         var company = await TestCompany.RegisterAsync(factory);
@@ -712,6 +734,8 @@ public class DetectionQueueTests(ApiFactory factory)
         var session = await SessionWithPhotoAsync(client);
         var job = await JobIdAsync(await client.PostAsync($"photos-for-detection/detect/{session}", null));
         await host.Processor().RunOnceAsync(CancellationToken.None);
+        // Власник уже забрав результат — скасовувати нічого.
+        (await client.GetAsync($"detection-jobs/{job}")).EnsureSuccessStatusCode();
 
         var cancel = await CancelAsync(client, job);
         var status = await (await client.GetAsync($"detection-jobs/{job}")).ReadAsync<JsonElement>();

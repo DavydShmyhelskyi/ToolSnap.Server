@@ -33,6 +33,11 @@ namespace Infrastructure.Persistence.Repositories
             var now = DateTime.UtcNow;
             await sessions.ExecuteUpdateAsync(
                 s => s.SetProperty(x => x.RevokedAt, now), cancellationToken);
+            // Пристрої закритих сесій push більше не отримують.
+            var devices = context.UserDevices.Where(d => d.UserId == userId);
+            if (except is not null)
+                devices = devices.Where(d => d.SessionId != except);
+            await devices.ExecuteDeleteAsync(cancellationToken);
         }
 
         public async Task<bool> TrySaveAsync(CancellationToken cancellationToken)

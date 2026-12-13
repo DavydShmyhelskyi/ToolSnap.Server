@@ -2,6 +2,8 @@ using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
+using Application.Common.Settings;
+using Domain.Models.ToolAssignments;
 using Domain.Models.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,6 +31,9 @@ namespace Infrastructure.BackgroundJobs
         public TimeSpan Interval { get; init; } = DefaultInterval;
         private static readonly TimeSpan NoDeviceDelay = TimeSpan.FromMinutes(5);
         private static readonly TimeSpan NotConfiguredDelay = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan PurgeEvery = TimeSpan.FromHours(1);
+        private const int MaxPerRun = 50;
+        private DateTime _purgedAt = DateTime.MinValue;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
@@ -59,11 +64,30 @@ namespace Infrastructure.BackgroundJobs
             var devices = scope.ServiceProvider.GetRequiredService<IUserDevicesRepository>();
             var push = scope.ServiceProvider.GetRequiredService<INotificationService>();
             var detectionJobs = scope.ServiceProvider.GetRequiredService<IDetectionJobs>();
+            var assignments = scope.ServiceProvider.GetRequiredService<IToolAssignmentQueries>();
+            var staleAfter = (scope.ServiceProvider.GetService<NotificationSettings>() ?? new NotificationSettings())
+                .DeviceStaleAfter;
 
             var delivered = 0;
             var now = at ?? DateTime.UtcNow;
-            foreach (var item in await outbox.ClaimDueAsync(now, 50, Lease, cancellationToken))
+            if (now - _purgedAt >= PurgeEvery)
             {
+                var removed = await devices.RemoveInactiveAsync(now, staleAfter, cancellationToken);
+                if (removed > 0)
+                    logger.LogInformation("Видалено {Count} пристроїв без активної сесії.", removed);
+                _purgedAt = now;
+            }
+
+            // По одному: оренда запису починається тоді, коли до нього дійшла черга. Захоплені
+            // пачкою чекали б своєї черги під спільною орендою, і після її кінця той самий
+            // запис узяв би другий екземпляр — push пішов би двічі.
+            for (var taken = 0; taken < MaxPerRun; taken++)
+            {
+                now = at ?? DateTime.UtcNow;
+                var item = (await outbox.ClaimDueAsync(now, 1, Lease, cancellationToken)).FirstOrDefault();
+                if (item is null)
+                    break;
+
                 try
                 {
                     var user = (await users.GetByIdAsync(item.UserId, cancellationToken))
@@ -77,17 +101,23 @@ namespace Infrastructure.BackgroundJobs
                         // Клієнт уже забрав результат опитуванням, завдання скасовано чи його немає —
                         // push не потрібен.
                         item.Skip("Результат розпізнавання вже забрано.");
+                    else if (item.Kind == OutboxKinds.Deadline && item.ReferenceId is { } assignmentId
+                             && !await assignments.IsOpenAsync(new ToolAssignmentId(assignmentId), cancellationToken))
+                        // Повернення чи скасування дійшло (зокрема з телефона без мережі) раніше,
+                        // ніж нагадування пішло.
+                        item.Skip("Видачу вже закрито.");
                     else
                     {
-                        // Усі активні пристрої користувача: сесія діє й не вимкнена.
-                        var targets = await devices.ActiveAsync(user.Id, now, cancellationToken);
+                        // Усі пристрої користувача з активною сесією.
+                        var targets = await devices.ActiveAsync(user.Id, now, staleAfter, cancellationToken);
                         if (targets.Count == 0)
                         {
                             item.Postpone(now, NoDeviceDelay, "Пристрій ще не зареєстровано.");
                         }
                         else
                         {
-                            var message = new PushMessage(item.Title, item.Body, item.Route);
+                            var message = new PushMessage(item.Title, item.Body, item.Route,
+                                item.Kind == OutboxKinds.Deadline ? item.ReferenceId : null);
                             var outcomes = new List<PushOutcome>();
                             foreach (var device in targets)
                             {

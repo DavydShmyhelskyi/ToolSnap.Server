@@ -72,7 +72,7 @@ namespace Infrastructure.BackgroundJobs
                             assignment.Id.Value,
                             NotificationTexts.DeadlineTitle(language),
                             DeadlineText(assignment.TakenAt, assignment.DueAt!.Value, zone, language),
-                            "/tools",
+                            "/return",
                             cancellationToken))
                         sent++;
                     else

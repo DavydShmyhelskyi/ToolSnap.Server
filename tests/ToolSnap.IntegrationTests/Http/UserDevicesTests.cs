@@ -135,6 +135,61 @@ public class UserDevicesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Logout_removes_the_device_of_this_session_at_once()
+    {
+        var (company, first, _, _, b) = await TwoPhonesAsync();
+        var third = await TestCompany.RegisterAsync(factory);
+        var token = Fid();
+        (await RegisterAsync(third.Client, third.Owner.Id, token)).EnsureSuccessStatusCode();
+
+        // Телефон без Firebase порожнього ідентифікатора не шле — досить самого виходу.
+        (await third.Client.PostAsJsonAsync("auth/revoke", new RefreshTokenDto(third.Owner.RefreshToken)))
+            .EnsureSuccessStatusCode();
+
+        Assert.Empty(await TokensAsync(third.Owner.Id));
+        Assert.Contains(b, await TokensAsync(company.Owner.Id));
+    }
+
+    [Fact]
+    public async Task A_device_that_has_not_confirmed_its_session_for_long_gets_no_push_and_is_removed()
+    {
+        var (company, first, _, a, b) = await TwoPhonesAsync();
+        var sessions = await (await first.GetAsync($"users/{company.Owner.Id}/sessions"))
+            .ReadAsync<List<UserSessionDto>>();
+        var stale = new UserSessionId(sessions.Single(s => s.IsCurrent).Id);
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserSessions
+                .Where(s => s.Id == stale)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.LastUsedAt, DateTime.UtcNow.AddDays(-31)));
+        var push = new Push();
+
+        await RunAsync(push, company.Owner.Id, $"stale:{Guid.NewGuid():N}");
+
+        Assert.DoesNotContain(a, push.Sent);
+        Assert.Contains(b, push.Sent);
+        Assert.Equal([b], await TokensAsync(company.Owner.Id));
+    }
+
+    [Fact]
+    public async Task A_device_without_a_session_gets_no_push_and_is_removed()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var token = Fid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>().DisableIsolation();
+            await scope.ServiceProvider.GetRequiredService<IUserDevicesRepository>()
+                .RegisterAsync(new UserId(company.Owner.Id), null, token, CancellationToken.None);
+        }
+        var push = new Push();
+
+        await RunAsync(push, company.Owner.Id, $"nosession:{Guid.NewGuid():N}");
+
+        Assert.DoesNotContain(token, push.Sent);
+        Assert.Empty(await TokensAsync(company.Owner.Id));
+    }
+
+    [Fact]
     public async Task An_empty_token_forgets_only_this_device()
     {
         var (company, first, _, a, b) = await TwoPhonesAsync();

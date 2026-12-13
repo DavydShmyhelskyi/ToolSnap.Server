@@ -123,8 +123,10 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Фільтр компанії діє й тут: чуже завдання не зачепити.
         var cancelled = await context.DetectionJobs
+            // Скасування без мережі могло запізнитися: результат уже є, але власник його не бачив.
             .Where(x => x.Id == id
-                        && (x.Status == DetectionJobStatuses.Queued || x.Status == DetectionJobStatuses.Processing))
+                        && (x.Status == DetectionJobStatuses.Queued || x.Status == DetectionJobStatuses.Processing
+                            || (x.Status == DetectionJobStatuses.Succeeded && x.ResultSeenAt == null)))
             .ExecuteUpdateAsync(u => u
                 .SetProperty(x => x.Status, DetectionJobStatuses.Cancelled)
                 .SetProperty(x => x.FinishedAt, now)

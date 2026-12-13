@@ -12,7 +12,7 @@ namespace Application.Entities.Authentication.Commands
         public required string RefreshToken { get; init; }
     }
 
-    public class RevokeTokenCommandHandler(IUserSessionRepository sessions)
+    public class RevokeTokenCommandHandler(IUserSessionRepository sessions, IUserDevicesRepository devices)
         : IRequestHandler<RevokeTokenCommand, Either<AuthenticationException, LanguageExt.Unit>>
     {
         public async Task<Either<AuthenticationException, LanguageExt.Unit>> Handle(
@@ -27,6 +27,8 @@ namespace Application.Entities.Authentication.Commands
 
             session.Revoke(DateTime.UtcNow);
             await sessions.TrySaveAsync(cancellationToken);
+            // Після виходу на цей телефон більше нічого не йде.
+            await devices.RemoveForSessionAsync(session.Id, cancellationToken);
 
             return LanguageExt.Unit.Default;
         }
