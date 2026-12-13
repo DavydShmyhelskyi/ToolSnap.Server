@@ -1,5 +1,7 @@
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
+using Application.Common.Localization;
+using Domain.Models.Notifications;
 using Domain.Models.Damage;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Roles;
@@ -94,7 +96,8 @@ public class DamageReportService(
         }
 
         await context.SaveChangesAsync(cancellationToken);
-        if (report.Type == DamageTypes.Accident)
+        // ДТП і «не працює» (інструмент чи техніка) не чекають, доки адміністратор сам зазирне.
+        if (report.Type == DamageTypes.Accident || report.Severity == DamageSeverities.Broken)
             await NotifyAdminsAsync(report, cancellationToken);
         return (report, null);
     }
@@ -352,11 +355,15 @@ public class DamageReportService(
         var admins = await context.Users.AsNoTracking()
             .Where(u => u.IsActive && (u.Role!.Title == RoleNames.Admin || u.Role.Title == RoleNames.Owner))
             .Select(u => u.Id).ToListAsync(cancellationToken);
+        var accident = report.Type == DamageTypes.Accident;
+        var kind = accident ? "accident" : OutboxKinds.CriticalDamage;
         foreach (var admin in admins)
         {
-            var english = await languages.OfAsync(admin, cancellationToken) == "en";
-            await outbox.EnqueueAsync(admin, "accident", $"accident:{report.Id}:{admin.Value}", report.Id,
-                english ? "Road accident" : "ДТП",
+            var language = await languages.OfAsync(admin, cancellationToken);
+            await outbox.EnqueueAsync(admin, kind, $"{kind}:{report.Id}:{admin.Value}", report.Id,
+                accident
+                    ? NotificationTexts.IsEnglish(language) ? "Road accident" : "ДТП"
+                    : NotificationTexts.CriticalDamageTitle(language, report.VehicleId is not null),
                 report.Description.Length > 120 ? report.Description[..120] : report.Description,
                 "/notifications", cancellationToken);
         }
