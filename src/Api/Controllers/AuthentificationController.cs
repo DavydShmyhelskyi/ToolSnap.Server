@@ -82,7 +82,8 @@ namespace Api.Controllers
                 Login = request.Identifier(),
                 Password = request.Password,
                 Client = request.Client ?? SessionClients.Mobile,
-                DeviceName = request.DeviceName ?? Request.Headers.UserAgent.ToString()
+                DeviceName = request.DeviceName ?? Request.Headers.UserAgent.ToString(),
+                RemoteAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
             };
 
             var result = await sender.Send(command, cancellationToken);

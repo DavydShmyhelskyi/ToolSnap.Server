@@ -49,9 +49,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddSingleton(new Application.Common.Settings.AdminLoginSettings
 {
-    AllowPassword = builder.Configuration.GetValue<bool?>("AdminLogin:AllowPassword")
-                    ?? builder.Environment.IsDevelopment()
+    // Типово пароль у панель дозволено скрізь; «false» лишає тільки вхід через застосунок.
+    AllowPassword = builder.Configuration.GetValue<bool?>("AdminLogin:AllowPassword") ?? true
 });
+builder.Services.AddSingleton(provider => new Application.Common.Security.LoginAttempts(
+    provider.GetRequiredService<IConfiguration>().GetSection("Login")
+        .Get<Application.Common.Security.LoginAttemptSettings>() ?? new()));
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
 builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.DeveloperAccess.Claims>();
 builder.Services.AddToolSnapRateLimits();

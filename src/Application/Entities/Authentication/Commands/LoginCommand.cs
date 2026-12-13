@@ -2,11 +2,13 @@
 using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Security;
 using Application.Common.Settings;
 using Application.Entities.Authentication.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Entities.Authentication.Commands
 {
@@ -17,6 +19,8 @@ namespace Application.Entities.Authentication.Commands
         public required string Password { get; init; }
         public string Client { get; init; } = SessionClients.Mobile;
         public string? DeviceName { get; init; }
+        /// <summary>Адреса клієнта: для лічильника спроб і журналу.</summary>
+        public string? RemoteAddress { get; init; }
     }
 
     public record AuthenticationResult(
@@ -31,22 +35,47 @@ namespace Application.Entities.Authentication.Commands
         IRolesQueries rolesQueries,
         SessionIssuer sessionIssuer,
         ISubscriptionAccess subscription,
-        AdminLoginSettings adminLogin)
+        AdminLoginSettings adminLogin,
+        LoginAttempts attempts,
+        ILogger<LoginCommandHandler> logger)
         : IRequestHandler<LoginCommand, Either<AuthenticationException, AuthenticationResult>>
     {
+        private static readonly Lazy<string> UnknownUserHash =
+            new(() => BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString()));
+
         public async Task<Either<AuthenticationException, AuthenticationResult>> Handle(
             LoginCommand request,
             CancellationToken cancellationToken)
         {
+            // На сервері, де вхід паролем у панель вимкнено, відмова не залежить від пароля.
+            if (request.Client == SessionClients.Admin && !adminLogin.AllowPassword)
+                return new AdminPasswordLoginDisabledException();
+
+            // Логін у журнал не пишемо: пошта й телефон — персональні дані.
+            if (!attempts.TryBegin(request.Login, request.RemoteAddress))
+            {
+                logger.LogWarning("Вхід заблоковано: забагато спроб. Адреса {Address}, клієнт {Client}.",
+                    request.RemoteAddress, request.Client);
+                return new TooManyAttemptsException();
+            }
+
             var userOption = await usersQueries.GetByLoginAsync(request.Login, cancellationToken);
+            var user = userOption.MatchUnsafe(u => u, () => null);
 
-            if (userOption.IsNone)
+            // Неіснуючий логін перевіряється так само довго, як і хибний пароль.
+            var passwordValid = user?.VerifyPassword(request.Password)
+                                ?? BCrypt.Net.BCrypt.Verify(request.Password, UnknownUserHash.Value);
+
+            if (user is null || !passwordValid)
+            {
+                if (user is null)
+                    logger.LogWarning("Невдалий вхід: невідомий логін. Адреса {Address}, клієнт {Client}.", request.RemoteAddress, request.Client);
+                else
+                    logger.LogWarning("Невдалий вхід: хибний пароль. Адреса {Address}, клієнт {Client}, користувач {UserId}.", request.RemoteAddress, request.Client, user.Id.Value);
                 return new InvalidCredentialsException();
+            }
 
-            var user = userOption.Match(u => u, () => throw new InvalidOperationException());
-
-            if (!user.VerifyPassword(request.Password))
-                return new InvalidCredentialsException();
+            attempts.Succeeded(request.Login, request.RemoteAddress);
 
             if (!user.IsActive)
                 return new UserNotActiveException(user.Id);
@@ -57,10 +86,6 @@ namespace Application.Entities.Authentication.Commands
                 return new RoleNotFoundForAuthenticationException(user.RoleId);
 
             var roleName = roleOption.Match(r => r.Title, () => "User");
-
-            // На хостингу в панель входять за кодом із застосунку, а не паролем.
-            if (request.Client == SessionClients.Admin && !adminLogin.AllowPassword)
-                return new AdminPasswordLoginDisabledException();
 
             // Адмін-панель — для замовника й адміністратора; розробник застосунку бачить у ній
             // лише системні налаштування (ліміт розпізнавань), даних компаній — ні.

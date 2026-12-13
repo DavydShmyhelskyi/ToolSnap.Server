@@ -92,7 +92,9 @@ public sealed class LoginRefreshTokenTests : IAsyncLifetime
         new SessionIssuer(new UserSessionRepository(_context), new JwtTokenGenerator(Jwt), Sessions),
         new Infrastructure.Services.SubscriptionAccess(
             new SubscriptionRepository(_context), new Application.Common.Settings.SubscriptionSettings { Enforce = false }),
-        new Application.Common.Settings.AdminLoginSettings { AllowPassword = true });
+        new Application.Common.Settings.AdminLoginSettings { AllowPassword = true },
+        new Application.Common.Security.LoginAttempts(new Application.Common.Security.LoginAttemptSettings()),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<LoginCommandHandler>.Instance);
 
     private RefreshTokenCommandHandler CreateRefreshHandler() => new(
         new UsersQueries(_context),
