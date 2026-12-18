@@ -29,7 +29,9 @@ public record ContourDto(Guid Id, string Kind, string Title, string Side, string
 
 public record SaveContourDto(string Kind, string Title, string Side, string Path);
 
-public record ContourChoiceDto(Guid? VehicleCategoryId, Guid? ToolTypeId, string Side, Guid ContourId);
+/// <param name="IsDefault">Компанія нічого не вибирала: це силует, типовий для назви типу.</param>
+public record ContourChoiceDto(
+    Guid? VehicleCategoryId, Guid? ToolTypeId, string Side, Guid ContourId, bool IsDefault = false);
 
 public record VehiclePhotoRuleDto(Guid VehicleCategoryId, IReadOnlyList<string> Sides);
 

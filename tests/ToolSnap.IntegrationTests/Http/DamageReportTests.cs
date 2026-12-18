@@ -372,4 +372,49 @@ public class DamageReportTests(ApiFactory factory)
         // Обов'язкові лише дві вибрані сторони.
         Assert.Equal("applied", taken.Results[0].Status);
     }
+
+    [Fact]
+    public async Task Every_type_has_a_silhouette_until_the_company_picks_its_own()
+    {
+        var site = await SiteAsync();
+        var client = site.Company.Client;
+        async Task<ContourSetDto> SetAsync() =>
+            await (await site.WorkerClient.GetAsync("contours")).ReadAsync<ContourSetDto>();
+        // Лише системні типи: у спільній тестовій базі є й дописані іншими тестами.
+        async Task<List<Guid>> IdsAsync(string list, params string[] titles)
+        {
+            var all = await (await client.GetAsync(list)).ReadAsync<List<JsonElement>>();
+            return titles.Select(title => all.First(x => x.GetProperty("title").GetString() == title)
+                .GetProperty("id").GetGuid()).ToList();
+        }
+
+        var toolTypes = await IdsAsync("tool-types", "дриль", "шуруповерт", "перфоратор", "болгарка", "пила",
+            "молоток", "викрутка", "бетономішалка", "тример");
+        var categories = await IdsAsync("vehicle-categories", "бус", "мікроавтобус", "вантажівка",
+            "сідловий тягач", "самоскид", "фургон", "легковий", "причіп", "напівпричіп", "автокран", "автовишка",
+            "бетонозмішувач", "екскаватор", "екскаватор-навантажувач", "бульдозер", "фронтальний навантажувач",
+            "автогрейдер", "каток", "трактор");
+        var saw = await IdOfAsync(client, "tool-types", "пила");
+        var excavator = await IdOfAsync(client, "vehicle-categories", "екскаватор");
+
+        var set = await SetAsync();
+        var drill = set.Contours.Single(c => c.Kind == "tool" && c.Title == "Дриль");
+        (await client.PutAsJsonAsync($"contours/tool-types/{saw}", new SetToolTypeContourDto(drill.Id)))
+            .EnsureSuccessStatusCode();
+        var chosen = await SetAsync();
+        (await client.PutAsJsonAsync($"contours/tool-types/{saw}", new SetToolTypeContourDto(null)))
+            .EnsureSuccessStatusCode();
+        var cleared = await SetAsync();
+
+        string Title(ContourSetDto from, Guid id) => from.Contours.Single(c => c.Id == id).Title;
+        Assert.All(toolTypes, type => Assert.Single(set.Choices, c => c.ToolTypeId == type && c.IsDefault));
+        Assert.All(categories, category => Assert.Equal(["back", "front", "left", "right"],
+            set.Choices.Where(c => c.VehicleCategoryId == category && c.IsDefault)
+                .Select(c => c.Side).Order()));
+        Assert.Equal("Екскаватор", Title(set,
+            set.Choices.Single(c => c.VehicleCategoryId == excavator && c.Side == "left").ContourId));
+        var own = Assert.Single(chosen.Choices, c => c.ToolTypeId == saw);
+        Assert.Equal((drill.Id, false), (own.ContourId, own.IsDefault));
+        Assert.Equal("Пила", Title(cleared, Assert.Single(cleared.Choices, c => c.ToolTypeId == saw).ContourId));
+    }
 }
