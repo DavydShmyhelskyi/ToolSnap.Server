@@ -12,11 +12,12 @@ ToolSnap — система обліку інструментів і техні�
 
 ## Скріншоти
 
-> Додайте знімки екрана в `docs/screenshots/` і підключіть їх тут.
+Демо-дані з вигаданими людьми. Панель — англійською, застосунок — на емуляторі Android.
 
-| Огляд (панель) | Імпорт з Excel | Застосунок: видача інструменту |
+| Admin: overview | Admin: Excel import | App: take a tool |
 |---|---|---|
-| _скріншот_ | _скріншот_ | _скріншот_ |
+| <img src="docs/screenshots/admin-01-overview.png" width="260" alt="Admin: overview"> | <img src="docs/screenshots/admin-08-import.png" width="260" alt="Admin: Excel import"> | <img src="docs/screenshots/mobile-03-take-capture.png" width="260" alt="App: take a tool"> |
+
 
 ## Можливості
 
