@@ -364,17 +364,64 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_bad_file_rejects_only_its_own_action_and_the_rest_of_the_queue_goes_on()
+    {
+        var site = await NewSiteAsync();
+        var (_, client) = await site.Company.AddUserAsync("worker");
+        SyncFileDto Bad(string content) => new(SyncFile.Photo, "a.png", "image/png", content);
+
+        var broken = Take(site) with { Files = [Bad("not base64!")] };
+        var html = Take(site) with { Files = [Bad(Convert.ToBase64String("<html></html>"u8.ToArray()))] };
+        var empty = Take(site) with { Files = [Bad("")] };
+        var pdfPhoto = Take(site) with { Files = [Bad(Convert.ToBase64String("%PDF-1.7 test"u8.ToArray()))] };
+        var dependent = Return(site) with { DependsOn = broken.Id };
+        var good = Take(site);
+        var response = await SyncAsync(client, actions: [broken, html, empty, pdfPhoto, dependent, good]);
+
+        Assert.Equal(["rejected", "rejected", "rejected", "rejected", "rejected", "applied"],
+            response.Results.Select(r => r.Status));
+        Assert.Equal(["sync_file_broken", "file_not_image", "file_empty", "file_not_image"],
+            response.Results.Take(4).Select(r => r.Code));
+        // Неприйнятий файл не зберігається, тож адміністратор його не відкриє.
+        var problems = await (await site.Company.Client.GetAsync("sync/problems")).ReadAsync<List<SyncProblemDto>>();
+        Assert.False(problems.Single(p => p.Id == html.Id).HasFile);
+    }
+
+    [Theory]
+    [InlineData("application/pdf", "JVBERi0xLjcgdGVzdA==")]
+    [InlineData("image/heic", "AAAAGGZ0eXBoZWljAAAAAA==")]
+    public async Task A_claim_receipt_may_be_a_pdf_or_heic(string type, string content)
+    {
+        var site = await NewSiteAsync();
+        var (worker, client) = await site.Company.AddUserAsync("worker");
+        await SyncAsync(client, actions: Take(site));
+        var liabilities = $"tool-valuations/liabilities/worker/{worker.Id}";
+        var debt = Assert.Single(await (await site.Company.Client.GetAsync(liabilities))
+            .ReadAsync<List<ToolLiabilityDto>>()).Id;
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{debt}/lost",
+            new { compensationAmount = 500 })).EnsureSuccessStatusCode();
+        SyncActionDto Claim(string file) => Action(SyncActionTypes.LiabilityClaim,
+            new SyncActionData { LiabilityId = debt, Description = "Оплатив" },
+            files: new SyncFileDto(SyncFile.Receipt, "receipt", "application/octet-stream", file));
+
+        var response = await SyncAsync(client, actions:
+            [Claim(Convert.ToBase64String("<html></html>"u8.ToArray())), Claim(content)]);
+
+        Assert.Equal(["rejected", "applied"], response.Results.Select(r => r.Status));
+        Assert.Equal("claim_file_type", response.Results[0].Code);
+        var receipt = await site.Company.Client.GetAsync($"tool-valuations/liabilities/{debt}/claim/receipt");
+        Assert.Equal(type, receipt.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
     public async Task A_broken_request_is_refused_as_a_whole()
     {
         var site = await NewSiteAsync();
         var client = site.Company.Client;
 
-        var badFile = await client.PostAsJsonAsync("sync", new SyncRequestDto(null,
-            [Take(site) with { Files = [new SyncFileDto("photo", "a.png", "image/png", "not base64!")] }]));
         var noType = await client.PostAsJsonAsync("sync", new SyncRequestDto(null, [Take(site) with { Type = "" }]));
         var unknown = await SyncAsync(client, actions: Action("tool.paint", new SyncActionData()));
 
-        Assert.Equal(HttpStatusCode.BadRequest, badFile.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noType.StatusCode);
         Assert.Equal("rejected", Assert.Single(unknown.Results).Status);
     }

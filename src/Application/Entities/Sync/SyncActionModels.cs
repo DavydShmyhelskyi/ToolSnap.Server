@@ -107,7 +107,11 @@ public record PhoneAction(
     DateTime OccurredAt,
     Guid? DependsOn,
     SyncActionData Data,
-    IReadOnlyList<SyncFile> Files);
+    IReadOnlyList<SyncFile> Files)
+{
+    /// <summary>Чому файли дії не прийнято. Відхиляється лише ця дія, решта черги йде далі.</summary>
+    public string? FileProblem { get; init; }
+}
 
 /// <param name="HolderName">Хто випередив, якщо інструмент чи техніку вже взяли.</param>
 public record SyncActionResult(

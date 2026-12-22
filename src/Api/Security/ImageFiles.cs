@@ -28,6 +28,24 @@ public static class ImageFiles
         return null;
     }
 
+    /// <summary>Тип квитанції за початком файлу: ті самі фото, а також HEIC і PDF; інакше <c>null</c>.</summary>
+    public static string? DetectReceiptType(ReadOnlySpan<byte> head)
+    {
+        if (head.StartsWith("%PDF-"u8))
+            return "application/pdf";
+
+        // ....ftyp + марка контейнера
+        if (head.Length >= 12
+            && head[4..8].SequenceEqual("ftyp"u8)
+            && (head[8..11].SequenceEqual("hei"u8)
+                || head[8..11].SequenceEqual("hev"u8)
+                || head[8..12].SequenceEqual("mif1"u8)
+                || head[8..12].SequenceEqual("msf1"u8)))
+            return "image/heic";
+
+        return DetectType(head);
+    }
+
     /// <summary>Текст помилки або <c>null</c>, якщо файл прийнятний.</summary>
     public static string? Check(ReadOnlySpan<byte> head, long length)
     {
