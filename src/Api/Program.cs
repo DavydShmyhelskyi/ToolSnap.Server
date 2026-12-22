@@ -56,7 +56,7 @@ builder.Services.AddSingleton(provider => new Application.Common.Security.LoginA
     provider.GetRequiredService<IConfiguration>().GetSection("Login")
         .Get<Application.Common.Security.LoginAttemptSettings>() ?? new()));
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
-builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.DeveloperAccess.Claims>();
+builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.RequestClaims>();
 builder.Services.AddToolSnapRateLimits();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

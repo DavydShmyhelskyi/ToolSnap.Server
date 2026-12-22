@@ -1,4 +1,6 @@
-﻿using Infrastructure.Persistence;
+using Application.Common.Interfaces.Services;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 namespace Api.Modules
 {
     public static class DbModule
@@ -9,10 +11,14 @@ namespace Api.Modules
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.InitialiseAsync();
 
-            // Демонстраційні дані — окремо від обов'язкових довідників,
-            // вмикаються прапорцем Seed:DemoData у конфігурації.
-            var demoSeeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
-            await demoSeeder.SeedAsync();
+            // Приклади для показу живуть лише в окремій презентації (docs/showcase.md): з прапорцем
+            // Seed:DemoData вона готова одразу, без нього з'явиться, коли її вперше ввімкнуть.
+            if (!app.Configuration.GetValue("Seed:DemoData", false)) return;
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var admin = await db.UsersByEmail(app.Configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local")
+                .FirstOrDefaultAsync();
+            if (admin is not null)
+                await scope.ServiceProvider.GetRequiredService<IShowcase>().EnsureAsync(admin.CompanyId, default);
         }
     }
 }

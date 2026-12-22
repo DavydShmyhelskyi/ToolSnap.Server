@@ -34,6 +34,7 @@ namespace Api.Controllers
                 await modules.EnabledAsync(tenant.CompanyId, cancellationToken)));
 
         /// <summary>Оплата періоду. Лише замовник; суму визначає сервер.</summary>
+        [Api.Security.NotInShowcase]
         [HttpPost("pay")]
         [Authorize(Policy = Policies.CompanyOwner)]
         [ProducesResponseType(typeof(SubscriptionDto), StatusCodes.Status200OK)]

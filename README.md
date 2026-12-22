@@ -159,7 +159,6 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Po
 dotnet user-secrets set "Jwt:Secret" "<випадковий рядок від 32 символів>" --project src/Api
 dotnet user-secrets set "GeminiSettings:ApiKey" "<ключ з Google AI Studio>" --project src/Api
 dotnet user-secrets set "Seed:AdminPassword" "<пароль першого адміністратора>" --project src/Api
-dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-користувачів>" --project src/Api
 ```
 
 Потрібні ще два ключі шифрування, `Encryption:Key` та `Encryption:LookupKey` — без них API не

@@ -14,6 +14,7 @@ namespace Api.Controllers
 {
     /// <summary>Пристрої, з яких користувач увійшов.</summary>
     [ApiController]
+    [Api.Security.NotInShowcase]
     [Route("users/{id:guid}/sessions")]
     [Authorize]
     public class UserSessionsController(

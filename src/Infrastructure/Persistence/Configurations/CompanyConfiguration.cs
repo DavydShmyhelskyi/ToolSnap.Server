@@ -18,6 +18,11 @@ public class CompanyConfiguration : IEntityTypeConfiguration<Company>
 
         builder.HasIndex(x => x.Name).IsUnique();
 
+        // У справжньої компанії щонайбільше одна презентаційна.
+        builder.HasIndex(x => x.ShowcaseForCompanyId).IsUnique();
+        builder.HasOne<Company>().WithMany().HasForeignKey(x => x.ShowcaseForCompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(x => x.CreatedAt)
             .HasConversion(new DateTimeUtcConverter())
             .HasDefaultValueSql("timezone('utc', now())")

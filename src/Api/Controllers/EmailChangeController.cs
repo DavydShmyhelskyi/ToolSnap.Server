@@ -34,6 +34,7 @@ namespace Api.Controllers
             return Ok(new PendingEmailDto(pending?.Email, pending?.ExpiresAt, NotDelivered()));
         }
 
+        [Api.Security.NotInShowcase]
         [HttpPost("users/{id:guid}/email-change")]
         [AllowWithoutSubscription]
         [Authorize]
@@ -45,6 +46,7 @@ namespace Api.Controllers
                 : Reply(await emails.RequestAsync(
                     new UserId(id), request.NewEmail, request.CurrentPassword, LinkBase(), cancellationToken));
 
+        [Api.Security.NotInShowcase]
         [HttpPost("users/{id:guid}/email-change/resend")]
         [AllowWithoutSubscription]
         [Authorize]

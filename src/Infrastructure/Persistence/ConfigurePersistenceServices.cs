@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Authentication;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -38,7 +38,8 @@ public static class ConfigurePersistenceServices
 
         services.AddScoped<ApplicationDbContextInitialiser>();
         services.AddScoped<IDictionaryAccess, DictionaryAccess>();
-        services.AddScoped<DemoDataSeeder>();
+        services.AddScoped<Showcase.ShowcaseSeeder>();
+        services.AddSingleton<Application.Common.Interfaces.Services.IShowcase, Showcase.ShowcaseService>();
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
         services.AddRepositories();
     }
