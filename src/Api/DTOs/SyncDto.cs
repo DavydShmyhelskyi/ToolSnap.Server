@@ -1,3 +1,4 @@
+using Api.Security;
 using Application.Common.Localization;
 using Application.Entities.Sync;
 using Domain.Models.Sync;
@@ -15,15 +16,51 @@ namespace Api.DTOs
         SyncActionData? Data = null,
         IReadOnlyList<SyncFileDto>? Files = null)
     {
-        public PhoneAction ToAction() => new(
-            Id,
-            Type,
-            OccurredAt,
-            DependsOn,
-            Data ?? new SyncActionData(),
-            (Files ?? [])
-                .Select(f => new SyncFile(f.Kind, f.Name, f.ContentType, Convert.FromBase64String(f.Content)))
-                .ToList());
+        /// <summary>
+        /// Погані файли не відкидають увесь запит, інакше телефон слав би той самий пакет без кінця:
+        /// дія лишається без файлів і з причиною відмови.
+        /// </summary>
+        public PhoneAction ToAction()
+        {
+            var action = new PhoneAction(Id, Type, OccurredAt, DependsOn, Data ?? new SyncActionData(), []);
+            var files = new List<SyncFile>();
+            foreach (var source in Files ?? [])
+            {
+                var (file, problem) = Read(source);
+                if (file is null)
+                    return action with { FileProblem = problem };
+                files.Add(file);
+            }
+
+            return action with { Files = files };
+        }
+
+        /// <summary>Тип файлу беремо за сигнатурою. PDF і HEIC бувають лише квитанцією про відшкодування.</summary>
+        private (SyncFile? File, string? Problem) Read(SyncFileDto? source)
+        {
+            if (source?.Content is null)
+                return (null, "Файл дії пошкоджено.");
+
+            byte[] content;
+            try
+            {
+                content = Convert.FromBase64String(source.Content);
+            }
+            catch (FormatException)
+            {
+                return (null, "Файл дії пошкоджено.");
+            }
+
+            var head = content.AsSpan(0, Math.Min(12, content.Length));
+            var claim = Type == SyncActionTypes.LiabilityClaim && source.Kind == SyncFile.Receipt;
+            var type = claim ? ImageFiles.DetectReceiptType(head) : ImageFiles.DetectType(head);
+            if (type is null || content.Length > ImageFiles.MaxBytes)
+                return (null, claim && content.Length is > 0 and <= (int)ImageFiles.MaxBytes
+                    ? "Підходять лише фото та PDF."
+                    : ImageFiles.Check(head, content.Length));
+
+            return (new SyncFile(source.Kind, source.Name, type, content), null);
+        }
     }
 
     /// <param name="Cursor">Позначка з минулої відповіді; <c>null</c> — прислати все.</param>

@@ -75,6 +75,8 @@ public class PhotoUploadTests(ApiFactory factory)
 
         var response = await company.Client.PostAsJsonAsync("sync", new SyncRequestDto(null, [action]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var result = Assert.Single((await response.ReadAsync<SyncResponseDto>()).Results);
+        Assert.Equal("rejected", result.Status);
+        Assert.Equal("file_not_image", result.Code);
     }
 }

@@ -74,6 +74,9 @@ public class SyncActionExecutor(
         Guid? dependencyResult,
         CancellationToken ct)
     {
+        if (action.FileProblem is { } fileProblem)
+            return SyncOutcome.Rejected(fileProblem);
+
         if (action.Files.Any(f => f.Content.Length == 0 || f.Content.Length > MaxFileBytes))
             return SyncOutcome.Rejected("Файл порожній або більший за 10 МБ.");
 
