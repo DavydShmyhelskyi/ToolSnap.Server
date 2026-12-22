@@ -170,6 +170,20 @@ public class ShowcaseTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Fuel_costs_come_by_month_and_match_the_approved_logs()
+    {
+        var showcase = await EnterAsync(await TestCompany.RegisterAsync(factory));
+
+        var stats = await (await showcase.GetAsync("fleet-stats")).ReadAsync<VehicleFleetStatsDto>();
+        var logs = await (await showcase.GetAsync("fuel-logs")).ReadAsync<List<JsonElement>>();
+
+        Assert.Equal(6, stats.FuelByMonth.Count);
+        Assert.Equal(stats.FuelCostThisMonth, stats.FuelByMonth[^1].Amount);
+        Assert.Equal(logs.Where(l => l.GetProperty("status").ToString() == "Approved")
+            .Sum(l => l.GetProperty("amount").GetDecimal()), stats.FuelByMonth.Sum(m => m.Amount));
+    }
+
+    [Fact]
     public async Task A_phone_syncs_the_showcase_like_any_company()
     {
         var company = await TestCompany.RegisterAsync(factory);

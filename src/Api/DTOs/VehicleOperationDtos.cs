@@ -221,5 +221,9 @@ namespace Api.DTOs
         int PendingFuelLogs,
         decimal FuelCostThisMonth,
         int ExpiringDocuments,
-        int MaintenanceDueSoon);
+        int MaintenanceDueSoon,
+        IReadOnlyList<FuelMonthDto> FuelByMonth);
+
+    /// <summary>Підтверджені витрати на пальне за місяць (перше число, UTC).</summary>
+    public record FuelMonthDto(DateOnly Month, decimal Amount);
 }
