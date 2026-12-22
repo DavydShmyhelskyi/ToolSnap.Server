@@ -182,8 +182,8 @@ public class WorkerBoundariesTests(ApiFactory factory)
     [InlineData("qwerty", false)]
     [InlineData("qwerty1", false)]
     [InlineData("QWERTY1", false)]
-    [InlineData("Aa123", false)]
-    [InlineData("Aa1234", true)]
+    [InlineData("Aa12345", false)]
+    [InlineData("Aa123456", true)]
     public async Task A_new_password_follows_the_registration_rule(string password, bool accepted)
     {
         var company = await TestCompany.RegisterAsync(factory);
@@ -194,6 +194,29 @@ public class WorkerBoundariesTests(ApiFactory factory)
 
         Assert.Equal(accepted, response.IsSuccessStatusCode);
         if (!accepted) Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_old_short_password_still_signs_in_but_a_new_company_needs_eight_characters()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (worker, _) = await company.AddUserAsync("worker");
+        using (var scope = factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>().DisableIsolation();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var id = new Domain.Models.Users.UserId(worker.Id);
+            (await db.Users.FirstAsync(u => u.Id == id)).ChangePassword("Old123");
+            await db.SaveChangesAsync();
+        }
+
+        var client = await company.LoginAsync(worker.Email!, "Old123");
+        var shortOne = await factory.CreateClient().PostAsJsonAsync("auth/register",
+            new { fullName = "Новий Замовник", companyName = "Нова", email = $"{Guid.NewGuid():N}@itest.local",
+                password = "Aa12345" });
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("auth/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, shortOne.StatusCode);
     }
 
     [Fact]
