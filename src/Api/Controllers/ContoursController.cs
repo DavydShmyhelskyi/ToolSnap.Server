@@ -5,6 +5,7 @@ using Domain.Models.Damage;
 using Domain.Models.ToolInfo;
 using Domain.Models.Vehicles;
 using Infrastructure.Persistence;
+using Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -30,9 +31,27 @@ public partial class ContoursController(ApplicationDbContext context) : Controll
             .ThenBy(c => c.Side).ToListAsync(cancellationToken);
         var choices = await context.ContourChoices.AsNoTracking().ToListAsync(cancellationToken);
         var rules = await context.VehiclePhotoRules.AsNoTracking().ToListAsync(cancellationToken);
+        var effective = choices
+            .Select(c => new ContourChoiceDto(c.VehicleCategoryId, c.ToolTypeId, c.Side, c.ContourId))
+            .ToList();
+
+        // Без вибору компанії камера й панель показують силует типу, а не порожню рамку.
+        var library = contours.Select(c => c.Id).ToHashSet();
+        foreach (var type in await context.ToolTypes.AsNoTracking().ToListAsync(cancellationToken))
+            if (choices.All(c => c.ToolTypeId != type.Id.Value)
+                && BuiltInContours.DefaultFor("tool", type.Title, ContourSides.Any) is { } tool
+                && library.Contains(tool))
+                effective.Add(new ContourChoiceDto(null, type.Id.Value, ContourSides.Any, tool, true));
+        foreach (var category in await context.VehicleCategories.AsNoTracking().ToListAsync(cancellationToken))
+            foreach (var side in ContourSides.Vehicle)
+                if (!choices.Any(c => c.VehicleCategoryId == category.Id.Value && c.Side == side)
+                    && BuiltInContours.DefaultFor("vehicle", category.Title, side) is { } vehicle
+                    && library.Contains(vehicle))
+                    effective.Add(new ContourChoiceDto(category.Id.Value, null, side, vehicle, true));
+
         return new ContourSetDto(
             contours.Select(ContourDto.FromDomain).ToList(),
-            choices.Select(c => new ContourChoiceDto(c.VehicleCategoryId, c.ToolTypeId, c.Side, c.ContourId)).ToList(),
+            effective,
             rules.Select(r => new VehiclePhotoRuleDto(r.VehicleCategoryId, r.Sides.Split(','))).ToList());
     }
 
