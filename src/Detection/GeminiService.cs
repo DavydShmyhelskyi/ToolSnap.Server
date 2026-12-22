@@ -65,7 +65,7 @@ public class GeminiService
             {
                 temperature = 0,
                 responseMimeType = "application/json",
-                responseSchema = new
+                responseSchema = request.Schema ?? new
                 {
                     type = "object",
                     properties = new
@@ -155,6 +155,26 @@ public class GeminiService
 
         var rawJson = await ChatWithImagesAsync(request, cancellationToken);
         return ToolDetectionResult.FromGeminiText(rawJson);
+    }
+
+    /// <summary>Порівнює фото до й після користування: чи з'явилося нове пошкодження.</summary>
+    public virtual async Task<PhotoComparisonResult> CompareAsync(
+        IReadOnlyList<(string FileName, byte[] Content)> before,
+        IReadOnlyList<(string FileName, byte[] Content)> after,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new ChatWithImagesRequest
+        {
+            Prompt = PhotoComparisonResult.Prompt(before.Count, after.Count),
+            Schema = PhotoComparisonResult.Schema,
+            Images = before.Concat(after)
+                .Select(p => new ImageContent
+                {
+                    Content = p.Content, MimeType = GetMimeType(p.FileName), FileName = p.FileName
+                })
+                .ToList()
+        };
+        return PhotoComparisonResult.FromGeminiText(await ChatWithImagesAsync(request, cancellationToken));
     }
 
     public string ModelName => _settings.Model;

@@ -25,7 +25,10 @@ public interface IDetectionJobs
     /// </summary>
     Task<DetectionJob> AddOrGetAsync(DetectionJob job, CancellationToken cancellationToken);
 
-    /// <summary>Скільки завдань поточна компанія створила з <paramref name="since"/>.</summary>
+    /// <summary>
+    /// Скільки разів поточна компанія зверталася до ШІ з <paramref name="since"/>: завдання
+    /// розпізнавання й порівняння фото.
+    /// </summary>
     Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken);
 
     /// <summary>

@@ -46,6 +46,22 @@ public class DamageAcknowledgementConfiguration : IEntityTypeConfiguration<Damag
     }
 }
 
+public class PhotoComparisonConfiguration : IEntityTypeConfiguration<PhotoComparison>
+{
+    public void Configure(EntityTypeBuilder<PhotoComparison> builder)
+    {
+        builder.ToTable("photo_comparisons");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Findings).HasColumnType("jsonb");
+        builder.Property(x => x.CreatedAt).HasConversion(new DateTimeUtcConverter());
+        builder.HasIndex(x => new { x.ReportId, x.BeforeSessionId, x.AfterSessionId }).IsUnique();
+        // Денний ліміт рахує перевірки компанії за добу.
+        builder.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+        builder.HasOne<DamageReport>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public class ContourConfiguration : IEntityTypeConfiguration<Contour>
 {
     public void Configure(EntityTypeBuilder<Contour> builder)

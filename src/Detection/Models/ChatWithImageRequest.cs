@@ -5,6 +5,9 @@ public class ChatWithImagesRequest
     public required string Prompt { get; init; }
 
     public required IReadOnlyList<ImageContent> Images { get; init; }
+
+    /// <summary>Схема відповіді; <c>null</c> — типова, для розпізнавання інструментів.</summary>
+    public object? Schema { get; init; }
 }
 
 public class ImageContent
