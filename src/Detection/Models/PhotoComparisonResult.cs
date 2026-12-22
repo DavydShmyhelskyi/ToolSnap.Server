@@ -14,14 +14,16 @@ public record PhotoComparisonResult(bool Comparable, IReadOnlyList<ComparisonFin
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    public static string Prompt(int before, int after) =>
-        $"""
-        You compare photos of one tool or vehicle. The first {before} image(s) show it BEFORE use,
-        the next {after} image(s) show it AFTER use.
-        List only NEW physical damage visible after and absent before: cracks, dents, chips, broken
-        or missing parts, a damaged cable. Ignore dirt, dust, lighting, angle, background and
-        accessories that can be removed. Do not guess: if a part is not visible in the before
-        images, lower the confidence and say so.
+    public const string Prompt =
+        """
+        You compare photos of one tool or vehicle. Every image is labelled BEFORE or AFTER use.
+        First go over the item part by part (body, handle, moving parts, cable, battery, edges) and
+        write in "differences" what looks different in the AFTER images. Then list in "findings" only
+        NEW physical damage that is visible AFTER and absent BEFORE: cracks and dark irregular lines
+        across the body, dents, chips, holes, broken or missing parts, a damaged cable.
+        Ignore dirt, dust, lighting, angle, background and accessories that can be removed.
+        Report every visible damage, even if you are not sure: set confidence accordingly. If the
+        same part is not visible in the BEFORE images, use a low confidence and say so.
         Set comparable to false when the images show different objects or are too poor to compare;
         findings must then be empty. If there is no new damage, return an empty findings list.
         For every finding write one short sentence in Ukrainian (uk) and the same in English (en):
@@ -33,6 +35,8 @@ public record PhotoComparisonResult(bool Comparable, IReadOnlyList<ComparisonFin
         type = "object",
         properties = new
         {
+            // Перше поле навмисно: модель спершу описує відмінності, а потім робить висновок.
+            differences = new { type = "string" },
             comparable = new { type = "boolean" },
             findings = new
             {
@@ -50,7 +54,8 @@ public record PhotoComparisonResult(bool Comparable, IReadOnlyList<ComparisonFin
                 }
             }
         },
-        required = new[] { "comparable", "findings" }
+        propertyOrdering = new[] { "differences", "comparable", "findings" },
+        required = new[] { "differences", "comparable", "findings" }
     };
 
     /// <exception cref="JsonException">Відповідь не за схемою.</exception>
