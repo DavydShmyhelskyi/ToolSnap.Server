@@ -165,6 +165,17 @@ public class WorkerBoundariesTests(ApiFactory factory)
         Assert.Null(hidden.Longitude);
         Assert.Equal(50.1, (await SeenBy(trackedClient)).Latitude);
         Assert.Equal(30.2, (await SeenBy(company.Client)).Longitude);
+
+        // Те саме в синхронізації телефона, звідки їх бере карта.
+        async Task<SyncUserDto> SyncedTo(HttpClient client) =>
+            (await (await client.PostAsJsonAsync("sync", new SyncRequestDto(null, []))).ReadAsync<SyncResponseDto>())
+            .Changed.Users.Single(u => u.Id == tracked.Id);
+
+        var synced = await SyncedTo(other);
+        Assert.Null(synced.Latitude);
+        Assert.Null(synced.Longitude);
+        Assert.Equal(50.1, (await SyncedTo(trackedClient)).Latitude);
+        Assert.Equal(30.2, (await SyncedTo(company.Client)).Longitude);
     }
 
     [Theory]

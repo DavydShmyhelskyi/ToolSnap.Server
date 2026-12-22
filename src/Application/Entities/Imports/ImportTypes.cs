@@ -222,8 +222,10 @@ internal sealed class ToolsImport(
                 (await brands.GetAllAsync(cancellationToken)).Select(b => b.Title).Titles(), AllowNew: true),
             new ImportColumn("model", "Модель", false, ColumnKinds.Text, "GSR 120-LI",
                 "Потрібен і бренд. Нова модель додасться в довідник сама."),
-            new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "доступний", "Статус з довідника.",
-                (await statuses.GetAllAsync(cancellationToken)).Select(s => s.Title).Titles()),
+            new ImportColumn("status", "Статус", true, ColumnKinds.Choice, "доступний",
+                "«Доступний» або позначка: на обслуговуванні, втрачений, списаний. «Видано» рахується з видач.",
+                (await statuses.GetAllAsync(cancellationToken)).Select(s => s.Title)
+                .Where(title => title != Domain.Models.SystemEntries.ToolInUse).Titles()),
             new ImportColumn("serialNumber", "Серійний номер", false, ColumnKinds.Text, "SN-000123",
                 "За ним знаходимо наявний інструмент. Без номера інструмент завжди створюється новий."),
             new ImportColumn("price", "Ціна придбання, ₴", false, ColumnKinds.Number, "3200",

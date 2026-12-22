@@ -20,25 +20,24 @@ public class ToolUpdateTests(ApiFactory factory)
         var company = await TestCompany.RegisterAsync(factory);
         var client = company.Client;
         var available = await IdOfAsync(client, "tool-statuses", "доступний");
-        var other = (await (await client.GetAsync("tool-statuses")).ReadAsync<List<Titled>>())
-            .First(s => s.Id != available);
+        var other = await IdOfAsync(client, "tool-statuses", "на обслуговуванні");
         var drill = await IdOfAsync(client, "tool-types", "дриль");
         var tool = await (await client.PostAsJsonAsync("tools", new CreateToolDto(
             drill, null, null, available, $"sn-{Guid.NewGuid():N}"[..12], 1500m))).ReadAsync<ToolDto>();
 
         var changed = await (await client.PutAsJsonAsync($"tools/{tool.Id}",
-            new UpdateToolDto(drill, null, null, "NEW-SERIAL", 2000m, other.Id))).ReadAsync<ToolDto>();
+            new UpdateToolDto(drill, null, null, "NEW-SERIAL", 2000m, other))).ReadAsync<ToolDto>();
         var reread = await (await client.GetAsync($"tools/{tool.Id}")).ReadAsync<ToolDto>();
 
-        Assert.Equal(other.Id, changed.ToolStatusId);
-        Assert.Equal(other.Id, reread.ToolStatusId);
+        Assert.Equal(other, changed.ToolStatusId);
+        Assert.Equal(other, reread.ToolStatusId);
         Assert.Equal("NEW-SERIAL", reread.SerialNumber);
         Assert.Equal(2000m, reread.Price);
 
         // Без статуса в тілі статус не чіпається.
         var kept = await (await client.PutAsJsonAsync($"tools/{tool.Id}",
             new UpdateToolDto(drill, null, null, "NEW-SERIAL", 2100m))).ReadAsync<ToolDto>();
-        Assert.Equal(other.Id, kept.ToolStatusId);
+        Assert.Equal(other, kept.ToolStatusId);
         Assert.Equal(2100m, kept.Price);
     }
 

@@ -10,8 +10,13 @@ namespace Api.Services
         ISyncQueries queries, IWorkShiftQueries workShifts, IWorkReportQueries workReports,
         IRentalQueries rentals)
     {
+        /// <param name="userId">Чий це телефон.</param>
+        /// <param name="seesPlaces">Чи показувати, де колеги: лише адміністрації, працівникові — ні.</param>
+        /// <param name="changes">Що змінилося; <c>null</c> — потрібен повний набір.</param>
+        /// <param name="ct">Скасування.</param>
         public async Task<(SyncSectionsDto Changed, Dictionary<string, IReadOnlyList<Guid>> Deleted)> BuildAsync(
             UserId userId,
+            bool seesPlaces,
             IReadOnlyList<ChangedEntity>? changes,
             CancellationToken ct)
         {
@@ -60,8 +65,12 @@ namespace Api.Services
                 Locations = await Section(SyncSectionNames.Locations,
                     async ids => Map(await queries.LocationsAsync(ids, ct), LocationDto.FromDomain), x => x.Id),
                 Users = await Section(SyncSectionNames.Users,
-                    async ids => Map(await queries.UsersAsync(ids, ct), u => new SyncUserDto(
-                        u.Id.Value, u.FullName, u.IsActive, u.Latitude, u.Longitude)),
+                    async ids => Map(await queries.UsersAsync(ids, ct), u =>
+                    {
+                        var place = seesPlaces || u.Id == userId;
+                        return new SyncUserDto(u.Id.Value, u.FullName, u.IsActive,
+                            place ? u.Latitude : null, place ? u.Longitude : null);
+                    }),
                     x => x.Id),
                 Tools = await Section(SyncSectionNames.Tools, ids => ToolsAsync(ids, ct), x => x.Id),
                 Assignments = await Section(SyncSectionNames.Assignments,

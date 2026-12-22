@@ -151,6 +151,7 @@ public class ProhibitionRulesTests(ApiFactory factory)
     [Theory]
     [InlineData("втрачений")]
     [InlineData("на обслуговуванні")]
+    [InlineData("списаний")]
     public async Task A_lost_or_serviced_tool_cannot_be_taken_transferred_or_rented(string status)
     {
         var site = await SiteAsync();

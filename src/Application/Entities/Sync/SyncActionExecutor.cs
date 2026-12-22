@@ -197,7 +197,7 @@ public class SyncActionExecutor(
             return await TakenByAsync("Інструмент уже взято.", active.UserId, active.TakenAt, ct);
         // Перевіряємо до створення фотосесії, щоб не лишати зайвих записів.
         if (await toolStatuses.IsBlockedAsync(tool, ct))
-            return SyncOutcome.Rejected("Інструмент втрачено або він на обслуговуванні.");
+            return SyncOutcome.Rejected("Інструмент втрачено, списано або він на обслуговуванні.");
 
         var location = Value(await locationsQueries.GetByIdAsync(new LocationId(data.LocationId ?? Guid.Empty), ct));
         if (location is null)
@@ -594,7 +594,7 @@ public class SyncActionExecutor(
         "ToolAlreadyTakenException" => "Інструмент уже взято.",
         "ToolRentedException" => "Інструмент в оренді в клієнта.",
         "ToolUnavailableException" or "ToolUnavailableForTransferException"
-            => "Інструмент втрачено або він на обслуговуванні.",
+            => "Інструмент втрачено, списано або він на обслуговуванні.",
         "ToolTransferAssignmentClosedException" or "VehicleTransferAssignmentClosedException"
             => "Це вже повернуто: прийняти передачу не можна.",
         "ToolAssignmentAlreadyReturnedException" => "Інструмент уже повернуто.",

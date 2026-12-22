@@ -1,3 +1,4 @@
+using Application.Common.Availability;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
@@ -43,9 +44,17 @@ namespace Application.Entities.Tools.Commands
             var entity = tool.Match(t => t, () => throw new InvalidOperationException());
 
             // Статус, як і в окремій зміні статусу, має існувати в довіднику компанії.
-            if (request.ToolStatusId is { } statusId
-                && (await toolStatusQueries.GetByIdAsync(new ToolStatusId(statusId), cancellationToken)).IsNone)
-                return new ToolStatusNotFoundForToolException(new ToolStatusId(statusId));
+            if (request.ToolStatusId is { } statusId)
+            {
+                var status = await toolStatusQueries.GetByIdAsync(new ToolStatusId(statusId), cancellationToken);
+                if (status.IsNone)
+                    return new ToolStatusNotFoundForToolException(new ToolStatusId(statusId));
+                request = request with
+                {
+                    ToolStatusId = (await toolStatusQueries.StoredIdAsync(
+                        status.MatchUnsafe(s => s, () => null)!, cancellationToken)).Value
+                };
+            }
 
             // Тип інструмента живе на моделі: беремо присланий або той, що вже є.
             var toolTypeId = request.ToolTypeId.HasValue

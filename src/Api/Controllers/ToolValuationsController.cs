@@ -22,11 +22,6 @@ namespace Api.Controllers
         IFileStorage fileStorage,
         ISender sender) : ControllerBase
     {
-        // Квитанція - фото або PDF. Перелік явний: файл потім відкривається
-        // у браузері адміністратора, тож SVG чи HTML сюди не пускаємо.
-        private static readonly string[] ReceiptContentTypes =
-            ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
-
         private const long MaxReceiptBytes = 10 * 1024 * 1024;
 
         [HttpGet("inventory")]
@@ -170,7 +165,13 @@ namespace Api.Controllers
                 return BadRequest("File is required.");
             if (request.File.Length > MaxReceiptBytes)
                 return BadRequest("File is larger than 10 MB.");
-            if (!ReceiptContentTypes.Contains(request.File.ContentType, StringComparer.OrdinalIgnoreCase))
+            // Квитанція — фото або PDF, і тип визначає вміст, а не заголовок запиту: файл потім
+            // відкривається в браузері адміністратора, тож SVG чи HTML сюди не пускаємо.
+            await using var stream = request.File.OpenReadStream();
+            var head = new byte[12];
+            var read = await stream.ReadAtLeastAsync(head, head.Length, false, cancellationToken);
+            stream.Position = 0;
+            if (ImageFiles.DetectReceiptType(head.AsSpan(0, read)) is not { } contentType)
                 return BadRequest("Only photos (JPEG, PNG, WebP, HEIC) and PDF files are accepted.");
 
             // Чужий запис для працівника «не існує».
@@ -178,14 +179,12 @@ namespace Api.Controllers
             if (liability.Match(l => !User.CanActFor(l.UserId.Value), () => true))
                 return NotFound();
 
-            await using var stream = request.File.OpenReadStream();
-
             return Respond(await sender.Send(new SubmitToolLiabilityClaimCommand
             {
                 ToolLiabilityId = id,
                 Description = request.Description,
                 OriginalName = request.File.FileName,
-                ContentType = request.File.ContentType.ToLowerInvariant(),
+                ContentType = contentType,
                 FileStream = stream
             }, cancellationToken));
         }

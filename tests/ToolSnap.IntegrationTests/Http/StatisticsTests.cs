@@ -124,4 +124,54 @@ public class StatisticsTests(ApiFactory factory)
         foreach (var route in new[] { "company", "locations", "workers", $"workers/{company.Owner.Id}" })
             Assert.Equal(HttpStatusCode.Forbidden, (await worker.GetAsync($"statistics/{route}")).StatusCode);
     }
+
+    [Fact]
+    public async Task Every_tool_is_counted_in_exactly_one_state()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var location = await NewLocationAsync(client, $"states-{Guid.NewGuid():N}");
+
+        async Task<Guid> WithStatus(string title) =>
+            (await (await client.PostAsJsonAsync("tools", new CreateToolDto(
+                    await IdOfAsync(client, "tool-types", "дриль"), null, null,
+                    await IdOfAsync(client, "tool-statuses", title), $"sn-{Guid.NewGuid():N}"[..12], 1500m)))
+                .ReadAsync<ToolDto>()).Id;
+
+        await WithStatus("доступний");
+        await SendAsync(client, SyncActionTypes.ToolTake, await WithStatus("доступний"), location, DateTime.UtcNow);
+        await WithStatus("на обслуговуванні");
+        await WithStatus("втрачений");
+        await WithStatus("списаний");
+
+        // Виданий, а потім утрачений: важливіша позначка адміністратора.
+        var lost = await WithStatus("доступний");
+        await SendAsync(client, SyncActionTypes.ToolTake, lost, location, DateTime.UtcNow);
+        await client.PatchAsJsonAsync($"tools/{lost}/change-status",
+            new { toolStatusId = await IdOfAsync(client, "tool-statuses", "втрачений") });
+
+        var stats = await (await client.GetAsync("statistics/company")).ReadAsync<CompanyStatsDto>();
+
+        Assert.Equal(6, stats.ToolsTotal);
+        Assert.Equal((1, 1, 0, 1, 2, 1), (stats.States.Free, stats.States.OnHands, stats.States.Rented,
+            stats.States.Service, stats.States.Lost, stats.States.WrittenOff));
+    }
+
+    [Fact]
+    public async Task In_use_is_never_stored_by_hand()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = company.Client;
+        var inUse = await IdOfAsync(client, "tool-statuses", "використовується");
+        var available = await IdOfAsync(client, "tool-statuses", "доступний");
+
+        var tool = await (await client.PostAsJsonAsync("tools", new CreateToolDto(
+                await IdOfAsync(client, "tool-types", "дриль"), null, null, inUse,
+                $"sn-{Guid.NewGuid():N}"[..12], 1500m))).ReadAsync<ToolDto>();
+        var changed = await (await client.PatchAsJsonAsync($"tools/{tool.Id}/change-status", new { toolStatusId = inUse }))
+            .ReadAsync<ToolDto>();
+
+        Assert.Equal(available, tool.ToolStatusId);
+        Assert.Equal(available, changed.ToolStatusId);
+    }
 }

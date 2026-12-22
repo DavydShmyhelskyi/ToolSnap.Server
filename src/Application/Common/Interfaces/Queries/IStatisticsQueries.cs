@@ -6,6 +6,12 @@ namespace Application.Common.Interfaces.Queries
     /// <summary>Видачі та повернення за один день періоду.</summary>
     public record StatsDay(DateOnly Day, int Takes, int Returns);
 
+    /// <summary>
+    /// Інструменти за станом; кожен рахується один раз, разом — усі. Позначка адміністратора
+    /// важливіша за видачу: втрачений лишається втраченим, навіть якщо видачу не закрито.
+    /// </summary>
+    public record ToolStates(int Free, int OnHands, int Rented, int Service, int Lost, int WrittenOff);
+
     /// <summary>Показники однієї компанії.</summary>
     public record CompanyStats(
         int ToolsTotal,
@@ -18,7 +24,8 @@ namespace Application.Common.Interfaces.Queries
         double? AverageHoldHours,
         int DebtCount,
         decimal DebtAmount,
-        IReadOnlyList<StatsDay> PerDay);
+        IReadOnlyList<StatsDay> PerDay,
+        ToolStates States);
 
     /// <summary>Показники одного об'єкта (місця видачі/повернення).</summary>
     public record LocationStats(

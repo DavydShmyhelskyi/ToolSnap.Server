@@ -18,12 +18,13 @@ namespace Api.DTOs
         double? AverageHoldHours,
         int DebtCount,
         decimal DebtAmount,
-        IReadOnlyList<StatsDayDto> PerDay)
+        IReadOnlyList<StatsDayDto> PerDay,
+        ToolStates States)
     {
         public static CompanyStatsDto FromDomain(CompanyStats s, StatsPeriod p) => new(
             new StatsPeriodDto(p.From, p.To), s.ToolsTotal, s.OnHands, s.Overdue, s.Takes, s.Returns,
             s.DamagedReturns, s.ActiveWorkers, s.AverageHoldHours, s.DebtCount, s.DebtAmount,
-            s.PerDay.Select(d => new StatsDayDto(d.Day, d.Takes, d.Returns)).ToList());
+            s.PerDay.Select(d => new StatsDayDto(d.Day, d.Takes, d.Returns)).ToList(), s.States);
     }
 
     public record LocationStatsDto(
