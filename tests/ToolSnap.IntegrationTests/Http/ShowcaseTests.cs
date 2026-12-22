@@ -216,5 +216,15 @@ public class ShowcaseTests(ApiFactory factory)
 
         Assert.True(sync.Changed.Tools.Count >= 25);
         Assert.Contains(sync.Changed.Assignments, a => a.ReturnedAt is null);
+
+        // «Де інструмент»: для чужого інструмента є людина, об'єкт і термін; для позначених — код.
+        var held = sync.Changed.Tools.Where(t => t.HolderId is not null).ToList();
+        Assert.NotEmpty(held);
+        Assert.All(held, t => Assert.Contains(sync.Changed.Locations, l => l.Id == t.TakenLocationId));
+        Assert.Contains(held, t => t.DueAt is not null);
+        Assert.All(sync.Changed.Tools.Where(t => t.HolderId is null),
+            t => Assert.True(t.TakenLocationId is null && t.DueAt is null));
+        Assert.Equal(["lost", "service", "written_off"],
+            sync.Changed.Tools.Select(t => t.Mark).OfType<string>().Distinct().Order());
     }
 }
