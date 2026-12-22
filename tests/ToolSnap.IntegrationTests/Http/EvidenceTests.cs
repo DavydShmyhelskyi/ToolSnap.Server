@@ -96,8 +96,14 @@ public class EvidenceTests(ApiFactory factory)
 
         var noPhoto = await TakeDirectAsync(site.WorkerClient, site, await ToolAsync(site),
             await SessionAsync(site.WorkerClient, withPhoto: false), site.Worker.Id);
-        var foreign = await TakeDirectAsync(site.WorkerClient, site, await ToolAsync(site),
-            await SessionAsync(site.Company.Client), site.Worker.Id);
+        // У чужу сесію працівник не додає інструмент, а доданий адміністратором там не використає.
+        var foreignSession = await SessionAsync(site.Company.Client);
+        var drill = await IdOfAsync(site.Company.Client, "tool-types", "дриль");
+        var foreignDetected = new CreateDetectedToolDto(foreignSession, drill, null, null, null, 0.9f, false);
+        var added = await site.WorkerClient.PostAsJsonAsync("detected-tools", foreignDetected);
+        var foreign = await site.WorkerClient.PostAsJsonAsync("tool-assignments", new CreateToolAssignmentDto(
+            await CreatedIdAsync(site.Company.Client, "detected-tools", foreignDetected),
+            await ToolAsync(site), site.Worker.Id, site.Location));
         var used = await SessionAsync(site.WorkerClient);
         var first = await TakeDirectAsync(site.WorkerClient, site, await ToolAsync(site), used, site.Worker.Id);
         var assignment = await first.ReadAsync<ToolAssignmentDto>();
@@ -107,6 +113,7 @@ public class EvidenceTests(ApiFactory factory)
             TakeData(site, await ToolAsync(site)));
 
         Assert.Equal(HttpStatusCode.BadRequest, noPhoto.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, added.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
         Assert.Equal("rejected", offline.Status);

@@ -31,7 +31,7 @@ namespace Api.Security
             if (!user.IsPrivileged())
             {
                 var me = user.GetUserId();
-                if (me is null || TargetUserIds(context).Any(id => id != me))
+                if (me is null || TargetIds(context, Route, Body).Any(id => id != me))
                 {
                     context.Result = Forbidden();
                     return;
@@ -53,16 +53,17 @@ namespace Api.Security
                 StatusCode = StatusCodes.Status403Forbidden
             };
 
-        private IEnumerable<Guid> TargetUserIds(ActionExecutingContext context)
+        /// <summary>Ідентифікатори з параметра маршруту <paramref name="route"/> та властивості тіла <paramref name="body"/>.</summary>
+        internal static IEnumerable<Guid> TargetIds(ActionExecutingContext context, string? route, string? body)
         {
-            if (Route is not null &&
-                context.ActionArguments.TryGetValue(Route, out var routeValue) &&
+            if (route is not null &&
+                context.ActionArguments.TryGetValue(route, out var routeValue) &&
                 routeValue is Guid routeId)
             {
                 yield return routeId;
             }
 
-            if (Body is null)
+            if (body is null)
                 yield break;
 
             foreach (var argument in context.ActionArguments.Values)
@@ -70,7 +71,7 @@ namespace Api.Security
                 if (argument is null || argument is Guid or string or CancellationToken)
                     continue;
 
-                if (ReadGuid(argument, Body) is { } direct)
+                if (ReadGuid(argument, body) is { } direct)
                     yield return direct;
 
                 // Пакетні запити: { Items: [ { UserId, ... }, ... ] }
@@ -78,7 +79,7 @@ namespace Api.Security
                 {
                     foreach (var item in items)
                     {
-                        if (item is not null && ReadGuid(item, Body) is { } nested)
+                        if (item is not null && ReadGuid(item, body) is { } nested)
                             yield return nested;
                     }
                 }

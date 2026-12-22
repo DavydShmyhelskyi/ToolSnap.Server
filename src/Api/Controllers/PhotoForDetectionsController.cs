@@ -51,6 +51,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("session/{sessionId:guid}/files")]
+        [RequireOwnPhotoSession(Route = "sessionId", AllowDamageReports = true)]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<object>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -85,6 +86,7 @@ namespace Api.Controllers
 
         [HttpPost]
         [ImageUpload]
+        [RequireOwnPhotoSession]
         [Authorize]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(PhotoForDetectionDto), StatusCodes.Status201Created)]
@@ -125,6 +127,7 @@ namespace Api.Controllers
         /// довше N с (не більше за налаштування).
         /// </summary>
         [HttpPost("detect/{sessionId:guid}")]
+        [RequireOwnPhotoSession(Route = "sessionId")]
         [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]

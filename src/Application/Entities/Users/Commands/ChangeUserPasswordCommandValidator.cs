@@ -1,3 +1,4 @@
+using Application.Common;
 using FluentValidation;
 
 namespace Application.Entities.Users.Commands
@@ -14,7 +15,7 @@ namespace Application.Entities.Users.Commands
 
             RuleFor(x => x.NewPassword)
                 .NotEmpty().WithMessage("New password is required.")
-                .MinimumLength(6).WithMessage("New password must be at least 6 characters long.")
+                .StrongPassword()
                 .MaximumLength(100).WithMessage("New password must not exceed 100 characters.")
                 .NotEqual(x => x.CurrentPassword).WithMessage("New password must be different from the current password.");
         }

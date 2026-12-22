@@ -354,6 +354,7 @@
  "vehicle_category_not_found",
  "vehicle_category_not_found_for_model",
  "vehicle_coupling_already_closed",
+ "vehicle_coupling_holder_only",
  "vehicle_coupling_not_found",
  "vehicle_document_not_found",
  "vehicle_document_type_already_exists",

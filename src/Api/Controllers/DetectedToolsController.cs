@@ -61,6 +61,7 @@ namespace Api.Controllers
         }
 
         [HttpPost]
+        [RequireOwnPhotoSession]
         [Authorize]
         [ProducesResponseType(typeof(DetectedToolDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -90,6 +91,7 @@ namespace Api.Controllers
         }
 
         [HttpPost("batch")]
+        [RequireOwnPhotoSession]
         [Authorize]
         [ProducesResponseType(typeof(IReadOnlyList<DetectedToolDto>), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

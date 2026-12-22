@@ -1,5 +1,6 @@
 ﻿using Api.DTOs;
 using Api.Modules.Errors;
+using Api.Security;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.VehicleCouplings.Commands;
 using Domain.Models.Vehicles;
@@ -60,6 +61,9 @@ namespace Api.Controllers
             [FromBody] CoupleVehiclesDto request,
             CancellationToken cancellationToken)
         {
+            if (!await CanCoupleAsync(new VehicleId(request.TractorVehicleId), cancellationToken))
+                return NotTheHolder();
+
             var result = await sender.Send(new CoupleVehiclesCommand
             {
                 TractorVehicleId = request.TractorVehicleId,
@@ -76,11 +80,37 @@ namespace Api.Controllers
         [ProducesResponseType(typeof(VehicleCouplingDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleCouplingDto>> Uncouple(Guid id, CancellationToken cancellationToken)
         {
+            // Неіснуючу зчіпку відхилить сама команда.
+            var coupling = await queries.GetCouplingByIdAsync(new VehicleCouplingId(id), cancellationToken);
+            foreach (var entity in coupling)
+                if (!await CanCoupleAsync(entity.TractorVehicleId, cancellationToken))
+                    return NotTheHolder();
+
             var result = await sender.Send(new UncoupleVehiclesCommand { Id = id }, cancellationToken);
 
             return result.Match<ActionResult<VehicleCouplingDto>>(
                 entity => Ok(VehicleCouplingDto.FromDomain(entity)),
                 error => error.ToObjectResult());
         }
+
+        /// <summary>Зчіпку змінює той, за ким зараз тягач, або адміністратор.</summary>
+        private async Task<bool> CanCoupleAsync(VehicleId tractorId, CancellationToken cancellationToken)
+        {
+            if (User.IsPrivileged())
+                return true;
+
+            var assignment = await queries.GetActiveAssignmentAsync(tractorId, cancellationToken);
+            return assignment.Match(a => a.UserId.Value == User.GetUserId(), () => false);
+        }
+
+        private static ObjectResult NotTheHolder() => new(new ProblemDetails
+        {
+            Status = StatusCodes.Status403Forbidden,
+            Title = "Доступ заборонено",
+            Detail = "Зчіпку змінює лише той, за ким тягач, або адміністратор."
+        })
+        {
+            StatusCode = StatusCodes.Status403Forbidden
+        };
     }
 }
