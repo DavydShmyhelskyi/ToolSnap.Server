@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using Application.Common;
+using FluentValidation;
 using Api.DTOs;
 
 namespace Api.Modules.Validators
@@ -38,7 +39,7 @@ namespace Api.Modules.Validators
 
             RuleFor(x => x.NewPassword)
                 .NotEmpty().WithMessage("New password is required.")
-                .MinimumLength(6).WithMessage("New password must be at least 6 characters long.")
+                .StrongPassword()
                 .NotEqual(x => x.CurrentPassword)
                 .WithMessage("New password must be different from the current password.");
         }

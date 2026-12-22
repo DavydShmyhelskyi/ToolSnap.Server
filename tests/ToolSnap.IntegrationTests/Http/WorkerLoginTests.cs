@@ -67,11 +67,11 @@ public class WorkerLoginTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("auth/profile")).StatusCode);
 
         var changed = await client.PatchAsJsonAsync($"users/{worker.Id}/change-password",
-            new ChangePasswordDto(worker.TemporaryPassword!, "own-password-1"));
+            new ChangePasswordDto(worker.TemporaryPassword!, "Own-password-1"));
 
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("tools")).StatusCode);
-        var again = await (await SignInAsync(worker.Username!, "own-password-1"))
+        var again = await (await SignInAsync(worker.Username!, "Own-password-1"))
             .ReadAsync<AuthenticationResponseDto>();
         Assert.False(again.MustChangePassword);
     }

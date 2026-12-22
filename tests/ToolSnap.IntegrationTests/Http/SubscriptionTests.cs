@@ -138,7 +138,7 @@ public class SubscriptionTests(ApiFactory factory)
                 new global::Api.DTOs.LoginDto(created.Username, created.TemporaryPassword!))).ReadAsync<AuthenticationResponseDto>())
             .AccessToken);
         await worker.PatchAsJsonAsync($"users/{created.Id}/change-password",
-            new ChangePasswordDto(created.TemporaryPassword!, "own-password-1"));
+            new ChangePasswordDto(created.TemporaryPassword!, "Own-password-1"));
 
         Assert.Equal(HttpStatusCode.Forbidden,
             (await worker.PostAsJsonAsync("subscription/pay", new PayDto("month"))).StatusCode);

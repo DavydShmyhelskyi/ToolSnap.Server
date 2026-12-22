@@ -25,7 +25,7 @@ namespace Api.Controllers
         {
             var users = await queries.GetAllAsync(cancellationToken);
 
-            // Логіни й телефон — особисті: працівник бачить лише власні, адміністратор — усі.
+            // Логіни, телефон і координати — особисті: працівник бачить лише власні, адміністратор — усі.
             var result = users
                 .Select(UserDto.FromDomain)
                 .Select(Visible)
@@ -254,6 +254,9 @@ namespace Api.Controllers
         }
 
         private UserDto Visible(UserDto dto) =>
-            User.CanActFor(dto.Id) ? dto : dto with { Email = null, Username = null, Phone = null };
+            User.CanActFor(dto.Id) ? dto : dto with
+            {
+                Email = null, Username = null, Phone = null, Latitude = null, Longitude = null
+            };
     }
 }
