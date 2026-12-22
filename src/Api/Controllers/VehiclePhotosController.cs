@@ -39,6 +39,19 @@ namespace Api.Controllers
             return Ok(photos.Select(VehiclePhotoDto.FromDomain).ToList());
         }
 
+        /// <summary>Одне фото для мініатюри в списках; 204, якщо фото немає.</summary>
+        [HttpGet("vehicle/{vehicleId:guid}/cover")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        public async Task<IActionResult> GetCover(Guid vehicleId, CancellationToken cancellationToken)
+        {
+            var photo = await queries.GetCoverAsync(new VehicleId(vehicleId), cancellationToken);
+            if (photo?.File is not { } file) return NoContent();
+
+            return File(await fileStorage.ReadAsync(file.StorageKey, cancellationToken), file.ContentType);
+        }
+
         /// <summary>Сам файл фото - для карток у пошуку за номером.</summary>
         [HttpGet("{id:guid}/file")]
         [Authorize]

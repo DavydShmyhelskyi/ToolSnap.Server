@@ -1,3 +1,4 @@
+using Application.Common.Interfaces.Queries;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -167,6 +168,41 @@ public class ShowcaseTests(ApiFactory factory)
 
         Assert.Equal((48.62, 22.29), places.Where(p => p.Name == "Головний склад")
             .Select(p => (p.Latitude, p.Longitude)).Single());
+    }
+
+    [Fact]
+    public async Task Fuel_costs_come_by_month_and_match_the_approved_logs()
+    {
+        var showcase = await EnterAsync(await TestCompany.RegisterAsync(factory));
+
+        var stats = await (await showcase.GetAsync("fleet-stats")).ReadAsync<VehicleFleetStatsDto>();
+        var logs = await (await showcase.GetAsync("fuel-logs")).ReadAsync<List<JsonElement>>();
+
+        Assert.Equal(6, stats.FuelByMonth.Count);
+        Assert.Equal(stats.FuelCostThisMonth, stats.FuelByMonth[^1].Amount);
+        Assert.Equal(logs.Where(l => l.GetProperty("status").ToString() == "Approved")
+            .Sum(l => l.GetProperty("amount").GetDecimal()), stats.FuelByMonth.Sum(m => m.Amount));
+    }
+
+    [Fact]
+    public async Task Overview_feed_and_covers_come_from_the_showcase_only()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var showcase = await EnterAsync(company);
+
+        var events = await (await showcase.GetAsync("statistics/events?take=8")).ReadAsync<List<StatsEvent>>();
+        var covers = new List<HttpResponseMessage>();
+        foreach (var tool in events.Select(e => e.ToolId).Distinct())
+            covers.Add(await showcase.GetAsync($"tool-photos/tool/{tool}/cover"));
+        var foreign = await company.Client.GetAsync($"tool-photos/tool/{events[0].ToolId}/cover");
+        var own = await (await company.Client.GetAsync("statistics/events")).ReadAsync<List<StatsEvent>>();
+
+        Assert.Equal(8, events.Count);
+        Assert.Equal(events.OrderByDescending(e => e.At), events);
+        Assert.All(events, e => Assert.NotEmpty(e.Worker));
+        Assert.Contains(covers, c => c.Content.Headers.ContentType?.MediaType == "image/jpeg");
+        Assert.Equal(HttpStatusCode.NoContent, foreign.StatusCode);
+        Assert.Empty(own);
     }
 
     [Fact]

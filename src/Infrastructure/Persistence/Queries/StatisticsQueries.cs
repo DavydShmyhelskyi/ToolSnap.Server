@@ -68,6 +68,27 @@ namespace Infrastructure.Persistence.Queries
                 states);
         }
 
+        public async Task<IReadOnlyList<StatsEvent>> GetEventsAsync(int take, CancellationToken cancellationToken)
+        {
+            var takes = await Real
+                .OrderByDescending(a => a.TakenAt).Take(take)
+                .Select(a => new StatsEvent(
+                    a.Id.Value, "take", a.TakenAt, a.ToolId.Value,
+                    a.Tool!.Model!.Brand!.Title, a.Tool.Model.Title, a.Tool.Model.ToolType!.Title,
+                    a.User!.FullName, a.TakenLocation!.Name))
+                .ToListAsync(cancellationToken);
+            var returns = await Real
+                .Where(a => a.ReturnedAt != null)
+                .OrderByDescending(a => a.ReturnedAt).Take(take)
+                .Select(a => new StatsEvent(
+                    a.Id.Value, a.IsDamaged ? "damage" : "return", a.ReturnedAt!.Value, a.ToolId.Value,
+                    a.Tool!.Model!.Brand!.Title, a.Tool.Model.Title, a.Tool.Model.ToolType!.Title,
+                    a.User!.FullName, a.ReturnedLocation!.Name))
+                .ToListAsync(cancellationToken);
+
+            return takes.Concat(returns).OrderByDescending(e => e.At).Take(take).ToList();
+        }
+
         private async Task<ToolStates> StatesAsync(CancellationToken cancellationToken)
         {
             var rows = await context.Tools

@@ -55,6 +55,11 @@ namespace Application.Common.Interfaces.Queries
     /// <summary>Картка працівника: його показники й динаміка по днях.</summary>
     public record WorkerCard(WorkerStats Worker, IReadOnlyList<StatsDay> PerDay);
 
+    /// <summary>Подія стрічки «Огляду». Kind: take, return або damage.</summary>
+    public record StatsEvent(
+        Guid AssignmentId, string Kind, DateTime At, Guid ToolId, string Brand, string Model,
+        string ToolType, string Worker, string Location);
+
     /// <summary>
     /// Усі числа рахуються в базі агрегатними запитами; браузер отримує готові
     /// підсумки, а не списки для підрахунку.
@@ -68,5 +73,8 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<WorkerStats>> GetWorkersAsync(StatsPeriod period, CancellationToken cancellationToken);
 
         Task<WorkerCard?> GetWorkerAsync(Guid userId, StatsPeriod period, CancellationToken cancellationToken);
+
+        /// <summary>Останні видачі й повернення, найновіші перші.</summary>
+        Task<IReadOnlyList<StatsEvent>> GetEventsAsync(int take, CancellationToken cancellationToken);
     }
 }
