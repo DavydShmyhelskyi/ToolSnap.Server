@@ -414,6 +414,36 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_claim_sent_directly_is_checked_by_content_not_by_header()
+    {
+        var site = await NewSiteAsync();
+        var (worker, client) = await site.Company.AddUserAsync("worker");
+        await SyncAsync(client, actions: Take(site));
+        var debt = Assert.Single(await (await site.Company.Client.GetAsync(
+                $"tool-valuations/liabilities/worker/{worker.Id}")).ReadAsync<List<ToolLiabilityDto>>()).Id;
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{debt}/lost",
+            new { compensationAmount = 500 })).EnsureSuccessStatusCode();
+
+        Task<HttpResponseMessage> SendAsync(byte[] content, string declared)
+        {
+            var file = new ByteArrayContent(content);
+            file.Headers.ContentType = new(declared);
+            return client.PostAsync($"tool-valuations/liabilities/{debt}/claim", new MultipartFormDataContent
+            {
+                { new StringContent("Оплатив"), "Description" }, { file, "File", "receipt" }
+            });
+        }
+
+        var disguised = await SendAsync("<html><script>1</script></html>"u8.ToArray(), "application/pdf");
+        var real = await SendAsync("%PDF-1.7 test"u8.ToArray(), "application/octet-stream");
+
+        Assert.Equal(HttpStatusCode.BadRequest, disguised.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, real.StatusCode);
+        var receipt = await site.Company.Client.GetAsync($"tool-valuations/liabilities/{debt}/claim/receipt");
+        Assert.Equal("application/pdf", receipt.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
     public async Task A_broken_request_is_refused_as_a_whole()
     {
         var site = await NewSiteAsync();

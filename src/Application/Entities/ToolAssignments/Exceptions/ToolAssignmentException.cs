@@ -25,9 +25,9 @@ namespace Application.Entities.ToolAssignments.Exceptions
     public class ToolRentedException()
         : ToolAssignmentException(ToolAssignmentId.Empty(), "Інструмент в оренді в клієнта.");
 
-    /// <summary>Інструмент втрачено або він на обслуговуванні.</summary>
+    /// <summary>Інструмент втрачено, списано або він на обслуговуванні.</summary>
     public class ToolUnavailableException(ToolId toolId)
-        : ToolAssignmentException(ToolAssignmentId.Empty(), $"Інструмент '{toolId}' втрачено або він на обслуговуванні.");
+        : ToolAssignmentException(ToolAssignmentId.Empty(), $"Інструмент '{toolId}' втрачено, списано або він на обслуговуванні.");
 
     public class ToolAssignmentEvidenceException(string reason)
         : ToolAssignmentException(ToolAssignmentId.Empty(), reason);

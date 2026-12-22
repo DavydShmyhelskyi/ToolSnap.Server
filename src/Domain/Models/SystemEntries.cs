@@ -12,12 +12,24 @@ namespace Domain.Models
         public static readonly IReadOnlyList<string> ActionTypes = ["take", "return"];
         public static readonly IReadOnlyList<string> PhotoTypes = ["front", "back"];
 
-        public static readonly IReadOnlyList<string> ToolStatuses =
-            ["доступний", "використовується", "на обслуговуванні", "втрачений"];
+        /// <summary>Без позначки: вільний інструмент чи виданий, показують видачі.</summary>
+        public const string ToolAvailable = "доступний";
 
-        /// <summary>Статуси, з якими інструмент не видають, не передають і не здають в оренду.</summary>
+        /// <summary>
+        /// Застарілий: «видано» рахується з видач, тож руками його не ставлять. Запис лишається
+        /// в довіднику для старих даних і читається так само, як <see cref="ToolAvailable"/>.
+        /// </summary>
+        public const string ToolInUse = "використовується";
+
+        /// <summary>
+        /// Позначки, які ставить адміністратор. З ними інструмент не видають, не передають і не
+        /// здають в оренду. Оголошено до <see cref="ToolStatuses"/>, бо той їх містить.
+        /// </summary>
         public static readonly IReadOnlyList<string> BlockedToolStatuses =
-            ["на обслуговуванні", "втрачений"];
+            ["на обслуговуванні", "втрачений", "списаний"];
+
+        public static readonly IReadOnlyList<string> ToolStatuses =
+            [ToolAvailable, ToolInUse, .. BlockedToolStatuses];
 
         public static readonly IReadOnlyList<string> VehicleStatuses =
             ["в роботі", "на то", "в ремонті", "простій", "списана"];

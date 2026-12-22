@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Availability;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Tools.Exceptions;
 using Domain.Models.Tools;
@@ -36,6 +37,8 @@ namespace Application.Entities.Tools.Commands
             var toolStatus = await toolStatusQueries.GetByIdAsync(toolStatusId, cancellationToken);
             if (toolStatus.IsNone)
                 return new ToolStatusNotFoundForToolException(toolStatusId);
+            toolStatusId = await toolStatusQueries.StoredIdAsync(
+                toolStatus.MatchUnsafe(s => s, () => null)!, cancellationToken);
 
             return await tool.MatchAsync(
                 t => ChangeStatus(t, toolStatusId, cancellationToken),

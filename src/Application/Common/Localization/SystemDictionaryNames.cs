@@ -37,7 +37,7 @@ public static class SystemDictionaryNames
         ["owner"] = "owner", ["admin"] = "administrator", ["worker"] = "worker", ["appdeveloper"] = "app developer",
         // статуси інструмента
         ["доступний"] = "available", ["використовується"] = "in use", ["на обслуговуванні"] = "in maintenance",
-        ["втрачений"] = "lost",
+        ["втрачений"] = "lost", ["списаний"] = "written off",
         // типи локацій
         ["склад"] = "warehouse", ["об'єкт"] = "site", ["офіс"] = "office", ["майстерня"] = "workshop",
         ["автомобіль"] = "vehicle", ["інше"] = "other",

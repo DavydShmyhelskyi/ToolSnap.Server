@@ -67,7 +67,7 @@ namespace Api.Controllers
                 : null;
 
             var (changed, deleted) = await snapshot.BuildAsync(
-                new UserId(User.GetUserId()!.Value), changes, cancellationToken);
+                new UserId(User.GetUserId()!.Value), User.IsPrivileged(), changes, cancellationToken);
 
             // Репорти й контури невеликі, тому щоразу приходять повним набором.
             var me = User.GetUserId()!.Value;

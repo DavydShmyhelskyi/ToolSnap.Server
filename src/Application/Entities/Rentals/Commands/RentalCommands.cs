@@ -111,7 +111,7 @@ public class CreateRentalCommandHandler(
             if (tool is null)
                 return new RecordNotFoundException("Інструмент не знайдено.");
             if (await toolStatuses.IsBlockedAsync(tool, cancellationToken))
-                return new RuleViolationException($"Інструмент {tool.SerialNumber} втрачено або він на обслуговуванні.");
+                return new RuleViolationException($"Інструмент {tool.SerialNumber} втрачено, списано або він на обслуговуванні.");
             if ((await assignments.GetActiveByToolAsync(toolId, cancellationToken)).IsSome)
                 return new RuleViolationException($"Інструмент {tool.SerialNumber} зараз на руках у працівника.");
             if (await rentalQueries.IsRentedAsync(toolId, cancellationToken))

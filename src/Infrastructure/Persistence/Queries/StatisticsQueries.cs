@@ -1,4 +1,5 @@
 using Application.Common.Interfaces.Queries;
+using Domain.Models;
 using Domain.Models.ToolLiabilities;
 using Domain.Models.Users;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,9 @@ namespace Infrastructure.Persistence.Queries
             var (from, to) = (period.From, period.To);
             var now = DateTime.UtcNow;
 
-            var toolsTotal = await context.Tools.CountAsync(cancellationToken);
+            var states = await StatesAsync(cancellationToken);
+            var toolsTotal = states.Free + states.OnHands + states.Rented + states.Service + states.Lost
+                             + states.WrittenOff;
 
             var current = await Real
                 .Where(a => a.ReturnedAt == null)
@@ -61,7 +64,32 @@ namespace Infrastructure.Persistence.Queries
                 Hours(returned?.Seconds, returned?.Count),
                 debt?.Count ?? 0,
                 debt?.Amount ?? 0,
-                await PerDayAsync(period, null, cancellationToken));
+                await PerDayAsync(period, null, cancellationToken),
+                states);
+        }
+
+        private async Task<ToolStates> StatesAsync(CancellationToken cancellationToken)
+        {
+            var rows = await context.Tools
+                .Join(context.ToolStatuses, t => t.ToolStatusId, s => s.Id, (t, s) => new
+                {
+                    s.Title,
+                    Held = Real.Any(a => a.ToolId == t.Id && a.ReturnedAt == null),
+                    Rented = context.RentalItems.Any(i => i.ToolId == t.Id && i.ReturnedAt == null)
+                })
+                .GroupBy(x => new { x.Title, x.Held, x.Rented })
+                .Select(g => new { g.Key.Title, g.Key.Held, g.Key.Rented, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+
+            int Marked(string title) => rows.Where(r => r.Title == title).Sum(r => r.Count);
+            var unmarked = rows.Where(r => !SystemEntries.BlockedToolStatuses.Contains(r.Title)).ToList();
+            return new ToolStates(
+                unmarked.Where(r => !r.Held && !r.Rented).Sum(r => r.Count),
+                unmarked.Where(r => r.Held).Sum(r => r.Count),
+                unmarked.Where(r => !r.Held && r.Rented).Sum(r => r.Count),
+                Marked(SystemEntries.BlockedToolStatuses[0]),
+                Marked(SystemEntries.BlockedToolStatuses[1]),
+                Marked(SystemEntries.BlockedToolStatuses[2]));
         }
 
         public async Task<IReadOnlyList<LocationStats>> GetLocationsAsync(

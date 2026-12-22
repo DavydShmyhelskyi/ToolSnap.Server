@@ -42,7 +42,7 @@ namespace Application.Entities.ToolTransfers.Exceptions
         : ToolTransferException(id, "Інструмент уже повернуто: прийняти передачу не можна.");
 
     public class ToolUnavailableForTransferException(ToolTransferId id)
-        : ToolTransferException(id, "Інструмент втрачено або він на обслуговуванні.");
+        : ToolTransferException(id, "Інструмент втрачено, списано або він на обслуговуванні.");
 
     public class ToolTransferEvidenceException(string reason)
         : ToolTransferException(ToolTransferId.Empty(), reason);
