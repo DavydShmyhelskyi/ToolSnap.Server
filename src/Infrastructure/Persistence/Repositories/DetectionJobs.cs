@@ -40,7 +40,9 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
     }
 
     public async Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
-        => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since, cancellationToken)
+        // Скасоване ще в черзі до ШІ не дійшло, тож ліміту не витрачає; скасоване під час обробки — витрачає.
+        => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since
+               && !(x.Status == DetectionJobStatuses.Cancelled && x.Attempts == 0), cancellationToken)
            + await context.PhotoComparisons.CountAsync(x => x.CreatedAt >= since, cancellationToken);
 
     /// <summary>Ключ advisory-блокування захоплення: усі процеси захоплюють по черзі.</summary>

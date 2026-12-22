@@ -1,5 +1,6 @@
 using FluentValidation;
 using Api.DTOs;
+using Application.Common;
 
 namespace Api.Modules.Validators
 {
@@ -37,7 +38,7 @@ namespace Api.Modules.Validators
 
             RuleFor(x => x.Password)
                 .NotEmpty().WithMessage("Password is required.")
-                .MinimumLength(6).WithMessage("Password must be at least 6 characters long.");
+                .StrongPassword();
         }
     }
 

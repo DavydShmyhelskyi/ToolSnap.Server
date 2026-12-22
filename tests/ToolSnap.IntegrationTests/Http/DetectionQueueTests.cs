@@ -425,6 +425,30 @@ public class DetectionQueueTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Cancelled_before_processing_does_not_use_the_limit_but_cancelled_during_does()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        (await dev.PutAsJsonAsync($"system/detection-limit/companies/{company.Owner.CompanyId}",
+            new DetectionLimitDto(1))).EnsureSuccessStatusCode();
+        async Task<HttpResponseMessage> DetectAsync() =>
+            await client.PostAsync($"photos-for-detection/detect/{await SessionWithPhotoAsync(client)}", null);
+
+        // Ще в черзі: ШІ не викликали, місце в ліміті звільняється.
+        var queued = await JobIdAsync(await DetectAsync());
+        (await client.PatchAsync($"detection-jobs/{queued}/cancel", null)).EnsureSuccessStatusCode();
+        var second = await DetectAsync();
+        Assert.Equal(HttpStatusCode.Accepted, second.StatusCode);
+
+        // Обробка вже почалася, а результат скасували: виклик зроблено, місце зайняте.
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+        (await client.PatchAsync($"detection-jobs/{await JobIdAsync(second)}/cancel", null)).EnsureSuccessStatusCode();
+        Assert.Equal((HttpStatusCode)429, (await DetectAsync()).StatusCode);
+    }
+
+    [Fact]
     public async Task Appdeveloper_changes_limits_but_sees_no_company_data()
     {
         var company = await TestCompany.RegisterAsync(factory);
