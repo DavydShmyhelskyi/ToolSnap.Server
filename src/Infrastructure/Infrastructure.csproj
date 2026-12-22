@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,6 +24,11 @@
 
   <ItemGroup>
     <Folder Include="Persistence\Migrations\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Фото для презентації: CC0 та суспільне надбання, джерела — Showcase/Photos/ATTRIBUTION.md. -->
+    <EmbeddedResource Include="Showcase\Photos\*.jpg" LogicalName="showcase/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

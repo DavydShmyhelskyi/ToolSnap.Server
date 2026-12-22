@@ -17,6 +17,7 @@ namespace Api.Controllers;
 
 /// <summary>«Запит розробнику» від замовника й адміністраторів; обидва бачать усі запити компанії.</summary>
 [ApiController]
+[Api.Security.NotInShowcase]
 [Route("developer-requests")]
 [Authorize(Policy = Policies.CompanyAdmin)]
 public class DeveloperRequestsController(

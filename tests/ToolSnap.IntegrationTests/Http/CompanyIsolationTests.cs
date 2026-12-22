@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -24,7 +24,6 @@ namespace ToolSnap.IntegrationTests.Http;
 [Collection(ApiCollection.Name)]
 public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper output)
 {
-    private const string DemoOwner = "owner@toolsnap.local";
 
     /// <summary>Списки, з яких збираються ідентифікатори й знімок даних компанії.</summary>
     private static readonly string[] Lists =
@@ -176,6 +175,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     [
         "POST auth/register", "POST auth/login", "POST auth/refresh", "POST auth/revoke",
         "POST auth/profile/photo", "POST users", "POST photo-sessions",
+        // Компанію презентація бере з токена; чужу перевіряє ShowcaseTests.
+        "POST showcase", "POST showcase/reset",
         // Без входу й без ідентифікатора: компанію визначає токен із листа.
         "POST email-change/confirm",
         // Чужі позначки й докази перевіряє EvidenceTests.
@@ -337,9 +338,9 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
 
     private async Task<(HttpClient Client, Dictionary<string, string> Ids)> DemoCompanyAsync()
     {
-        await EnsureDemoDataAsync();
+        // Компанія з прикладами в кожній таблиці — презентація.
         var company = await TestCompany.RegisterAsync(factory);
-        var a = await company.LoginAsync(DemoOwner);
+        var a = await ShowcaseTests.EnterAsync(company);
 
         var ids = await SharedIdsAsync(a);
         foreach (var list in Lists)
@@ -377,30 +378,6 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         ids["documentType"] = await CreateOrFindAsync(a, "vehicle-document-types", "isolation-a-doctype");
 
         return (a, ids);
-    }
-
-    private async Task EnsureDemoDataAsync()
-    {
-        using var scope = factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if (await context.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == DemoOwner)) return;
-
-        var host = await TestCompany.RegisterAsync(factory);
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Seed:DemoData"] = "true",
-                ["Seed:AdminEmail"] = host.Owner.Email,
-                ["Seed:DemoPassword"] = TestCompany.Password
-            })
-            .Build();
-
-        await new DemoDataSeeder(
-                NullLogger<DemoDataSeeder>.Instance,
-                context,
-                scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.IFileStorage>(),
-                configuration)
-            .SeedAsync();
     }
 
     private static async Task<Dictionary<string, string>> SharedIdsAsync(HttpClient client)

@@ -19,6 +19,7 @@ namespace Api.Modules
                options.Filters.Add<ValidationExceptionFilter>();
                options.Filters.Add<InUseExceptionFilter>();
                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
+               options.Filters.Add<Api.Security.ShowcaseFilter>();
                options.Filters.Add<Api.Security.SubscriptionFilter>();
                // Розробник застосунку — лише системні налаштування й спільні довідники.
                options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();

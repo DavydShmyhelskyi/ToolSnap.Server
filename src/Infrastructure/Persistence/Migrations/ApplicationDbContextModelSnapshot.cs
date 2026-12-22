@@ -47,12 +47,20 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(255)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("ShowcaseForCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showcase_for_company_id");
+
                     b.HasKey("Id")
                         .HasName("pk_companies");
 
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("ix_companies_name");
+
+                    b.HasIndex("ShowcaseForCompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_companies_showcase_for_company_id");
 
                     b.ToTable("companies", (string)null);
                 });
@@ -4307,6 +4315,15 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_work_shift_edits_shift_id");
 
                     b.ToTable("work_shift_edits", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Companies.Company", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("ShowcaseForCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_companies_showcase_for_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Damage.ContourChoice", b =>

@@ -15,6 +15,7 @@ namespace Api.Controllers;
 
 /// <summary>Доступи розробника очима замовника: дерево дозволів, код, відкликання, журнал.</summary>
 [ApiController]
+[Api.Security.NotInShowcase]
 [Route("developer-access")]
 [Authorize(Policy = Policies.CompanyOwner)]
 [AllowWhenRestricted]

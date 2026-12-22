@@ -12,6 +12,12 @@ namespace Domain.Models.Companies
         /// <summary>Мова за замовчуванням для працівників компанії.</summary>
         public string LanguageCode { get; set; } = "uk";
 
+        /// <summary>
+        /// Компанія для презентації: чия вона. <c>null</c> — справжня компанія. Лише за цією
+        /// ознакою, а не за назвою, дані компанії дозволено скидати.
+        /// </summary>
+        public Guid? ShowcaseForCompanyId { get; private set; }
+
         private Company(Guid id, string name, DateTime createdAt)
         {
             Id = id;
@@ -21,6 +27,12 @@ namespace Domain.Models.Companies
 
         public static Company New(string name)
             => new(Guid.NewGuid(), name.Trim(), DateTime.UtcNow);
+
+        public static Company NewShowcase(Guid forCompany)
+            => new(Guid.NewGuid(), $"Презентація {forCompany.ToString("N")[..12]}", DateTime.UtcNow)
+            {
+                ShowcaseForCompanyId = forCompany
+            };
 
         public void Rename(string name) => Name = name.Trim();
     }

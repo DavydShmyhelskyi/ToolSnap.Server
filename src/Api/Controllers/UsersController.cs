@@ -201,6 +201,7 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
 
+        [Api.Security.NotInShowcase]
         [HttpPatch("{id:guid}/change-password")]
         [AllowWithoutSubscription]
         [AllowWithTemporaryPassword]
@@ -228,6 +229,7 @@ namespace Api.Controllers
                 error => error.ToObjectResult());
         }
 
+        [Api.Security.NotInShowcase]
         [HttpPatch("{id:guid}/fcm-token")]
         [AllowWithoutSubscription]
         [RequireSelf(Route = "id")]
