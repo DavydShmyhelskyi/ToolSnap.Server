@@ -1,4 +1,5 @@
 using Application.Common.Interfaces.Services;
+using Domain.Models.Roles;
 using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace Api.Modules
@@ -15,10 +16,13 @@ namespace Api.Modules
             // Seed:DemoData вона готова одразу, без нього з'явиться, коли її вперше ввімкнуть.
             if (!app.Configuration.GetValue("Seed:DemoData", false)) return;
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var admin = await db.UsersByEmail(app.Configuration["Seed:AdminEmail"] ?? "admin@toolsnap.local")
+            // Показує лише розробник застосунку, тому презентація належить його службовій компанії.
+            var developer = await db.Users.IgnoreQueryFilters().AsNoTracking()
+                .Where(u => u.IsActive && u.Role!.Title == RoleNames.AppDeveloper)
+                .OrderBy(u => u.CreatedAt)
                 .FirstOrDefaultAsync();
-            if (admin is not null)
-                await scope.ServiceProvider.GetRequiredService<IShowcase>().EnsureAsync(admin.CompanyId, default);
+            if (developer is not null)
+                await scope.ServiceProvider.GetRequiredService<IShowcase>().EnsureAsync(developer.CompanyId, default);
         }
     }
 }
