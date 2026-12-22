@@ -39,8 +39,9 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         }
     }
 
-    public Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
-        => context.DetectionJobs.CountAsync(x => x.CreatedAt >= since, cancellationToken);
+    public async Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
+        => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since, cancellationToken)
+           + await context.PhotoComparisons.CountAsync(x => x.CreatedAt >= since, cancellationToken);
 
     /// <summary>Ключ advisory-блокування захоплення: усі процеси захоплюють по черзі.</summary>
     private const long ClaimLockKey = 5_284_201_142;

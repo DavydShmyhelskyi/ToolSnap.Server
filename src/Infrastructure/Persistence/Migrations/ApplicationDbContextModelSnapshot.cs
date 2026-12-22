@@ -897,6 +897,61 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("damage_reports", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Damage.PhotoComparison", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AfterSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("after_session_id");
+
+                    b.Property<Guid>("BeforeSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("before_session_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<bool>("Comparable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("comparable");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Findings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("findings");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_comparisons");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_photo_comparisons_company_id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_photo_comparisons_company_id_created_at");
+
+                    b.HasIndex("ReportId", "BeforeSessionId", "AfterSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_comparisons_report_id_before_session_id_after_session");
+
+                    b.ToTable("photo_comparisons", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Damage.VehiclePhotoRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4361,6 +4416,23 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_damage_reports_companies_company_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.Damage.PhotoComparison", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_comparisons_companies_company_id");
+
+                    b.HasOne("Domain.Models.Damage.DamageReport", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_comparisons_damage_reports_report_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Damage.VehiclePhotoRule", b =>

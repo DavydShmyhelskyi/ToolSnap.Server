@@ -91,6 +91,7 @@ public partial class ApplicationDbContext(
     public DbSet<Domain.Models.EditPolicy.CompanyEditPolicy> CompanyEditPolicies { get; set; }
     public DbSet<Domain.Models.EditPolicy.WorkReportEdit> WorkReportEdits { get; set; }
     public DbSet<Domain.Models.Damage.DamageReport> DamageReports { get; set; }
+    public DbSet<Domain.Models.Damage.PhotoComparison> PhotoComparisons { get; set; }
     public DbSet<Domain.Models.Damage.DamageAcknowledgement> DamageAcknowledgements { get; set; }
     public DbSet<Domain.Models.Damage.Contour> Contours { get; set; }
     public DbSet<Domain.Models.Damage.ContourChoice> ContourChoices { get; set; }

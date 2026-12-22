@@ -194,6 +194,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         // Репорти й контури перевіряє DamageReportTests; чужі репорти — нижче там само за компанією.
         "GET damage-reports/{}", "POST damage-reports", "PATCH damage-reports/{}/decide",
         "POST damage-reports/{}/acknowledge", "POST damage-reports/{}/invoice", "GET damage-reports/{}/invoice",
+        // Порівняння фото чужого репорту — 404 (PhotoComparisonTests).
+        "GET damage-reports/{}/comparisons", "POST damage-reports/{}/comparisons",
         "GET tools/{}/holders", "POST contours", "DELETE contours/{}", "PUT contours/vehicle-categories/{}",
         "PUT contours/tool-types/{}",
         // Доступ розробника та запити перевіряє DeveloperAccessTests (чужий запис — 404 за компанією).

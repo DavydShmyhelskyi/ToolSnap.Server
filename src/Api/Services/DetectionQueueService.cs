@@ -44,8 +44,7 @@ public class DetectionQueueService(
             if ((await photos.GetByPhotoSessionIdAsync(session, cancellationToken)).Count == 0)
                 return new NotFoundObjectResult(new DetectionRefusal("У сесії немає фото."));
 
-            var limit = await limits.EffectiveAsync(tenant.CompanyId, cancellationToken);
-            var used = await jobs.CountCreatedSinceAsync(StartOfToday(), cancellationToken);
+            var (used, limit) = await UsageAsync(cancellationToken);
             if (used >= limit)
             {
                 logger.LogInformation("Денний ліміт розпізнавань компанії {CompanyId} вичерпано ({Used}/{Limit}).",
@@ -85,6 +84,11 @@ public class DetectionQueueService(
             : new ObjectResult(new DetectionRefusal($"Розпізнавання не вдалося: {current.Error}", current.Id))
                 { StatusCode = StatusCodes.Status500InternalServerError };
     }
+
+    /// <summary>Скільки звернень до ШІ компанія зробила сьогодні й скільки їй дозволено.</summary>
+    public async Task<(int Used, int Limit)> UsageAsync(CancellationToken cancellationToken) =>
+        (await jobs.CountCreatedSinceAsync(StartOfToday(), cancellationToken),
+            await limits.EffectiveAsync(tenant.CompanyId, cancellationToken));
 
     /// <summary>
     /// «Результат отримано» скасовує push, тому позначку ставить лише власник завдання:

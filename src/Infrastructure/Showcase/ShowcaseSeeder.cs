@@ -1,5 +1,6 @@
 using Application.Common.Interfaces;
 using Domain.Models.Damage;
+using Domain.Models.Evidence;
 using Domain.Models.DetectedTools;
 using Domain.Models.Files;
 using Domain.Models.Locations;
@@ -229,6 +230,23 @@ public class ShowcaseSeeder(ApplicationDbContext db, IFileStorage storage)
             return detected;
         }
 
+        // Доказ дії зв'язує її з фото: за ним репорт показує знімки «до» й «після».
+        void Prove(ToolAssignment assignment, DetectedTool detected, string evidenceAction, DateTime at)
+        {
+            if (at <= _now.AddDays(-45)) return;
+            db.ActionEvidence.Add(new ActionEvidence
+            {
+                CompanyId = _company,
+                SubjectType = AttentionSubjects.ToolAssignment,
+                SubjectId = assignment.Id.Value,
+                Action = evidenceAction,
+                UserId = assignment.UserId.Value,
+                PhotoSessionId = detected.PhotoSessionId.Value,
+                ClientAt = at,
+                ReceivedAt = at
+            });
+        }
+
         var active = new List<ToolAssignment>();
         var index = 0;
         foreach (var item in tools.Where(t => t.Free))
@@ -245,10 +263,13 @@ public class ShowcaseSeeder(ApplicationDbContext db, IFileStorage storage)
                 var returnedAt = Workday(day + days, 16, 18);
                 if (returnedAt > _now.AddDays(-1)) break;
 
-                var assignment = ToolAssignment.New((await DetectAsync(item, site, take, takenAt, worker)).Id,
+                var took = await DetectAsync(item, site, take, takenAt, worker);
+                var gave = await DetectAsync(item, places.Main, giveBack, returnedAt, worker);
+                var assignment = ToolAssignment.New(took.Id,
                     item.Tool.Id, worker.Id, site.Id, takenAt, takenAt.AddDays(7));
-                assignment.Return(places.Main.Id,
-                    (await DetectAsync(item, places.Main, giveBack, returnedAt, worker)).Id, returnedAt);
+                assignment.Return(places.Main.Id, gave.Id, returnedAt);
+                Prove(assignment, took, EvidenceActions.Take, takenAt);
+                Prove(assignment, gave, EvidenceActions.Return, returnedAt);
                 var liability = ToolLiability.New(assignment.Id, worker.Id, item.Tool.Price);
                 liability.CloseAsReturned();
                 db.ToolAssignments.Add(assignment);
@@ -267,8 +288,9 @@ public class ShowcaseSeeder(ApplicationDbContext db, IFileStorage storage)
                 _ when index % 4 == 0 => _now.AddDays(3),
                 _ => null
             };
-            var open = ToolAssignment.New((await DetectAsync(item, place, take, since, holder)).Id,
-                item.Tool.Id, holder.Id, place.Id, since, due);
+            var picked = await DetectAsync(item, place, take, since, holder);
+            var open = ToolAssignment.New(picked.Id, item.Tool.Id, holder.Id, place.Id, since, due);
+            Prove(open, picked, EvidenceActions.Take, since);
             active.Add(open);
             db.ToolAssignments.Add(open);
             db.ToolLiabilities.Add(ToolLiability.New(open.Id, holder.Id, item.Tool.Price));
@@ -281,10 +303,13 @@ public class ShowcaseSeeder(ApplicationDbContext db, IFileStorage storage)
         var until = Workday(-2, 17, 17);
         if (active.All(a => a.ToolId != broken.Tool.Id))
         {
-            var damaged = ToolAssignment.New((await DetectAsync(broken, places.Sites[1], take, from, careless)).Id,
+            var before = await DetectAsync(broken, places.Sites[1], take, from, careless);
+            var damaged = ToolAssignment.New(before.Id,
                 broken.Tool.Id, careless.Id, places.Sites[1].Id, from, null);
             var after = await DetectAsync(broken, places.Main, giveBack, until, careless, "drill-damaged");
             damaged.Return(places.Main.Id, after.Id, until);
+            Prove(damaged, before, EvidenceActions.Take, from);
+            Prove(damaged, after, EvidenceActions.Return, until);
             damaged.MarkDamaged("Тріснув корпус біля патрона");
             var debt = ToolLiability.New(damaged.Id, careless.Id, broken.Tool.Price);
             debt.MarkDamaged(1200m, "Тріснув корпус, заміна");
