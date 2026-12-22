@@ -15,4 +15,7 @@ public class ImageContent
     public required byte[] Content { get; init; }
     public required string MimeType { get; init; }
     public string? FileName { get; init; }
+
+    /// <summary>Підпис перед зображенням, коли важливо, яке з них яке.</summary>
+    public string? Label { get; init; }
 }

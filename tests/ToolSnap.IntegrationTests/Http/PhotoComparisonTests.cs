@@ -21,6 +21,8 @@ public class PhotoComparisonTests(ApiFactory factory)
     {
         public int Calls;
         public string? Request;
+        /// <summary>Скільки перших викликів відповісти «сервіс перевантажено».</summary>
+        public int Overloaded;
         public string? Text = """
             {"comparable":true,"findings":[
               {"uk":"Тріщина біля патрона","en":"Crack near the chuck","confidence":1.4},
@@ -31,6 +33,7 @@ public class PhotoComparisonTests(ApiFactory factory)
         {
             Calls++;
             Request = await request.Content!.ReadAsStringAsync(ct);
+            if (Calls <= Overloaded) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             return Text is null
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
                 : new HttpResponseMessage(HttpStatusCode.OK)
@@ -91,10 +94,27 @@ public class PhotoComparisonTests(ApiFactory factory)
         Assert.Equal(1, gemini.Calls);
         Assert.Equal(first.Findings, again.Findings);
         Assert.Single(saved);
+        // Модель має знати, який знімок «до», а який «після».
+        Assert.True(gemini.Request!.IndexOf("BEFORE:", StringComparison.Ordinal)
+                    < gemini.Request.IndexOf("AFTER:", StringComparison.Ordinal));
         Assert.Contains("inline_data", gemini.Request);
         Assert.Contains("findings", gemini.Request);
         Assert.Equal(before, await (await client.GetAsync("damage-reports")).Content.ReadAsStringAsync());
         Assert.Equal(debts, await (await client.GetAsync("tool-valuations/liabilities")).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_short_overload_is_retried()
+    {
+        var gemini = new FakeGemini { Overloaded = 1 };
+        await using var host = Host(gemini);
+        var showcase = await ShowcaseTests.EnterAsync(await TestCompany.RegisterAsync(factory));
+        var (client, url, photos) = await ReportAsync(host, showcase);
+
+        var answer = await client.PostAsJsonAsync(url, photos);
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal(2, gemini.Calls);
     }
 
     [Fact]

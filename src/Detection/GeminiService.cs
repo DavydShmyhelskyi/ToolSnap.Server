@@ -45,6 +45,8 @@ public class GeminiService
 
         foreach (var image in request.Images)
         {
+            if (image.Label is not null)
+                parts.Add(new { text = image.Label });
             parts.Add(new
             {
                 inline_data = new
@@ -165,12 +167,14 @@ public class GeminiService
     {
         var request = new ChatWithImagesRequest
         {
-            Prompt = PhotoComparisonResult.Prompt(before.Count, after.Count),
+            Prompt = PhotoComparisonResult.Prompt,
             Schema = PhotoComparisonResult.Schema,
-            Images = before.Concat(after)
-                .Select(p => new ImageContent
+            Images = before.Select(p => (Label: "BEFORE:", Photo: p))
+                .Concat(after.Select(p => (Label: "AFTER:", Photo: p)))
+                .Select(x => new ImageContent
                 {
-                    Content = p.Content, MimeType = GetMimeType(p.FileName), FileName = p.FileName
+                    Label = x.Label, Content = x.Photo.Content, MimeType = GetMimeType(x.Photo.FileName),
+                    FileName = x.Photo.FileName
                 })
                 .ToList()
         };

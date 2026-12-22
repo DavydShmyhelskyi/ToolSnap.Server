@@ -49,6 +49,8 @@ public class PhotoComparisonsController(
     /// <summary>Стільки фото з кожного боку: далі відповідь дорожчає, а не точнішає.</summary>
     private const int PhotosPerSide = 3;
 
+    private const int Attempts = 3;
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PhotoComparisonDto>>> Get(Guid id, CancellationToken cancellationToken)
     {
@@ -90,7 +92,7 @@ public class PhotoComparisonsController(
         PhotoComparisonResult result;
         try
         {
-            result = await gemini.CompareAsync(before, after, cancellationToken);
+            result = await CompareAsync(before, after, cancellationToken);
         }
         catch (Exception ex) when (ex is HttpRequestException or GeminiRateLimitedException or JsonException
                                        or KeyNotFoundException or InvalidOperationException
@@ -123,6 +125,23 @@ public class PhotoComparisonsController(
         }
 
         return Ok(PhotoComparisonDto.FromDomain(row));
+    }
+
+    /// <summary>Перевантажений Gemini відповідає 5xx на мить: повторюємо самі, а не просимо натиснути ще раз.</summary>
+    private async Task<PhotoComparisonResult> CompareAsync(
+        List<(string, byte[])> before, List<(string, byte[])> after, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await gemini.CompareAsync(before, after, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (attempt < Attempts && (int?)ex.StatusCode >= 500)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt), cancellationToken);
+            }
+        }
     }
 
     private Task<PhotoComparison?> FindAsync(Guid id, ComparePhotosDto request, CancellationToken cancellationToken) =>
