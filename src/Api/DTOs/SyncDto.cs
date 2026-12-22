@@ -80,7 +80,12 @@ namespace Api.DTOs
         DateTimeOffset CreatedAt,
         Guid? HolderId,
         Guid? LocationId,
-        string? Nickname = null);
+        string? Nickname = null,
+        // «Де інструмент»: на якому об'єкті його видано, до коли, і позначка адміністратора
+        // (service, lost, written_off). Координат людини тут немає.
+        Guid? TakenLocationId = null,
+        DateTime? DueAt = null,
+        string? Mark = null);
 
     public record SyncUserDto(Guid Id, string FullName, bool IsActive, double? Latitude, double? Longitude);
 

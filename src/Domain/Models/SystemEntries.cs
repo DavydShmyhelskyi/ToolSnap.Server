@@ -28,6 +28,15 @@ namespace Domain.Models
         public static readonly IReadOnlyList<string> BlockedToolStatuses =
             ["на обслуговуванні", "втрачений", "списаний"];
 
+        /// <summary>Код позначки для телефона, який не знає назв статусів; <c>null</c> — позначки немає.</summary>
+        public static string? ToolMarkCode(string? status) => status switch
+        {
+            "на обслуговуванні" => "service",
+            "втрачений" => "lost",
+            "списаний" => "written_off",
+            _ => null
+        };
+
         public static readonly IReadOnlyList<string> ToolStatuses =
             [ToolAvailable, ToolInUse, .. BlockedToolStatuses];
 

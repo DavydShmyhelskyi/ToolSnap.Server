@@ -95,7 +95,7 @@ namespace Infrastructure.Persistence.Queries
 
         public Task<IReadOnlyList<Tool>> ToolsAsync(IReadOnlyList<Guid>? ids, CancellationToken ct)
         {
-            var query = context.Tools.AsNoTracking().Include(t => t.Model).AsQueryable();
+            var query = context.Tools.AsNoTracking().Include(t => t.Model).Include(t => t.ToolStatus).AsQueryable();
             if (ids is null) return ListAsync(query, ct);
             var keys = ids.Select(i => new ToolId(i)).ToList();
             return ListAsync(query.Where(x => keys.Contains(x.Id)), ct);

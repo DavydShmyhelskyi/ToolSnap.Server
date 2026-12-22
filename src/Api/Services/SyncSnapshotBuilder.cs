@@ -1,5 +1,6 @@
 using Api.DTOs;
 using Application.Common.Interfaces.Queries;
+using Domain.Models;
 using Domain.Models.Sync;
 using Domain.Models.Users;
 
@@ -127,7 +128,10 @@ namespace Api.Services
                     t.CreatedAt,
                     held ? assignment!.UserId.Value : null,
                     held ? null : assignment?.ReturnedLocationId?.Value,
-                    t.Nickname);
+                    t.Nickname,
+                    held ? assignment!.TakenLocationId.Value : null,
+                    held ? assignment!.DueAt : null,
+                    SystemEntries.ToolMarkCode(t.ToolStatus?.Title));
             }).ToList();
         }
 
