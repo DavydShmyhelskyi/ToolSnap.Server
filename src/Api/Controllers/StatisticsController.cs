@@ -63,6 +63,13 @@ namespace Api.Controllers
                     card.PerDay.Select(d => new StatsDayDto(d.Day, d.Takes, d.Returns)).ToList()));
         }
 
+        /// <summary>Стрічка подій для «Огляду»: останні видачі й повернення.</summary>
+        [HttpGet("events")]
+        [ProducesResponseType(typeof(IReadOnlyList<StatsEvent>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<IReadOnlyList<StatsEvent>>> Events(
+            CancellationToken cancellationToken, [FromQuery] int take = 8) =>
+            Ok(await queries.GetEventsAsync(Math.Clamp(take, 1, 50), cancellationToken));
+
         internal static StatsPeriod? Period(DateOnly? from, DateOnly? to)
         {
             var end = (to ?? DateOnly.FromDateTime(DateTime.UtcNow)).AddDays(1);
