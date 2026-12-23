@@ -47,6 +47,13 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<VehicleDocument>> GetExpiringDocumentsAsync(DateTime threshold, CancellationToken cancellationToken);
 
         // заправки
+        Task<int> CountOverdueAssignmentsAsync(CancellationToken cancellationToken);
+        Task<int> CountOpenAssignmentsAsync(CancellationToken cancellationToken);
+        Task<int> CountPendingFuelLogsAsync(CancellationToken cancellationToken);
+
+        /// <summary>Підтверджені заправки з указаної дати: лише коли й на яку суму.</summary>
+        Task<IReadOnlyList<(DateTime At, decimal Amount)>> GetFuelCostsAsync(DateTime from, CancellationToken cancellationToken);
+
         Task<IReadOnlyList<FuelLog>> GetFuelLogsAsync(CancellationToken cancellationToken);
         /// <summary>Заправки, які вніс користувач.</summary>
         Task<IReadOnlyList<FuelLog>> GetFuelLogsByUserAsync(UserId userId, CancellationToken cancellationToken);

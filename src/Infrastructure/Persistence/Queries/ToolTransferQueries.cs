@@ -15,7 +15,7 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<ToolTransfer>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await Transfers.ToListAsync(cancellationToken);
+            return await Transfers.AsNoTracking().ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<ToolTransfer>> GetPageAsync(

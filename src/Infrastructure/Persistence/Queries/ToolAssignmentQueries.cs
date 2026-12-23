@@ -14,12 +14,12 @@ namespace Infrastructure.Persistence.Queries
     {
         public async Task<IReadOnlyList<ToolAssignment>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.ToolAssignments.ToListAsync(cancellationToken);
+            return await context.ToolAssignments.AsNoTracking().ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<ToolAssignment>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
         {
-            return await context.ToolAssignments
+            return await context.ToolAssignments.AsNoTracking()
                 .OrderByDescending(ta => ta.TakenAt)
                 .ThenBy(ta => ta.Id)
                 .Skip(skip)

@@ -34,6 +34,15 @@ namespace Api.Controllers
             [FromQuery] Guid? userId = null,
             [FromQuery] string? state = null)
         {
+            if (Modules.Pagination.TryDatabaseChunk(HttpContext, "takenAt", true, out var chunkFrom, out var chunkTake,
+                    "toolId", "userId", "state"))
+            {
+                var (rows, all) = await queries.FilterAsync(
+                    toolId, userId, state, chunkFrom, chunkTake, cancellationToken);
+                Modules.Pagination.SetContentRange(Response, chunkFrom, rows.Count, all);
+                return Ok(rows.Select(ToolAssignmentDto.FromDomain).ToList());
+            }
+
             if (toolId is not null || userId is not null || !string.IsNullOrEmpty(state))
             {
                 // Порцію (_take) з пошуком і сортуванням ріже ListChunkFilter — йому потрібен

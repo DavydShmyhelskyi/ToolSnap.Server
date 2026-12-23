@@ -25,9 +25,12 @@ namespace Api.Controllers
             [FromQuery(Name = "_end")] int? end,
             CancellationToken cancellationToken)
         {
-            if (User.IsPrivileged() && Modules.Pagination.IsRequested(start, end))
+            int chunkFrom = 0, chunkTake = 0;
+            var chunk = User.IsPrivileged() && Modules.Pagination.TryDatabaseChunk(
+                HttpContext, "takenAt", true, out chunkFrom, out chunkTake);
+            if (chunk || (User.IsPrivileged() && Modules.Pagination.IsRequested(start, end)))
             {
-                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var (skip, take) = chunk ? (chunkFrom, chunkTake) : Modules.Pagination.ToRange(start!.Value, end!.Value);
                 var page = await queries.GetAssignmentsPageAsync(skip, take, cancellationToken);
                 Modules.Pagination.SetContentRange(
                     Response, skip, page.Count, await queries.CountAssignmentsAsync(cancellationToken));

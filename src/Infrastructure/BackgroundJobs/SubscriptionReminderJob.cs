@@ -55,6 +55,10 @@ namespace Infrastructure.BackgroundJobs
 
             var now = at ?? DateTime.UtcNow;
             var queued = 0;
+            // Один раз на прохід, а не на кожну підписку.
+            var owners = (await users.GetAllAsync(cancellationToken))
+                .Where(u => u.IsActive && u.Role?.Title == RoleNames.Owner)
+                .ToLookup(u => u.CompanyId);
             foreach (var subscription in await subscriptions.AllAsync(cancellationToken))
             {
                 var first = subscription.ActiveUntil.AddDays(-settings.ReminderDaysBefore);
@@ -62,9 +66,7 @@ namespace Infrastructure.BackgroundJobs
 
                 var slot = (int)((now - first).TotalDays / Math.Max(settings.ReminderEveryDays, 1));
 
-                foreach (var owner in (await users.GetAllAsync(cancellationToken))
-                             .Where(u => u.CompanyId == subscription.CompanyId && u.IsActive
-                                         && u.Role?.Title == RoleNames.Owner))
+                foreach (var owner in owners[subscription.CompanyId])
                 {
                     var language = await scope.ServiceProvider.GetRequiredService<IUserLanguage>()
                         .OfAsync(owner.Id, cancellationToken);
