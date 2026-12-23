@@ -23,7 +23,6 @@ namespace Api.Controllers;
 /// </summary>
 [ApiController]
 [Authorize]
-[AllowWhenRestricted]
 public class WorkEditsController(
     ApplicationDbContext context,
     IFileStorage storage,
@@ -87,6 +86,7 @@ public class WorkEditsController(
     }
 
     /// <summary>Свої початок, кінець і перерви.</summary>
+    [AllowWhenRestricted]
     [HttpPatch("work-shifts/{id:guid}/own")]
     [RequireModule(ModuleNames.WorkTime)]
     public async Task<ActionResult<WorkShiftDto>> EditShift(
@@ -114,6 +114,7 @@ public class WorkEditsController(
         return Ok(WorkShiftDto.FromDomain(shift));
     }
 
+    [AllowWhenRestricted]
     [HttpPatch("work-reports/{id:guid}")]
     [RequireModule(ModuleNames.WorkReport)]
     public async Task<IActionResult> EditReport(
@@ -133,6 +134,7 @@ public class WorkEditsController(
         return NoContent();
     }
 
+    [AllowWhenRestricted]
     [HttpPost("work-reports/{id:guid}/photos")]
     [RequireModule(ModuleNames.WorkReport)]
     [ImageUpload]
@@ -161,6 +163,7 @@ public class WorkEditsController(
     }
 
     /// <summary>Прибране фото не стирається: лишається в історії.</summary>
+    [AllowWhenRestricted]
     [HttpDelete("work-reports/{id:guid}/photos/{photoId:guid}")]
     [RequireModule(ModuleNames.WorkReport)]
     public async Task<IActionResult> RemovePhoto(Guid id, Guid photoId, CancellationToken cancellationToken)

@@ -205,6 +205,27 @@ public class SubscriptionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task After_the_restriction_a_new_shift_by_hand_and_the_edit_policy_need_payment()
+    {
+        await using var host = Enforcing();
+        var (client, owner) = await NewOwnerAsync(host);
+        var shift = new { startedAt = DateTime.UtcNow.AddHours(-3), endedAt = DateTime.UtcNow.AddHours(-1), reason = "x" };
+        var policy = new { maxDays = 3, closeWorkingDay = 2, closeHour = 12 };
+        await SetActiveUntilAsync(host, owner.CompanyId, DateTime.UtcNow.AddYears(1));
+        // Контроль: з оплатою ті самі запити доходять до самої дії.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync("edit-policy", policy)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.PaymentRequired,
+            (await client.PostAsJsonAsync("work-shifts/manual", shift)).StatusCode);
+
+        await SetActiveUntilAsync(host, owner.CompanyId, DateTime.UtcNow.AddDays(-40));
+
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await client.PutAsJsonAsync("edit-policy", policy)).StatusCode);
+        Assert.Equal(HttpStatusCode.PaymentRequired,
+            (await client.PostAsJsonAsync("work-shifts/manual", shift)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("edit-policy")).StatusCode);
+    }
+
+    [Fact]
     public async Task Actions_made_offline_before_the_restriction_are_still_accepted_for_two_weeks()
     {
         await using var host = Enforcing(stubPayments: true);

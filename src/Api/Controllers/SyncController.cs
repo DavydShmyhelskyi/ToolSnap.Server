@@ -73,7 +73,8 @@ namespace Api.Controllers
             var me = User.GetUserId()!.Value;
             var reports = (await damage.OpenAsync(cancellationToken))
                 .Concat((await damage.ListAsync(me, false, cancellationToken)).Take(100))
-                .DistinctBy(r => r.Id).Select(DamageReportDto.FromDomain).ToList();
+                .DistinctBy(r => r.Id)
+                .Select(r => DamageReportDto.ForViewer(r, me, User.IsPrivileged())).ToList();
             changed = changed with { DamageReports = reports };
             var contourSet = await ContoursController.SetAsync(context, cancellationToken);
 

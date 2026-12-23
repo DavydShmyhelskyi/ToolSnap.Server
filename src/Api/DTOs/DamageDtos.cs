@@ -15,6 +15,18 @@ public record DamageReportDto(
         r.Severity, r.Description, r.Place, r.Usage, r.OccurredAt, r.ReportedAt, r.PhotoSessionId, r.Status,
         r.RepairCost, r.Payer, r.Amount, r.PaidAt, r.DecidedAt, r.DecisionNote, r.MaintenanceId,
         r.InvoiceFileId is not null);
+
+    /// <summary>
+    /// Те саме для <paramref name="viewer"/>: чужий борг і рішення бачать лише керівники, автор репорту
+    /// та відповідальний. Решта працівників отримують попередження про несправність без грошей.
+    /// </summary>
+    public static DamageReportDto ForViewer(DamageReport r, Guid viewer, bool privileged) =>
+        privileged || r.ReportedByUserId == viewer || r.ResponsibleUserId == viewer
+            ? FromDomain(r)
+            : FromDomain(r) with
+            {
+                RepairCost = null, Payer = null, Amount = null, PaidAt = null, DecisionNote = null, HasInvoice = false
+            };
 }
 
 public record DamageReportDetailsDto(

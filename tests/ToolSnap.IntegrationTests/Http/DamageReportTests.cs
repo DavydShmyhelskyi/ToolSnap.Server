@@ -150,6 +150,33 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task While_in_repair_a_coworker_sees_the_warning_but_not_the_debt()
+    {
+        var site = await SiteAsync();
+        var (_, coworker) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var id = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+        await (await DecideAsync(site, id, new DamageDecision
+            { Status = "repair", Payer = "worker", Amount = 700, RepairCost = 900, Note = "впустив" }))
+            .ReadAsync<DamageReportDto>();
+
+        async Task<DamageReportDto[]> SeenBy(HttpClient client) =>
+        [
+            (await (await client.GetAsync("damage-reports/open")).ReadAsync<List<DamageReportDto>>()).Single(r => r.Id == id),
+            (await SyncAsync(client)).Changed.DamageReports.Single(r => r.Id == id)
+        ];
+
+        Assert.All(await SeenBy(coworker), r =>
+        {
+            Assert.Equal("тріснув корпус", r.Description);
+            Assert.True(r is { Amount: null, Payer: null, RepairCost: null, DecisionNote: null });
+        });
+        foreach (var client in new[] { site.WorkerClient, site.Company.Client })
+            Assert.All(await SeenBy(client), r => Assert.Equal(700, r.Amount));
+    }
+
+    [Fact]
     public async Task The_administrator_decides_who_pays_and_the_amount_is_required()
     {
         var site = await SiteAsync();
