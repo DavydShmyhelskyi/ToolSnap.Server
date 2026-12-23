@@ -69,7 +69,7 @@ public partial class RouteAccessTests(ApiFactory factory)
     {
         var company = await TestCompany.RegisterAsync(factory);
         var (_, admin) = await company.AddUserAsync("admin");
-        var (_, worker) = await company.AddUserAsync("worker");
+        var (workerUser, worker) = await company.AddUserAsync("worker");
         var developer = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
         var callers = new (string Name, HttpClient Client, string[] Allowed)[]
         {
@@ -90,7 +90,8 @@ public partial class RouteAccessTests(ApiFactory factory)
             if (name == "розробник" && route.Access == Anyone) continue;
 
             var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(route.Method),
-                Parameter().Replace(route.Path, Guid.Empty.ToString()))
+                // Дані за працівником кожен бачить лише свої.
+                Parameter().Replace(route.Path.Replace("{userId}", workerUser.Id.ToString()), Guid.Empty.ToString()))
             {
                 Content = route.Method == "GET" ? null : new StringContent("{}", Encoding.UTF8, "application/json")
             });
