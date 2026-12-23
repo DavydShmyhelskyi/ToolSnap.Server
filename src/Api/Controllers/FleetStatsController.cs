@@ -17,7 +17,7 @@ namespace Api.Controllers
         IVehicleOperationQueries operationQueries) : ControllerBase
     {
         [HttpGet]
-        [Authorize]
+        [Authorize(Policy = Api.Security.Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleFleetStatsDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<VehicleFleetStatsDto>> Get(CancellationToken cancellationToken)
         {

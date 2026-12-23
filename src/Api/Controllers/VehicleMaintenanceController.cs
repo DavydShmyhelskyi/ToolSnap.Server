@@ -17,7 +17,7 @@ namespace Api.Controllers
         ISender sender) : ControllerBase
     {
         [HttpGet]
-        [Authorize]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<VehicleMaintenanceDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IReadOnlyList<VehicleMaintenanceDto>>> GetAll(CancellationToken cancellationToken)
         {
@@ -26,7 +26,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("{id:guid}")]
-        [Authorize]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(VehicleMaintenanceDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<VehicleMaintenanceDto>> GetById(Guid id, CancellationToken cancellationToken)

@@ -27,7 +27,8 @@ public class DamageReportsController(
     /// <summary>Невирішені репорти: попередження тому, хто бере.</summary>
     [HttpGet("open")]
     public async Task<ActionResult<IReadOnlyList<DamageReportDto>>> Open(CancellationToken cancellationToken)
-        => Ok((await reports.OpenAsync(cancellationToken)).Select(DamageReportDto.FromDomain).ToList());
+        => Ok((await reports.OpenAsync(cancellationToken))
+            .Select(r => DamageReportDto.ForViewer(r, Actor, User.IsPrivileged())).ToList());
 
     [HttpGet("{id:guid}")]
     [Authorize(Policy = Policies.CompanyAdmin)]

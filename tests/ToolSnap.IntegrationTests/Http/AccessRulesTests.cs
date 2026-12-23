@@ -131,6 +131,18 @@ public class AccessRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, assignDeveloper.StatusCode);
     }
 
+    [Theory]
+    [InlineData("fleet-stats")]
+    [InlineData("vehicle-maintenance")]
+    public async Task Company_costs_are_for_the_administration_only(string route)
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (_, worker) = await company.AddUserAsync("worker");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await worker.GetAsync(route)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await company.Client.GetAsync(route)).StatusCode);
+    }
+
     private sealed record Profile(string FullName, string Email);
 
     [Fact]
