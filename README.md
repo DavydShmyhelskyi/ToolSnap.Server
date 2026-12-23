@@ -28,7 +28,9 @@ ToolSnap — система обліку інструментів і техні�
 - розпізнавання інструменту на фото (Gemini);
 - модуль техніки: автомобілі, спецтехніка, причепи, пальне, обслуговування, документи;
 - статистика в «Огляді», імпорт даних з Excel;
-- push-сповіщення (Firebase), синхронізація для роботи без зв'язку.
+- push-сповіщення (Firebase), синхронізація для роботи без зв'язку;
+- робочий час, фотозвіти й оренда — додаткові модулі, які вмикає замовник;
+- режим презентації з вигаданою компанією — лише для розробника застосунку ([docs/showcase.md](docs/showcase.md)).
 
 Репорти про пошкодження з рішенням про борг, редагування змін і фотозвітів у межах строку, клички інструментів, переклад
 (українська, англійська), доступ розробника з дозволу компанії — див. [docs/features-2026-12.md](docs/features-2026-12.md).
@@ -61,6 +63,15 @@ PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admi
 
 План, контракти, порівняння черг і ризики — [docs/services.md](docs/services.md).
 
+| Документ | Про що |
+|---|---|
+| [architecture.md](docs/architecture.md) | процеси, шари, шлях запиту (діаграми) |
+| [er-diagram.md](docs/er-diagram.md) | таблиці й зв'язки за модулями |
+| [api.md](docs/api.md) | домовленості API, усі маршрути й права |
+| [scenarios.md](docs/scenarios.md) | головні сценарії: видача, офлайн, борг, передача, вхід у панель |
+| [offline.md](docs/offline.md) | синхронізація й конфлікти |
+| [security.md](docs/security.md) | ключі, вхід, обмеження, хостинг |
+
 Як це запускається:
 
 - **Локально (як раніше):** лише API. З `BackgroundJobs:InProcess=true` (типово) розсилка
@@ -88,7 +99,7 @@ docker run --name toolsnap-db \
   -e POSTGRES_USER=postgres \
   -e POSTGRES_DB=toolsnap-db \
   -p 5432:5432 \
-  -d postgres:17
+  -d postgres:16
 ```
 
 3. Задайте секрети розробки (розділ нижче) і запустіть API:
@@ -214,7 +225,16 @@ dotnet test tests/ToolSnap.IntegrationTests
 
 Для CI або іншого сервера рядок можна передати змінною середовища `TOOLSNAP_TEST_CONNECTION`
 (вона має пріоритет; назва бази все одно замінюється на `toolsnap_test`). API-тести лишають
-свої дані в `toolsnap_test`. Якщо рядка немає ніде, тести зупиняються з підказкою, що саме задати.
+свої дані в `toolsnap_test`. Без цієї змінної тести беруть сервер робочої бази, тож безпечніше дати їм окремий:
+
+```bash
+docker run --rm -d --name toolsnap-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16
+TOOLSNAP_TEST_CONNECTION="Host=127.0.0.1;Port=55432;Username=postgres;Password=test" dotnet test -c Release
+docker stop toolsnap-test-db
+```
+
+Якщо рядка немає ніде, тести зупиняються з підказкою, що саме задати. Права кожного маршруту звіряє `RouteAccessTests`: новий
+маршрут треба додати в `tests/ToolSnap.IntegrationTests/Http/RouteAccess.tsv`.
 
 ### Зміна пароля бази (Docker)
 
@@ -242,8 +262,8 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Po
   і спільна бібліотека `ToolSnap.Workers.Common` (health-checks, JSON-логи);
 - `deploy/` — ініціалізація ролей бази й права для docker compose, тека ключа Firebase;
 - `tests/` — інтеграційні тести;
-- `docs/` — безпека, офлайн-режим, Firebase, iOS, проєктування модулів, фонові сервіси,
-  перевірка UI/UX.
+- `docs/` — архітектура, база, API, сценарії, безпека, офлайн-режим, Firebase, iOS, модулі,
+  фонові сервіси, перевірка UI/UX.
 
 ## Ліцензія
 
