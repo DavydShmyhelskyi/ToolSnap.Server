@@ -39,7 +39,7 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_api;Password=${API_DB_PASSWORD}
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_api;Password=${API_DB_PASSWORD};Gss Encryption Mode=Disable
       Jwt__Secret: ${JWT_SECRET:?задайте JWT_SECRET у .env}
       Encryption__Key: ${ENCRYPTION_KEY:?задайте ENCRYPTION_KEY у .env}
       Encryption__LookupKey: ${ENCRYPTION_LOOKUP_KEY:?задайте ENCRYPTION_LOOKUP_KEY у .env}
@@ -101,7 +101,7 @@ services:
       db-grants:
         condition: service_completed_successfully
     environment:
-      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_notifications;Password=${NOTIFICATIONS_DB_PASSWORD}
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_notifications;Password=${NOTIFICATIONS_DB_PASSWORD};Gss Encryption Mode=Disable
       # Лише ключ шифрування (розшифрувати FID); ключ пошуку цьому сервісу не потрібен.
       Encryption__Key: ${ENCRYPTION_KEY}
       Firebase__ServiceAccountPath: /run/firebase/service-account.json
@@ -123,7 +123,7 @@ services:
       db-grants:
         condition: service_completed_successfully
     environment:
-      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_detection;Password=${DETECTION_DB_PASSWORD}
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:-toolsnap};Username=toolsnap_detection;Password=${DETECTION_DB_PASSWORD};Gss Encryption Mode=Disable
       # Персональних даних сервіс не читає, але контекст бази вимагає ключ шифрування.
       Encryption__Key: ${ENCRYPTION_KEY}
       GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}

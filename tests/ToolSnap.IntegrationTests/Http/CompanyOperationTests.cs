@@ -46,7 +46,8 @@ public class CompanyOperationTests(ApiFactory factory)
     public async Task A_crash_in_the_middle_saves_nothing_and_a_refusal_keeps_its_record()
     {
         Assert.Null(await RunAsync(new UnhandledProbeException()));
-        Assert.NotNull(await RunAsync(new InvalidOperationException("відмова")));
+        Assert.Null(await RunAsync(new InvalidOperationException("збій")));
+        Assert.NotNull(await RunAsync(new Application.Common.Exceptions.RuleViolationException("відмова")));
         Assert.NotNull(await RunAsync(null));
     }
 

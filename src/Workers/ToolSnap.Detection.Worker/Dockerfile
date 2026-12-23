@@ -13,9 +13,9 @@ COPY src/ src/
 RUN dotnet publish src/Workers/ToolSnap.Detection.Worker/ToolSnap.Detection.Worker.csproj \
     -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# Npgsql пробує GSSAPI (Kerberos) при з'єднанні; без бібліотеки в журналі «Cannot load library libgssapi_krb5.so.2».
-RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+# chiseled-extra: лише .NET, ICU (сортування українською) і часові пояси, без оболонки й менеджера пакетів —
+# образ менший, і атакувати в ньому майже нічого. Уже працює від непривілейованого користувача.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .
 # Порт лише для /health/live і /health/ready у внутрішній мережі compose.
@@ -23,6 +23,5 @@ COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080 \
     Urls=http://0.0.0.0:8080 \
     FileStorage__Root=/data/uploads
-USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "ToolSnap.Detection.Worker.dll"]

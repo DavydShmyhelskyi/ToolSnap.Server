@@ -12,13 +12,14 @@ COPY src/ src/
 RUN dotnet publish src/Workers/ToolSnap.Notifications.Worker/ToolSnap.Notifications.Worker.csproj \
     -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# chiseled-extra: лише .NET, ICU (сортування українською) і часові пояси, без оболонки й менеджера пакетів —
+# образ менший, і атакувати в ньому майже нічого. Уже працює від непривілейованого користувача.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .
 # Порт лише для /health/live і /health/ready у внутрішній мережі compose.
 # Urls перекриває значення з appsettings.json (127.0.0.1:5031 для локального запуску).
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080 \
     Urls=http://0.0.0.0:8080
-USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "ToolSnap.Notifications.Worker.dll"]
