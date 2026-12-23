@@ -111,6 +111,7 @@ public static class ErrorCatalog
         ("rental_partially_returned", "Частину інструменту вже повернуто — закрийте оренду з розрахунком."),
         ("amount_not_positive", "Сума має бути більшою за нуль."),
         ("payment_kind_unknown", "Невідомий вид платежу."),
+        ("action_value_invalid", "Завеликий текст або число: виправте й надішліть ще раз."),
         ("dependency_failed", "Не пройшла попередня дія, від якої залежить ця."),
         ("invalid_data", "Некоректні дані."),
         ("sync_subscription_required", "Дані компанії доступні після оплати підписки."),

@@ -126,7 +126,10 @@ public class ActionEvidenceService(
         var hasPhotos = session is not null && await context.PhotosForDetection
             .AnyAsync(p => p.PhotoSessionId == session.Id, cancellationToken);
         var fromPanel = input.AllowWithoutPhoto && !hasPhotos;
-        var (latitude, longitude) = (input.Latitude, input.Longitude);
+        // Неможливі координати (зокрема 1e999, нескінченність) — те саме, що їх немає.
+        double? latitude = input.Latitude, longitude = input.Longitude;
+        if (latitude is not (>= -90 and <= 90) || longitude is not (>= -180 and <= 180))
+            (latitude, longitude) = (null, null);
         // Прямі маршрути передають місце лише у фотосесії; (0, 0) — «координат немає».
         if ((latitude is null || longitude is null) && session is not null
             && (session.Latitude != 0 || session.Longitude != 0))

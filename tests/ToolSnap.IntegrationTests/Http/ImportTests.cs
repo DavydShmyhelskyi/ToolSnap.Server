@@ -61,6 +61,39 @@ public class ImportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Workers_with_plus_phones_are_created_and_then_updated_without_losing_data()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        var username = Unique("w");
+        var phone = $"+38067{Random.Shared.Next(1000000, 9999999)}";
+
+        var created = await ResultAsync(await PostAsync(client, "workers", "commit", null, Hash(),
+            Row(2, ("fullName", "Петро Перший"), ("username", username), ("phone", phone))));
+        var updated = await ResultAsync(await PostAsync(client, "workers", "commit", "update", Hash(),
+            Row(2, ("fullName", "Петро Другий"), ("username", username))));
+
+        Assert.Empty(created.Errors);
+        Assert.Equal(1, created.Created);
+        Assert.Empty(updated.Errors);
+        Assert.Equal(1, updated.Updated);
+        var user = (await (await client.GetAsync("users")).ReadAsync<List<UserDto>>()).Single(u => u.Username == username);
+        Assert.Equal(("Петро Другий", phone), (user.FullName, user.Phone));
+    }
+
+    [Fact]
+    public async Task The_same_file_sent_twice_at_once_is_imported_once()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        var (hash, row) = (Hash(), ToolRow(2));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4)
+            .Select(async _ => await ResultAsync(await PostAsync(client, "tools", "commit", null, hash, row))));
+
+        Assert.Single(results, r => r.Applied);
+        Assert.Single(await (await client.GetAsync("tools")).ReadAsync<List<ToolDto>>());
+    }
+
+    [Fact]
     public async Task Preview_counts_without_saving_and_commit_saves_the_same()
     {
         var company = await TestCompany.RegisterAsync(factory);

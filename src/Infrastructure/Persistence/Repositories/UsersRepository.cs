@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces.Repositories;
+using Domain.Models.Roles;
 using Domain.Models.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,11 @@ namespace Infrastructure.Persistence.Repositories
             
             if (entity.Role != null)
             {
+                // Ту саму роль могли прочитати окремо (імпорт): двох її екземплярів контекст не тримає.
+                var role = context.Set<Role>().Local.FirstOrDefault(r => r.Id == entity.Role.Id);
+                if (role != null && !ReferenceEquals(role, entity.Role))
+                    context.Entry(role).State = EntityState.Detached;
+
                 context.Entry(entity.Role).State = EntityState.Unchanged;
             }
 

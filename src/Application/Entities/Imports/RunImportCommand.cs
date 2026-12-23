@@ -48,6 +48,7 @@ public class RunImportCommandHandler(
     ILogger<RunImportCommandHandler> logger)
     : IRequestHandler<RunImportCommand, Either<ImportRequestException, ImportResult>>
 {
+    private static readonly Regex Phone = new(@"^\+[\d\s()-]{9,20}$", RegexOptions.Compiled);
     private static readonly Regex Sha256 = new("^[0-9a-f]{64}$", RegexOptions.Compiled);
 
     public async Task<Either<ImportRequestException, ImportResult>> Handle(
@@ -81,6 +82,8 @@ public class RunImportCommandHandler(
         {
             var unsafeCell = row.Cells
                 .Where(c => textKeys.Contains(c.Key) && !string.IsNullOrWhiteSpace(c.Value))
+                // «+380…» — телефон, а не формула.
+                .Where(c => c.Key != "phone" || !Phone.IsMatch(c.Value!.Trim()))
                 .Select(c => (c.Key, Problem: ImportCells.CheckText(c.Value!.Trim())))
                 .FirstOrDefault(c => c.Problem is not null);
             if (unsafeCell.Problem is not null)
@@ -143,9 +146,20 @@ public class RunImportCommandHandler(
             return new ImportResult(false, false, created, updated, skipped, errors, []);
         }
 
-        await batches.AddAsync(
-            ImportBatch.New(userId.Value, request.Type, hash!, request.Mode.ToString(), created, updated, skipped),
-            cancellationToken);
+        try
+        {
+            await batches.AddAsync(
+                ImportBatch.New(userId.Value, request.Type, hash!, request.Mode.ToString(), created, updated, skipped),
+                cancellationToken);
+        }
+        catch (Exception ex) when (UniqueViolation.Is(ex))
+        {
+            // Той самий файл водночас надіслано двічі: переміг перший.
+            outer.Rollback();
+            dbContext.ClearTracked();
+            var first = await batches.FindAsync(request.Type, hash!, cancellationToken);
+            return new ImportResult(false, true, first?.Created ?? 0, first?.Updated ?? 0, first?.Skipped ?? 0, [], []);
+        }
         outer.Commit();
         return new ImportResult(true, false, created, updated, skipped, errors, notes);
     }

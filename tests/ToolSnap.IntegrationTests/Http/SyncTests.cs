@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Api.DTOs;
 using Application.Entities.Sync;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests.Http;
@@ -293,6 +296,79 @@ public class SyncTests(ApiFactory factory)
         Assert.Equal("review", problem.Status);
         var tool = (await SyncAsync(site.Company.Client)).Changed.Tools.Single(t => t.Id == site.Tool);
         Assert.Null(tool.HolderId);
+    }
+
+    [Fact]
+    public async Task Review_is_only_for_a_recently_closed_session_and_is_limited()
+    {
+        var site = await NewSiteAsync();
+        var (worker, _) = await site.Company.AddUserAsync("worker");
+        var auth = await (await factory.CreateClient().PostAsJsonAsync("auth/login",
+                new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password)))
+            .ReadAsync<AuthenticationResponseDto>();
+        var id = new Domain.Models.Users.UserId(worker.Id);
+        Task<HttpResponseMessage> SendAsync(int count) => factory.CreateClient().PostAsJsonAsync("sync/review",
+            new SyncReviewRequestDto(auth.RefreshToken!, Enumerable.Range(0, count)
+                .Select(_ => Action(SyncActionTypes.BreakStart, new SyncActionData())).ToList()));
+
+        var alive = await SendAsync(1);
+        (await site.Company.Client.PatchAsync($"users/{worker.Id}/deactivate", null)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 5; i++) (await SendAsync(45)).EnsureSuccessStatusCode();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var stored = await db.SyncActions.IgnoreQueryFilters().CountAsync(a => a.UserId == id);
+        var longAgo = DateTime.UtcNow.AddDays(-100);
+        await db.UserSessions.Where(s => s.UserId == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, longAgo));
+        var late = await SendAsync(1);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, alive.StatusCode);
+        Assert.Equal(200, stored);
+        Assert.Equal(HttpStatusCode.Unauthorized, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_issue_with_an_earlier_time_still_shows_the_holder()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+        var (worker, phone) = await site.Company.AddUserAsync("worker");
+        await SyncAsync(client, actions: [Take(site), Return(site)]);
+
+        // Годинник телефона відстає на три години.
+        var late = await SyncAsync(phone, actions: [Take(site) with { OccurredAt = DateTime.UtcNow.AddHours(-3) }]);
+
+        Assert.Equal("applied", late.Results.Single().Status);
+        Assert.Equal(worker.Id, (await SyncAsync(client)).Changed.Tools.Single(t => t.Id == site.Tool).HolderId);
+    }
+
+    [Fact]
+    public async Task What_the_database_cannot_store_is_refused_alone_and_for_good()
+    {
+        var site = await NewSiteAsync();
+        var (_, phone) = await site.Company.AddUserAsync("worker");
+        var take = Take(site);
+        SyncActionDto Damaged(string note, string severity) => Return(site) with
+        {
+            Data = new SyncActionData
+            {
+                ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = note, Severity = severity
+            }
+        };
+
+        var response = await SyncAsync(phone, actions:
+        [
+            take,
+            Damaged(new string('а', 1500), "partial"),
+            // Репорт із таким станом сервер не прийме — тоді й повернення не відбувається.
+            Damaged("тріснув корпус", "foo"),
+            Action("foo\0", new SyncActionData()),
+            Action("unknown", new SyncActionData(), files: File(SyncFile.Photo) with { Name = "" }),
+            Return(site)
+        ]);
+
+        Assert.Equal(["applied", "rejected", "rejected", "rejected", "rejected", "applied"],
+            response.Results.Select(r => r.Status));
     }
 
     [Fact]

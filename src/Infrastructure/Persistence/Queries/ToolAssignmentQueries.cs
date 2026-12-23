@@ -65,10 +65,12 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<ToolAssignment>> GetLatestPerToolAsync(CancellationToken cancellationToken)
         {
-            // Один запит на всі інструменти: беремо призначення, після якого не було новіших.
+            // Один запит на всі інструменти: відкрита видача, а без неї — та, після якої не було новіших.
             return await context.ToolAssignments
                 .AsNoTracking()
-                .Where(a => !context.ToolAssignments.Any(b => b.ToolId == a.ToolId && b.TakenAt > a.TakenAt))
+                .Where(a => a.ReturnedAt == null
+                    || !context.ToolAssignments.Any(b => b.ToolId == a.ToolId
+                        && (b.TakenAt > a.TakenAt || b.ReturnedAt == null)))
                 .ToListAsync(cancellationToken);
         }
 

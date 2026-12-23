@@ -1,5 +1,6 @@
 using Application.Common.Interfaces.Repositories;
 using Domain.Models.Sync;
+using Domain.Models.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence.Repositories
@@ -13,6 +14,10 @@ namespace Infrastructure.Persistence.Repositories
 
         public Task<SyncAction?> FindOwnAsync(Guid id, CancellationToken cancellationToken) =>
             context.SyncActions.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+        public Task<int> CountReviewAsync(UserId userId, CancellationToken cancellationToken) =>
+            context.SyncActions.CountAsync(
+                a => a.UserId == userId && a.Status == SyncStatuses.Review, cancellationToken);
 
         public async Task AddAsync(SyncAction entity, CancellationToken cancellationToken)
         {
