@@ -1,6 +1,9 @@
 using Api.DTOs;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Services;
 using Domain.Models;
+using Domain.Models.Modules;
 using Domain.Models.Sync;
 using Domain.Models.Users;
 
@@ -9,7 +12,7 @@ namespace Api.Services
     /// <summary>Складає те, що телефон має змінити у своїй базі.</summary>
     public class SyncSnapshotBuilder(
         ISyncQueries queries, IWorkShiftQueries workShifts, IWorkReportQueries workReports,
-        IRentalQueries rentals)
+        IRentalQueries rentals, IModuleAccess modules, ICurrentTenant tenant)
     {
         /// <param name="userId">Чий це телефон.</param>
         /// <param name="seesPlaces">Чи показувати, де колеги: лише адміністрації, працівникові — ні.</param>
@@ -99,7 +102,10 @@ namespace Api.Services
                 WorkReports = await Section(SyncSectionNames.WorkReports,
                     async ids => Map(await workReports.OwnAsync(userId, ids, ct), WorkReportDto.FromDomain), x => x.Id),
                 Rentals = await Section(SyncSectionNames.Rentals,
-                    async ids => Map(await rentals.OpenAsync(ids, ct), r => RentalDto.FromDomain(r, withContacts: false)),
+                    // Вимкнений модуль для телефона порожній, як і його маршрути.
+                    async ids => await modules.IsEnabledAsync(tenant.CompanyId, ModuleNames.ToolRental, ct)
+                        ? Map(await rentals.OpenAsync(ids, ct), r => RentalDto.FromDomain(r, withContacts: false))
+                        : [],
                     x => x.Id)
             };
 

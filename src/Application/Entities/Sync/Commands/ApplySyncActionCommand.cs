@@ -101,6 +101,11 @@ public class ApplySyncActionCommandHandler(
                 transaction.Rollback();
                 outcome = SyncOutcome.Retry();
             }
+            catch (Exception ex) when (InvalidValueViolation.Is(ex))
+            {
+                transaction.Rollback();
+                outcome = SyncOutcome.Rejected(SyncActionExecutor.InvalidValue);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 transaction.Rollback();
@@ -119,7 +124,18 @@ public class ApplySyncActionCommandHandler(
         if (outcome.Status == SyncStatuses.Retry)
             return new SyncActionResult(action.Id, SyncStatuses.Retry);
 
-        await RecordAsync(action, occurredAt, userId, outcome.Error, cancellationToken);
+        try
+        {
+            await RecordAsync(action, occurredAt, userId, outcome.Error, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Запис для адміністратора не вдався (зіпсована назва файлу чи тип): відмова однієї дії
+            // все одно не має зупиняти решту пакета.
+            dbContext.ClearTracked();
+            logger.LogError(ex, "Відмову дії {ActionId} не записано.", action.Id);
+        }
+
         return new SyncActionResult(
             action.Id, SyncStatuses.Rejected, outcome.Error, outcome.HolderName, outcome.HolderSince, outcome.Code);
     }

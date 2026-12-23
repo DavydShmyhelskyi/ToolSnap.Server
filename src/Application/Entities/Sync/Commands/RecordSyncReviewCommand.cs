@@ -27,6 +27,12 @@ public class RecordSyncReviewCommandHandler(
     SyncActionExecutor executor)
     : IRequestHandler<RecordSyncReviewCommand, bool>
 {
+    /// <summary>Стільки ж, скільки діє позначка часу дії в синхронізації.</summary>
+    private static readonly TimeSpan AcceptedAfterClosing = TimeSpan.FromDays(62);
+
+    /// <summary>Більше від одного працівника на перегляд не приймаємо: справжня черга значно менша.</summary>
+    private const int MaxPerUser = 200;
+
     public async Task<bool> Handle(RecordSyncReviewCommand request, CancellationToken cancellationToken)
     {
         var session = await sessions.FindByTokenHashAsync(
@@ -38,9 +44,15 @@ public class RecordSyncReviewCommandHandler(
         if (user is null)
             return false;
 
+        // Жива сесія надсилає дії звичайним шляхом, а давно закрита вже нічого не винна.
+        var now = DateTime.UtcNow;
+        if (session.IsActive(now) && user.IsActive || session.RevokedAt < now - AcceptedAfterClosing)
+            return false;
+
         tenant.UseCompany(user.CompanyId);
 
-        foreach (var action in request.Actions)
+        var room = MaxPerUser - await actions.CountReviewAsync(user.Id, cancellationToken);
+        foreach (var action in request.Actions.Take(Math.Max(room, 0)))
         {
             if (await actions.FindAsync(action.Id, cancellationToken) is not null)
                 continue;

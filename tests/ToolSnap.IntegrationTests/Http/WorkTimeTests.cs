@@ -104,6 +104,26 @@ public class WorkTimeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_impossible_coordinate_does_not_break_the_timesheet()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        await SetModuleAsync(company.Client, ModuleNames.WorkTime, true);
+        var (_, worker) = await company.AddUserAsync("worker");
+        await SyncAsync(worker, Action(SyncActionTypes.ShiftStart, DateTime.UtcNow.AddHours(-1),
+            new SyncActionData { LocationId = await LocationAsync(company.Client) }));
+
+        // 1e999 у JSON правильне, а в double це вже нескінченність.
+        var json = $$"""{"actions":[{"id":"{{Guid.NewGuid()}}","type":"shift.end","occurredAt":"{{DateTime.UtcNow:O}}","data":{"latitude":1e999,"longitude":30},"files":[]}]}""";
+        var response = await (await worker.PostAsync("sync",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"))).ReadAsync<SyncResponseDto>();
+
+        Assert.Equal("applied", response.Results.Single().Status);
+        var shift = Assert.Single(await (await company.Client.GetAsync("work-shifts")).ReadAsync<List<WorkShiftDto>>());
+        Assert.NotNull(shift.EndedAt);
+        Assert.Null(shift.EndLatitude);
+    }
+
+    [Fact]
     public async Task An_admin_closes_a_forgotten_shift_and_the_edit_is_logged()
     {
         var company = await TestCompany.RegisterAsync(factory);

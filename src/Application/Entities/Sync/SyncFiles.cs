@@ -18,7 +18,8 @@ public static class SyncFiles
         if (action.Files.FirstOrDefault() is not { } source)
             return;
 
-        var file = StoredFile.New($"sync-problems/{record.Id}", source.Name, source.ContentType, source.Content.Length);
+        var file = StoredFile.New($"sync-problems/{record.Id}", string.IsNullOrWhiteSpace(source.Name) ? "file" : source.Name,
+            source.ContentType, source.Content.Length);
         await fileRepository.AddAsync(file, cancellationToken);
         using var stream = new MemoryStream(source.Content);
         await fileStorage.UploadAsync(stream, file.StorageKey, cancellationToken);

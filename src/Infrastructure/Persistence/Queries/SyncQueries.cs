@@ -104,8 +104,11 @@ namespace Infrastructure.Persistence.Queries
         public Task<IReadOnlyList<ToolAssignment>> LatestAssignmentsAsync(
             IReadOnlyList<Guid>? toolIds, CancellationToken ct)
         {
+            // Відкрита видача завжди остання: годинник телефона міг записати їй час, раніший за закриту.
             var query = context.ToolAssignments.AsNoTracking()
-                .Where(a => !context.ToolAssignments.Any(b => b.ToolId == a.ToolId && b.TakenAt > a.TakenAt));
+                .Where(a => a.ReturnedAt == null
+                    || !context.ToolAssignments.Any(b => b.ToolId == a.ToolId
+                        && (b.TakenAt > a.TakenAt || b.ReturnedAt == null)));
             if (toolIds is null) return ListAsync(query, ct);
             var keys = toolIds.Select(i => new ToolId(i)).ToList();
             return ListAsync(query.Where(a => keys.Contains(a.ToolId)), ct);

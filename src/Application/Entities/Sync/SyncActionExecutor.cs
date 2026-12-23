@@ -1,6 +1,7 @@
 using Application.Common.Availability;
 using Application.Common.Evidence;
 using Application.Common.Localization;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Services;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
@@ -80,6 +81,7 @@ public class SyncActionExecutor(
         if (action.Files.Any(f => f.Content.Length == 0 || f.Content.Length > MaxFileBytes))
             return SyncOutcome.Rejected("Файл порожній або більший за 10 МБ.");
 
+        action = action with { Data = Measured(action.Data) };
         var data = action.Data;
         // Скасувати щойно створену передачу телефон може, ще не знаючи її номера.
         var transferId = data.TransferId ?? dependencyResult ?? Guid.Empty;
@@ -178,6 +180,21 @@ public class SyncActionExecutor(
         };
     }
 
+    /// <summary>
+    /// JSON дозволяє 1e999, а це вже нескінченність: база її збереже, але жодна відповідь із нею не
+    /// складеться. Такі координати — те саме, що їх немає; впевненість лишається в межах 0–1.
+    /// </summary>
+    private static SyncActionData Measured(SyncActionData data)
+    {
+        var known = data is { Latitude: >= -90 and <= 90, Longitude: >= -180 and <= 180 };
+        return data with
+        {
+            Latitude = known ? data.Latitude : null,
+            Longitude = known ? data.Longitude : null,
+            Confidence = data.Confidence is >= 0 and <= 1 ? data.Confidence : data.Confidence > 1 ? 1 : null
+        };
+    }
+
     private static RentalPhoto? RentalPhotoOf(PhoneAction action) =>
         action.Files.FirstOrDefault(f => f.Kind == SyncFile.Photo) is { } file
             ? new RentalPhoto(file.Name, file.ContentType, file.Content)
@@ -261,7 +278,10 @@ public class SyncActionExecutor(
             return returned;
 
         // Пошкодження при поверненні — той самий репорт, що й з інших місць.
-        await ReportReturnDamageAsync(action, occurredAt, userId, toolId, detected.PhotoSessionId.Value, ct);
+        // Відмова репорту скасовує й повернення: інакше пошкодження зникло б без сліду.
+        if (await ReportReturnDamageAsync(action, occurredAt, userId, toolId, detected.PhotoSessionId.Value, ct)
+            is { } refusal)
+            return SyncOutcome.Rejected(refusal);
         if (action.Files.FirstOrDefault(f => f.Kind == SyncFile.Damage) is not { } photo)
             return returned;
 
@@ -359,7 +379,7 @@ public class SyncActionExecutor(
             data.Confidence ?? 0, data.RedFlagged), ct);
     }
 
-    private async Task ReportReturnDamageAsync(PhoneAction action, DateTime occurredAt, UserId userId,
+    private async Task<string?> ReportReturnDamageAsync(PhoneAction action, DateTime occurredAt, UserId userId,
         ToolId toolId, Guid returnSessionId, CancellationToken ct)
     {
         var sessionId = returnSessionId;
@@ -375,7 +395,7 @@ public class SyncActionExecutor(
                 sessionId = session.Id.Value;
         }
 
-        await damage.CreateAsync(userId.Value, false, new NewDamageReport
+        var (report, refusal) = await damage.CreateAsync(userId.Value, false, new NewDamageReport
         {
             ToolId = toolId.Value,
             Stage = "return",
@@ -384,6 +404,7 @@ public class SyncActionExecutor(
             OccurredAt = occurredAt,
             PhotoSessionId = sessionId
         }, ct);
+        return report is null ? refusal : null;
     }
 
     private async Task<SyncOutcome> ReportDamageAsync(
@@ -575,6 +596,8 @@ public class SyncActionExecutor(
         return item is null ? title : $"{title}: {item}";
     }
 
+    internal const string InvalidValue = "Завеликий текст або число: виправте й надішліть ще раз.";
+
     private static T? Value<T>(Option<T> option) where T : class =>
         option.MatchUnsafe(value => value, () => null);
 
@@ -583,7 +606,9 @@ public class SyncActionExecutor(
         where TError : Exception =>
         result.Match(
             value => SyncOutcome.Applied(id(value)),
-            error => error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
+            error => InvalidValueViolation.Is(error)
+                ? SyncOutcome.Rejected(InvalidValue)
+                : error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
                 ? SyncOutcome.Retry()
                 : SyncOutcome.Rejected(error is RuleViolationException
                     || error.GetType().Name.EndsWith("EvidenceException", StringComparison.Ordinal)

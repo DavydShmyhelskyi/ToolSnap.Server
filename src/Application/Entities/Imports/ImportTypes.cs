@@ -193,8 +193,9 @@ internal sealed class WorkersImport(
         {
             UserId = existing.Id.Value,
             FullName = fullName,
-            Email = email ?? "",
-            Phone = phone ?? "",
+            // Порожня клітинка чи відсутня колонка нічого не стирає.
+            Email = email,
+            Phone = phone,
             RoleId = role.Id.Value
         }, cancellationToken)).Unwrap();
         return RowOutcome.Updated();
