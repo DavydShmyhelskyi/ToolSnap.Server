@@ -22,7 +22,7 @@ public class ResponseTransportTests(ApiFactory factory)
 
         var plain = await GetAsync(client, "tool-types");
         var packed = await GetAsync(client, "tool-types", ("Accept-Encoding", "gzip"));
-        var list = await GetAsync(client, "locations?_from=0&_take=5", ("Accept-Encoding", "gzip"));
+        var list = await GetAsync(client, "action-types?_from=0&_take=5", ("Accept-Encoding", "gzip"));
         var profile = await GetAsync(client, "auth/profile", ("Accept-Encoding", "gzip"));
 
         Assert.Empty(plain.Content.Headers.ContentEncoding);
