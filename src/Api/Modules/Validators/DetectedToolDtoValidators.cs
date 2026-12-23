@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Api.DTOs;
 
 namespace Api.Modules.Validators
@@ -7,6 +7,8 @@ namespace Api.Modules.Validators
     {
         public CreateDetectedToolDtoValidator()
         {
+            RuleFor(x => x.ModelText).MaximumLength(500);
+
             RuleFor(x => x.PhotoSessionId)
                 .NotEmpty()
                 .WithMessage("PhotoSessionId is required.");
@@ -43,6 +45,8 @@ namespace Api.Modules.Validators
     {
         public CreateDetectedToolBatchItemDtoValidator()
         {
+            RuleFor(x => x.ModelText).MaximumLength(500);
+
             RuleFor(x => x.PhotoSessionId)
                 .NotEmpty()
                 .WithMessage("PhotoSessionId is required.");

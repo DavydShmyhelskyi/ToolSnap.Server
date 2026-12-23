@@ -60,6 +60,17 @@ public static class NotificationTime
     public static string FormatDate(DateTime utc, TimeZoneInfo zone)
         => Local(utc, zone).ToString("dd.MM.yyyy", Ukrainian);
 
+    /// <summary>Місцева дата, на яку припадає мить <paramref name="utc"/>.</summary>
+    public static DateOnly DayOf(DateTime utc, TimeZoneInfo zone) => DateOnly.FromDateTime(Local(utc, zone));
+
+    /// <summary>Мить (UTC), коли починається місцева дата; доба в дні переведення годинника триває 23 чи 25 годин.</summary>
+    public static DateTime StartOf(DateOnly day, TimeZoneInfo zone)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        // У деяких поясах годинник переводять саме опівночі: тоді доба починається на годину пізніше.
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(midnight) ? midnight.AddHours(1) : midnight, zone);
+    }
+
     // У базі час зберігається в UTC; значення без позначки теж вважаємо UTC.
     private static DateTime Local(DateTime utc, TimeZoneInfo zone)
         => TimeZoneInfo.ConvertTimeFromUtc(

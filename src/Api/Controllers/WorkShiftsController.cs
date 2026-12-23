@@ -5,6 +5,7 @@ using Application.Common.Exceptions;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.WorkShifts.Commands;
 using Domain.Models.Modules;
+using Application.Common.Settings;
 using Domain.Models.WorkTime;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -21,8 +22,12 @@ namespace Api.Controllers
     [Route("work-shifts")]
     [Authorize]
     [RequireModule(ModuleNames.WorkTime)]
-    public class WorkShiftsController(ISender sender, IWorkShiftQueries queries) : ControllerBase
+    public class WorkShiftsController(
+        ISender sender, IWorkShiftQueries queries, NotificationSettings settings) : ControllerBase
     {
+        // Доба табеля — місцева: нічна зміна ділиться опівночі за годинником працівника.
+        private TimeZoneInfo Zone => NotificationTime.Resolve(settings.TimeZone);
+
         [HttpGet]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<WorkShiftDto>), StatusCodes.Status200OK)]
@@ -31,7 +36,7 @@ namespace Api.Controllers
             [FromQuery] Guid? userId, [FromQuery] Guid? locationId,
             CancellationToken cancellationToken)
         {
-            if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
+            if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var shifts = await queries.ListAsync(period.From, period.To, userId, locationId, cancellationToken);
             return Ok(shifts.Select(WorkShiftDto.FromDomain).ToList());
         }
@@ -42,7 +47,7 @@ namespace Api.Controllers
         public async Task<ActionResult<IReadOnlyList<WorkShiftDto>>> My(
             [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
         {
-            if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
+            if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var shifts = await queries.ListAsync(period.From, period.To, User.GetUserId(), null, cancellationToken);
             return Ok(shifts.Select(WorkShiftDto.FromDomain).ToList());
         }
@@ -101,17 +106,17 @@ namespace Api.Controllers
         public async Task<ActionResult<WorkTimeStatsDto>> Stats(
             [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
         {
-            if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
+            if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var shifts = await queries.ListAsync(period.From, period.To, null, null, cancellationToken);
-            return Ok(Summarize(shifts, period.From, period.To, DateTime.UtcNow));
+            return Ok(Summarize(shifts, period.From, period.To, DateTime.UtcNow, Zone));
         }
 
         /// <summary>
-        /// Хвилини рахуються лише в межах періоду й розкладаються по днях (UTC, як решта
-        /// статистики), тож нічна зміна ділиться між двома днями.
+        /// Хвилини рахуються лише в межах періоду й розкладаються по місцевих днях
+        /// (<c>Notifications:TimeZone</c>), тож нічна зміна ділиться між двома днями.
         /// </summary>
         internal static WorkTimeStatsDto Summarize(
-            IReadOnlyList<WorkShift> shifts, DateTime from, DateTime to, DateTime now)
+            IReadOnlyList<WorkShift> shifts, DateTime from, DateTime to, DateTime now, TimeZoneInfo zone)
         {
             var workers = shifts
                 .GroupBy(s => s.UserId.Value)
@@ -119,7 +124,7 @@ namespace Api.Controllers
                 {
                     var days = new SortedDictionary<DateOnly, double>();
                     foreach (var shift in group)
-                        foreach (var (day, minutes) in SplitByDay(shift, from, to, now))
+                        foreach (var (day, minutes) in SplitByDay(shift, from, to, now, zone))
                             days[day] = days.GetValueOrDefault(day) + minutes;
 
                     return new WorkTimeWorkerDto(
@@ -143,16 +148,17 @@ namespace Api.Controllers
         }
 
         private static IEnumerable<(DateOnly Day, double Minutes)> SplitByDay(
-            WorkShift shift, DateTime from, DateTime to, DateTime now)
+            WorkShift shift, DateTime from, DateTime to, DateTime now, TimeZoneInfo zone)
         {
             var start = shift.StartedAt < from ? from : shift.StartedAt;
             var end = shift.EndedAt ?? now;
             if (end > to) end = to;
 
-            for (var day = start.Date; day < end; day = day.AddDays(1))
+            for (var day = NotificationTime.DayOf(start, zone); NotificationTime.StartOf(day, zone) < end; day = day.AddDays(1))
             {
-                var dayStart = day < start ? start : day;
-                var dayEnd = day.AddDays(1) > end ? end : day.AddDays(1);
+                var (midnight, next) = (NotificationTime.StartOf(day, zone), NotificationTime.StartOf(day.AddDays(1), zone));
+                var dayStart = midnight < start ? start : midnight;
+                var dayEnd = next > end ? end : next;
                 var minutes = (dayEnd - dayStart).TotalMinutes;
                 foreach (var pause in shift.Breaks)
                 {
@@ -162,7 +168,7 @@ namespace Api.Controllers
                 }
 
                 if (minutes > 0)
-                    yield return (DateOnly.FromDateTime(day), minutes);
+                    yield return (day, minutes);
             }
         }
     }

@@ -220,6 +220,22 @@ public class WorkerBoundariesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_model_written_by_hand_is_kept()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        var session = await SessionAsync(client);
+        var item = new { photoSessionId = session, toolTypeId = (await TitledAsync(client, "tool-types"))[0].Id,
+            confidence = 1, redFlagged = false, modelText = "GSB 18V-55" };
+
+        var one = await (await client.PostAsJsonAsync("detected-tools", item)).ReadAsync<DetectedToolDto>();
+        var batch = await (await client.PostAsJsonAsync("detected-tools/batch", new { items = new[] { item } }))
+            .ReadAsync<List<DetectedToolDto>>();
+
+        Assert.Equal("GSB 18V-55", one.ModelText);
+        Assert.Equal("GSB 18V-55", Assert.Single(batch).ModelText);
+    }
+
+    [Fact]
     public async Task One_session_holds_a_limited_number_of_photos()
     {
         var client = (await TestCompany.RegisterAsync(factory)).Client;

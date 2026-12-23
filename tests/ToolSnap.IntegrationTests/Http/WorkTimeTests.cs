@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using Api.DTOs;
 using Application.Entities.Sync;
 using Domain.Models.Modules;
+using Domain.Models.WorkTime;
+using Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests.Http;
@@ -101,6 +104,37 @@ public class WorkTimeTests(ApiFactory factory)
 
         var stats = await (await company.Client.GetAsync("statistics/work-time")).ReadAsync<WorkTimeStatsDto>();
         Assert.Equal(180, stats.Workers.Single(w => w.UserId == user.Id).WorkedMinutes);
+    }
+
+    // Зміна 22:00–06:00 за Києвом. Восени того ранку годинник переводять назад (9 годин), навесні — вперед (7).
+    [Theory]
+    [InlineData("2026-12-10T20:00Z", "2026-12-11T04:00Z", "2026-12-10", 120, "2026-12-11", 360)]
+    [InlineData("2026-10-24T19:00Z", "2026-10-25T04:00Z", "2026-10-24", 120, "2026-10-25", 420)]
+    [InlineData("2026-03-28T20:00Z", "2026-03-29T03:00Z", "2026-03-28", 120, "2026-03-29", 300)]
+    public async Task A_night_shift_is_split_at_the_local_midnight(
+        string start, string end, string firstDay, int firstMinutes, string secondDay, int secondMinutes)
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        await SetModuleAsync(company.Client, ModuleNames.WorkTime, true);
+        var location = await LocationAsync(company.Client);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var shift = WorkShift.Start(new(company.Owner.Id), new(location), DateTimeOffset.Parse(start).UtcDateTime,
+                null, null, WorkShiftSources.Manual, "тест");
+            shift.End(DateTimeOffset.Parse(end).UtcDateTime, null, null);
+            db.WorkShifts.Add(shift);
+            await db.SaveChangesAsync();
+        }
+
+        async Task<WorkTimeStatsDto> StatsAsync(string from, string to) => await (await company.Client.GetAsync(
+            $"statistics/work-time?from={from}&to={to}")).ReadAsync<WorkTimeStatsDto>();
+        var days = Assert.Single((await StatsAsync(firstDay, secondDay)).Workers).Days;
+
+        Assert.Equal([(DateOnly.Parse(firstDay), firstMinutes), (DateOnly.Parse(secondDay), secondMinutes)],
+            days.Select(d => (d.Day, d.WorkedMinutes)));
+        // Межі самого періоду — теж місцеві: другий день окремо не забирає хвилин у першого.
+        Assert.Equal(secondMinutes, (await StatsAsync(secondDay, secondDay)).WorkedMinutes);
     }
 
     [Fact]
