@@ -44,17 +44,16 @@ public class DetectionQueueService(
             if ((await photos.GetByPhotoSessionIdAsync(session, cancellationToken)).Count == 0)
                 return new NotFoundObjectResult(new DetectionRefusal("У сесії немає фото."));
 
-            var (used, limit) = await UsageAsync(cancellationToken);
-            if (used >= limit)
+            var limit = await limits.EffectiveAsync(tenant.CompanyId, cancellationToken);
+            job = await jobs.AddWithinLimitAsync(DetectionJob.New(new UserId(userId), session, DateTime.UtcNow),
+                tenant.CompanyId, StartOfToday(), limit, cancellationToken);
+            if (job is null)
             {
-                logger.LogInformation("Денний ліміт розпізнавань компанії {CompanyId} вичерпано ({Used}/{Limit}).",
-                    tenant.CompanyId, used, limit);
+                logger.LogInformation("Денний ліміт розпізнавань компанії {CompanyId} вичерпано ({Limit}).",
+                    tenant.CompanyId, limit);
                 return new ObjectResult(new DetectionRefusal(LimitMessage, DailyLimit: limit))
                     { StatusCode = StatusCodes.Status429TooManyRequests };
             }
-
-            job = await jobs.AddOrGetAsync(DetectionJob.New(new UserId(userId), session, DateTime.UtcNow),
-                cancellationToken);
         }
 
         var wait = Math.Clamp(waitSeconds ?? settings.WaitSeconds, 0, Math.Max(0, settings.WaitSeconds));

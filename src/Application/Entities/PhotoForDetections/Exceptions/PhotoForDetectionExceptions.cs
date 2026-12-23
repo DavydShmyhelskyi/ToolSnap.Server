@@ -17,6 +17,9 @@ namespace Application.Entities.PhotoForDetections.Exceptions
         public PhotoSessionId PhotoSessionId { get; } = photoSessionId;
     }
 
+    public class TooManySessionPhotosException()
+        : PhotoForDetectionException(PhotoForDetectionId.Empty(), "У сесії забагато фото: не більше 20.");
+
     public class UnhandledPhotoForDetectionException(PhotoForDetectionId id, Exception? innerException = null)
         : PhotoForDetectionException(id, "Unexpected error occured", innerException);
 }

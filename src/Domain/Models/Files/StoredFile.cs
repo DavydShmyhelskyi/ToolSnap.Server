@@ -47,7 +47,10 @@ namespace Domain.Models.Files
                 throw new ArgumentException("OriginalName is required.", nameof(originalName));
 
             var id = StoredFileId.New();
+            // Розширення задає клієнт: довге чи незвичне в назву на диску не беремо.
             var extension = Path.GetExtension(originalName);
+            if (extension.Length > 10 || !extension.Skip(1).All(char.IsAsciiLetterOrDigit))
+                extension = "";
 
             return new StoredFile(
                 id,

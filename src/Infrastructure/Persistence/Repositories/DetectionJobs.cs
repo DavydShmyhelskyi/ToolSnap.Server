@@ -39,6 +39,18 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         }
     }
 
+    public async Task<DetectionJob?> AddWithinLimitAsync(
+        DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
+    {
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync($"ai-limit:{companyId}", cancellationToken);
+        var added = await GetBySessionAsync(job.PhotoSessionId, cancellationToken);
+        if (added is null && await CountCreatedSinceAsync(since, cancellationToken) < limit)
+            added = await AddOrGetAsync(job, cancellationToken);
+        transaction.Commit();
+        return added;
+    }
+
     public async Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
         // Скасоване ще в черзі до ШІ не дійшло, тож ліміту не витрачає; скасоване під час обробки — витрачає.
         => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since

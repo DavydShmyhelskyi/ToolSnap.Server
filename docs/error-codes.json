@@ -274,6 +274,7 @@
  "too_many_attempts",
  "too_many_ids",
  "too_many_password_attempts",
+ "too_many_session_photos",
  "tool_already_exists",
  "tool_already_rented",
  "tool_already_taken",

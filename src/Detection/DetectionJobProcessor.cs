@@ -148,6 +148,10 @@ public class DetectionJobProcessor : BackgroundService
         try
         {
             var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
+            // Стільки разів завдання вже захоплювали, і щоразу процес зникав, не зберігши підсумку.
+            if (job.Attempts > DetectionJob.MaxAttempts)
+                throw new InvalidOperationException("Обробку кілька разів перервано.");
+
             var photos = (await mediator.Send(
                     new GetPhotoFilesBySessionCommand { PhotoSessionId = job.PhotoSessionId.Value }, work.Token))
                 .Match(files => files, _ => (IReadOnlyList<(string FileName, byte[] Content)>)[]);
@@ -220,9 +224,10 @@ public class DetectionJobProcessor : BackgroundService
         // Результат і push зберігаються, лише якщо завдання тим часом не скасували.
         var saved = await jobs.SaveIfStillProcessingAsync(job, async () =>
         {
-            var texts = NotificationTexts.DetectionReady(
-                await scope.ServiceProvider.GetRequiredService<IUserLanguage>().OfAsync(job.UserId, cancellationToken));
             if (job.Status == DetectionJobStatuses.Succeeded && job.ResultSeenAt is null && !job.IsVerification)
+            {
+                var texts = NotificationTexts.DetectionReady(await scope.ServiceProvider
+                    .GetRequiredService<IUserLanguage>().OfAsync(job.UserId, cancellationToken));
                 // Крок 7: push «результат готовий» — у тій самій транзакції, що й результат.
                 // Затримка — від справжнього завершення: інакше після довгої відповіді Gemini
                 // push був би «на часі» одразу й міг випередити опитування з відкритого екрана.
@@ -230,6 +235,7 @@ public class DetectionJobProcessor : BackgroundService
                     job.UserId, OutboxKinds.DetectionReady, ReadyDedupKey(job.Id), job.Id,
                     texts.Title, texts.Body,
                     ReadyRoute(job.Id), job.FinishedAt!.Value + ReadyPushDelay, cancellationToken);
+            }
         }, cancellationToken);
         if (!saved)
         {

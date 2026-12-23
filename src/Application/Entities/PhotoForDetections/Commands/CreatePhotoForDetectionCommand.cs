@@ -23,9 +23,12 @@ namespace Application.Entities.PhotoForDetections.Commands
     IPhotoForDetectionRepository repository,
     IStoredFileRepository fileRepository,
     IPhotoSessionsQueries photoSessionQueries,
+    IPhotoForDetectionQueries photoQueries,
     IFileStorage fileStorage)
     : IRequestHandler<CreatePhotoForDetectionCommand, Either<PhotoForDetectionException, PhotoForDetection>>
     {
+        public const int MaxPhotosPerSession = 20;
+
         public async Task<Either<PhotoForDetectionException, PhotoForDetection>> Handle(
             CreatePhotoForDetectionCommand request,
             CancellationToken cancellationToken)
@@ -35,6 +38,11 @@ namespace Application.Entities.PhotoForDetections.Commands
             var photoSession = await photoSessionQueries.GetByIdAsync(photoSessionId, cancellationToken);
             if (photoSession.IsNone)
                 return new PhotoSessionNotFoundForPhotoException(photoSessionId);
+
+            // Усі фото сесії разом читаються в пам'ять і йдуть до ШІ.
+            if ((await photoQueries.GetByPhotoSessionIdAsync(photoSessionId, cancellationToken)).Count
+                >= MaxPhotosPerSession)
+                return new TooManySessionPhotosException();
 
             return await CreateAndUpload(request, photoSessionId, cancellationToken);
         }
