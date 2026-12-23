@@ -328,7 +328,7 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         var model = await New("models", $$""","brandId":"{{brand}}","toolTypeId":"{{type}}" """);
         var vehicleModel = await New("vehicle-models",
             $$""","vehicleBrandId":"{{vehicleBrand}}","vehicleCategoryId":"{{category}}" """);
-        var place = $$""""name":"b-{{Guid.NewGuid():N}}","latitude":1,"longitude":1"""";
+        var place = $"\"name\":\"b-{Guid.NewGuid():N}\",\"latitude\":1,\"longitude\":1";
         var status = own["toolStatus"];
 
         (string Method, string Url, string Body)[] calls =
@@ -352,9 +352,10 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         }
 
         // Контроль: ті самі записи зі своїми значеннями змінюються.
-        Assert.True((await SendAsync(b.Client, "PUT", $"tools/{own["tool2"]}", $$"""{"brandId":"{{own["brand"]}}"}""")).IsSuccessStatusCode);
-        Assert.True((await SendAsync(b.Client, "PUT", $"locations/{own["location"]}",
-            $$"""{ {{place}},"locationTypeId":"{{own["locationType"]}}"}""")).IsSuccessStatusCode);
+        await (await SendAsync(b.Client, "PUT", $"tools/{own["tool2"]}", $$"""{"brandId":"{{own["brand"]}}"}"""))
+            .ReadAsync<JsonElement>();
+        await (await SendAsync(b.Client, "PUT", $"locations/{own["location"]}",
+            $$"""{ {{place}},"locationTypeId":"{{own["locationType"]}}"}""")).ReadAsync<JsonElement>();
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 

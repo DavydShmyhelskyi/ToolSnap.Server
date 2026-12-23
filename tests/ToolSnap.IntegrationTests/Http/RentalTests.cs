@@ -63,8 +63,8 @@ public class RentalTests(ApiFactory factory)
         var created = await (await RentAsync(company.Client, renter, await ToolAsync(company.Client),
             DateTime.UtcNow.AddHours(-1))).ReadAsync<RentalDto>();
         var item = created.Items.Single().Id;
-        using var form = new MultipartFormDataContent { { new StringContent("false"), "Damaged" } };
-        (await company.Client.PostAsync($"rentals/{created.Id}/items/{item}/return", form)).EnsureSuccessStatusCode();
+        (await company.Client.PostAsJsonAsync($"rentals/{created.Id}/items/{item}/return",
+            new ReturnRentalItemDto(false, null))).EnsureSuccessStatusCode();
         Task<HttpResponseMessage> CloseAsync() => company.Client.PostAsJsonAsync(
             $"rentals/{created.Id}/close", new CloseRentalDto(150m, 0, null));
 
