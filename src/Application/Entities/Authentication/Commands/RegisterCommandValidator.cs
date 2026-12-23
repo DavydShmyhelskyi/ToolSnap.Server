@@ -7,6 +7,7 @@ namespace Application.Entities.Authentication.Commands
     {
         public RegisterCommandValidator()
         {
+            RuleFor(x => x.CompanyName).MaximumLength(255);
             RuleFor(x => x.FullName)
                 .NotEmpty().WithMessage("Full name is required.")
                 .MaximumLength(100).WithMessage("Full name must not exceed 100 characters.")

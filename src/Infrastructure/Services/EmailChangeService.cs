@@ -113,6 +113,9 @@ public class EmailChangeService(
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
+        // Паралельні запити рахуються по черзі, інакше ліміт листів вони обійшли б.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync($"email-change:{user.Id.Value}", cancellationToken);
         var recent = await context.EmailChangeRequests
             .CountAsync(r => r.UserId == user.Id && r.CreatedAt > now.AddHours(-1), cancellationToken);
         if (recent >= settings.ChangeRequestsPerHour)
@@ -133,6 +136,7 @@ public class EmailChangeService(
         await CloseOpenAsync(user.Id, now, cancellationToken);
         context.EmailChangeRequests.Add(request);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
 
         var language = await languages.OfAsync(user.Id, cancellationToken);
         var link = $"{baseUrl.TrimEnd('/')}/email-change/confirm?token={token}";
