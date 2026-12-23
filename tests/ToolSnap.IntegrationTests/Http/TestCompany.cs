@@ -1,6 +1,11 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Api.DTOs;
+using Domain.Models.Roles;
+using Domain.Models.Users;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests.Http;
@@ -11,6 +16,7 @@ public sealed class TestCompany
     public const string Password = "Passw0rd-itest";
 
     private readonly ApiFactory _factory;
+    private string? _developerEmail;
 
     private TestCompany(ApiFactory factory, AuthenticationResponseDto owner, HttpClient client)
     {
@@ -57,6 +63,26 @@ public sealed class TestCompany
         await changed.ReadAsync<UserDto>();
 
         return (user, first);
+    }
+
+    /// <summary>
+    /// Розробник застосунку, чия службова компанія — ця: у нього власна презентація, і тести не
+    /// ділять одну на всіх. Через API цю роль не призначити, тому міняємо її в базі.
+    /// </summary>
+    public async Task<HttpClient> DeveloperAsync()
+    {
+        if (_developerEmail is null)
+        {
+            var (user, _) = await AddUserAsync("worker");
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var role = await db.Roles.Where(r => r.Title == RoleNames.AppDeveloper).Select(r => r.Id).SingleAsync();
+            await db.Users.IgnoreQueryFilters().Where(u => u.Id == new UserId(user.Id))
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.RoleId, role));
+            _developerEmail = user.Email;
+        }
+
+        return await LoginAsync(_developerEmail!);
     }
 
     public async Task<HttpClient> LoginAsync(string email, string password = Password)

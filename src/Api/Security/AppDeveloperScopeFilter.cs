@@ -9,15 +9,15 @@ namespace Api.Security;
 
 /// <summary>
 /// Розробник застосунку не має доступу до даних компаній (рішення 2, docs/services.md): йому
-/// відкриті лише вхід і власний профіль, системні налаштування (ліміт розпізнавань) і спільні
-/// довідники, якими він керує. Будь-який інший маршрут — 403, навіть якщо фільтр компанії показав
+/// відкриті лише вхід і власний профіль, системні налаштування (ліміт розпізнавань), режим
+/// презентації та спільні довідники, якими він керує. Будь-який інший маршрут — 403, навіть якщо фільтр компанії показав
 /// би лише його службову компанію.
 /// </summary>
 public partial class AppDeveloperScopeFilter : IAuthorizationFilter
 {
     /// <summary>Маршрути (шаблони), відкриті розробнику застосунку.</summary>
     [GeneratedRegex(
-        "^(auth|system|developer|contours|translations|languages|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
+        "^(auth|system|developer|showcase|contours|translations|languages|roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types)(/|$)" +
         @"|^users/\{[^}]+\}/(change-password|fcm-token|email-change(/resend)?)$")]
     public static partial Regex AllowedRoutes();
 

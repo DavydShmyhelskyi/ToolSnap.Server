@@ -18,17 +18,17 @@ namespace Api.Controllers
     public record OpenShowcaseDto(double? Latitude, double? Longitude);
 
     /// <summary>
-    /// Режим презентації. Компанію скрізь бере з токена того, хто просить, — параметра з компанією
-    /// немає, тож скинути чи відкрити чужу неможливо.
+    /// Режим презентації, лише для розробника застосунку. Компанію скрізь бере з токена того, хто
+    /// просить, — параметра з компанією немає, тож скинути чи відкрити чужу неможливо.
     /// </summary>
     [ApiController]
     [Route("showcase")]
-    [Authorize]
+    [Authorize(Policy = Policies.AppDeveloper)]
+    [ShowcaseControl]
     public class ShowcaseController(IShowcase showcase) : ControllerBase
     {
         /// <summary>Наповнює презентацію, якщо її ще немає, і каже, від чийого імені можна показувати.</summary>
         [HttpPost]
-        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ShowcaseDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<ShowcaseDto>> Open(OpenShowcaseDto request, CancellationToken cancellationToken)
         {
@@ -43,7 +43,6 @@ namespace Api.Controllers
 
         /// <summary>Повертає презентацію до початкового вигляду; справжніх даних не зачіпає.</summary>
         [HttpPost("reset")]
-        [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(ShowcaseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ShowcaseDto>> Reset(CancellationToken cancellationToken)

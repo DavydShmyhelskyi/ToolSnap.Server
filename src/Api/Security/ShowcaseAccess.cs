@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Api.Services;
 using Application.Common.Interfaces.Services;
+using Domain.Models.Roles;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -8,15 +9,15 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace Api.Security;
 
 /// <summary>
-/// Режим презентації: замовник або адміністратор показує застосунок від імені людини з окремої
-/// компанії з прикладами. Сесія лишається його власною, тож вихід із режиму — просто запит без
-/// заголовка, а паролів у вигаданих людей немає.
+/// Режим презентації: розробник застосунку показує його від імені людини з окремої компанії з
+/// прикладами. Сесія лишається його власною, тож вихід із режиму — просто запит без заголовка,
+/// а паролів у вигаданих людей немає.
 /// </summary>
 public static class ShowcaseAccess
 {
     /// <summary>
     /// Заголовок із людиною з презентації. Компанії він не вибирає: її сервер виводить із токена,
-    /// тому показати можна лише презентацію своєї компанії.
+    /// тому показати можна лише презентацію своєї компанії. Діє тільки для ролі розробника.
     /// </summary>
     public const string Header = "X-Showcase-User";
 
@@ -38,13 +39,16 @@ public static class ShowcaseAccess
     {
         if (context.InShowcase() || context.ShowcaseRefused()
             || principal.Identity?.IsAuthenticated != true
-            || !context.Request.Headers.TryGetValue(Header, out var header))
+            || !context.Request.Headers.TryGetValue(Header, out var header)
+            || context.GetEndpoint()?.Metadata.GetMetadata<ShowcaseControlAttribute>() is not null)
             return principal;
 
         // Заголовок є, але режим недоступний — запит відхиляємо (ShowcaseFilter). Виконати його
         // від справжнього імені не можна: дія, задумана для показу, змінила б справжні дані.
+        // Роль — справжня, з токена. Разом із заголовком доступу до чужої компанії режим не діє.
         context.Items[RefusedKey] = true;
-        if (!principal.IsPrivileged()
+        if (!principal.IsInRole(RoleNames.AppDeveloper)
+            || context.Request.Headers.ContainsKey(DeveloperAccess.Header)
             || !Guid.TryParse(header, out var userId)
             || !Guid.TryParse(principal.FindFirstValue(CurrentTenant.ClaimName), out var company)
             || await context.RequestServices.GetRequiredService<IShowcase>()
@@ -84,6 +88,13 @@ public class RequestClaims(IHttpContextAccessor accessor, IServiceProvider servi
 /// <summary>Дія стосується справжнього облікового запису або пристрою, тож у презентації недоступна.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class NotInShowcaseAttribute : Attribute;
+
+/// <summary>
+/// Маршрути, що вмикають і скидають саму презентацію: їх викликає розробник від власного імені,
+/// навіть якщо клієнт надіслав і заголовок режиму.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class ShowcaseControlAttribute : Attribute;
 
 public class ShowcaseFilter : IAuthorizationFilter
 {

@@ -22,13 +22,27 @@ public class ShowcaseTests(ApiFactory factory)
     private static async Task<ShowcaseDto> OpenAsync(HttpClient client, object? body = null) =>
         await (await client.PostAsJsonAsync("showcase", body ?? new { })).ReadAsync<ShowcaseDto>();
 
-    /// <summary>Клієнт замовника, що показує панель від імені людини з презентації.</summary>
+    /// <summary>
+    /// Клієнт розробника, що показує панель від імені людини з презентації. Розробник — із компанії
+    /// <paramref name="company"/>, тож у кожного тесту своя презентація.
+    /// </summary>
     public static async Task<HttpClient> EnterAsync(TestCompany company, string role = "owner")
     {
-        var info = await OpenAsync(company.Client);
-        var client = await company.LoginAsync(company.Owner.Email!);
-        client.DefaultRequestHeaders.Add(ShowcaseAccess.Header, info.Users.First(u => u.Role == role).Id.ToString());
+        var client = await company.DeveloperAsync();
+        return Present(client, (await OpenAsync(client)).Users.First(u => u.Role == role).Id);
+    }
+
+    private static HttpClient Present(HttpClient client, Guid person)
+    {
+        client.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+        client.DefaultRequestHeaders.Add(ShowcaseAccess.Header, person.ToString());
         return client;
+    }
+
+    private static async Task AssertEndedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("showcase_ended", await response.Content.ReadAsStringAsync());
     }
 
     private static async Task<int> CountAsync(HttpClient client, string list) =>
@@ -72,9 +86,9 @@ public class ShowcaseTests(ApiFactory factory)
                      ("rentals", 4), ("fuel-logs", 20)
                  })
             Assert.True(await CountAsync(showcase, list) >= least, list);
-        // У справжній компанії від цього нічого не з'явилося.
+        // У справжній компанії від цього нічого не з'явилося (замовник і розробник).
         Assert.Equal(0, await CountAsync(company.Client, "tools"));
-        Assert.Equal(1, await CountAsync(company.Client, "users"));
+        Assert.Equal(2, await CountAsync(company.Client, "users"));
         var profile = await (await showcase.GetAsync("auth/profile")).ReadAsync<JsonElement>();
         Assert.Equal("Олена Ковальчук", profile.GetProperty("fullName").GetString());
     }
@@ -98,9 +112,10 @@ public class ShowcaseTests(ApiFactory factory)
         (await showcase.PutAsJsonAsync($"tools/{tools[0].Id}/nickname",
             new { nickname = "Зайве", note = (string?)null, inGemini = false })).EnsureSuccessStatusCode();
         (await showcase.PostAsJsonAsync("brands", new { title = $"brand-{Guid.NewGuid():N}" })).EnsureSuccessStatusCode();
-        (await company.Client.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
+        // Скидає розробник; заголовок режиму, якого вже позбулися люди, цьому не заважає.
+        (await showcase.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
         // Удруге поспіль — теж.
-        (await company.Client.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
+        (await showcase.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
         var after = await RowsAsync(showcaseId);
 
         foreach (var (table, count) in before)
@@ -112,30 +127,112 @@ public class ShowcaseTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task A_stale_or_foreign_presenter_is_refused_instead_of_acting_for_real()
+    public async Task Only_the_app_developer_opens_and_resets_it()
     {
         var company = await TestCompany.RegisterAsync(factory);
-        var neighbour = await TestCompany.RegisterAsync(factory);
-        var showcase = await EnterAsync(company);
-        var foreignUser = (await OpenAsync(neighbour.Client)).Users[0].Id;
-        var foreign = await company.LoginAsync(company.Owner.Email!);
-        foreign.DefaultRequestHeaders.Add(ShowcaseAccess.Header, foreignUser.ToString());
+        var (_, admin) = await company.AddUserAsync("admin");
         var (_, worker) = await company.AddUserAsync("worker");
-        worker.DefaultRequestHeaders.Add(ShowcaseAccess.Header, (await OpenAsync(company.Client)).Users[0].Id.ToString());
+        var developer = await company.DeveloperAsync();
+        // Навіть коли презентація вже є.
+        var person = (await OpenAsync(developer)).Users[0].Id;
 
-        // Після скидання людей створено заново: старий режим закінчився.
-        (await company.Client.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
+        foreach (var client in new[] { company.Client, admin, worker })
+        foreach (var route in new[] { "showcase", "showcase/reset" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(route, new { })).StatusCode);
+            // Заголовок, що лишився від старої версії клієнта, прав не додає.
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await Present(client, person).PostAsJsonAsync(route, new { })).StatusCode);
+            client.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+        }
 
+        Assert.Equal(HttpStatusCode.OK, (await developer.PostAsync("showcase/reset", null)).StatusCode);
+        var fresh = await (await TestCompany.RegisterAsync(factory)).DeveloperAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await fresh.PostAsync("showcase/reset", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_header_of_anyone_else_is_refused_and_nothing_is_done_for_real()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (_, admin) = await company.AddUserAsync("admin");
+        var (_, worker) = await company.AddUserAsync("worker");
+        var person = (await OpenAsync(await company.DeveloperAsync())).Users[0].Id;
+        var before = await CountAsync(company.Client, "brands");
+
+        foreach (var client in new[] { company.Client, admin, worker })
+        {
+            Present(client, person);
+            await AssertEndedAsync(await client.GetAsync("tools"));
+            await AssertEndedAsync(await client.PostAsJsonAsync("sync", new SyncRequestDto(null, [])));
+        }
+        foreach (var client in new[] { company.Client, admin })
+            await AssertEndedAsync(await client.PostAsJsonAsync("brands", new { title = $"real-{Guid.NewGuid():N}" }));
         // Працівника зупиняє ще право доступу, до самого режиму не доходить.
         Assert.Equal(HttpStatusCode.Forbidden,
             (await worker.PostAsJsonAsync("brands", new { title = "x" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await worker.GetAsync("tools")).StatusCode);
+
+        // Без заголовка людина працює як завжди, і зайвого у справжній компанії немає.
+        company.Client.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+        Assert.Equal(before, await CountAsync(company.Client, "brands"));
+    }
+
+    [Fact]
+    public async Task A_stale_or_foreign_person_is_refused()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var showcase = await EnterAsync(company);
+        var foreignUser = (await OpenAsync(await (await TestCompany.RegisterAsync(factory)).DeveloperAsync())).Users[0].Id;
+        var foreign = Present(await company.DeveloperAsync(), foreignUser);
+
+        // Після скидання людей створено заново: старий режим закінчився.
+        (await showcase.PostAsync("showcase/reset", null)).EnsureSuccessStatusCode();
+
         foreach (var client in new[] { showcase, foreign })
-        {
-            var response = await client.PostAsJsonAsync("brands", new { title = $"real-{Guid.NewGuid():N}" });
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Contains("showcase_ended", await response.Content.ReadAsStringAsync());
-        }
+            await AssertEndedAsync(await client.PostAsJsonAsync("brands", new { title = $"real-{Guid.NewGuid():N}" }));
+    }
+
+    [Fact]
+    public async Task Access_to_a_company_and_the_showcase_do_not_mix()
+    {
+        // Замовник дав розробнику доступ; у цій компанії теж є презентація (з попередньої версії).
+        var company = await TestCompany.RegisterAsync(factory);
+        ShowcaseInfo old;
+        using (var scope = factory.Services.CreateScope())
+            old = await scope.ServiceProvider.GetRequiredService<IShowcase>().EnsureAsync(company.Owner.CompanyId, default);
+        var developer = await (await TestCompany.RegisterAsync(factory)).DeveloperAsync();
+        var own = (await OpenAsync(developer)).Users[0].Id;
+        var grant = await (await company.Client.PostAsJsonAsync("developer-access", new CreateDeveloperGrantDto(
+            new Dictionary<string, string> { ["tools.catalog"] = "edit" }, 24))).ReadAsync<CreatedDeveloperGrantDto>();
+        (await developer.PostAsJsonAsync("developer/redeem", new RedeemDeveloperCodeDto(grant.Code)))
+            .EnsureSuccessStatusCode();
+        developer.DefaultRequestHeaders.Add(DeveloperAccess.Header, company.Owner.CompanyId.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await developer.GetAsync("tools")).StatusCode);
+
+        foreach (var person in new[] { own, old.Users[0].Id })
+            await AssertEndedAsync(await Present(developer, person).GetAsync("tools"));
+        developer.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+        Assert.Equal(HttpStatusCode.Forbidden, (await developer.PostAsJsonAsync("showcase", new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Leaving_brings_the_developers_own_limits_back()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var developer = await EnterAsync(company);
+        var worker = await EnterAsync(company, "worker");
+
+        // Під час показу діють права вигаданої людини, а не розробника.
+        Assert.Equal(HttpStatusCode.OK, (await developer.GetAsync("tools")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await developer.GetAsync("system/detection-limit")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await developer.GetAsync("developer/requests")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await worker.GetAsync("tools")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await worker.GetAsync("statistics/company")).StatusCode);
+
+        developer.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await developer.GetAsync("tools")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await developer.GetAsync("system/detection-limit")).StatusCode);
     }
 
     [Fact]
@@ -143,25 +240,32 @@ public class ShowcaseTests(ApiFactory factory)
     {
         var company = await TestCompany.RegisterAsync(factory);
         var showcase = await EnterAsync(company);
-        var (_, worker) = await company.AddUserAsync("worker");
 
         var push = await showcase.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token", new { fcmToken = "phone" });
         var pay = await showcase.PostAsJsonAsync("subscription/pay", new PayDto("month"));
-        var byWorker = await worker.PostAsJsonAsync("showcase", new { });
-        var fresh = await TestCompany.RegisterAsync(factory);
-        var nothingToReset = await fresh.Client.PostAsync("showcase/reset", null);
 
         Assert.Equal(HttpStatusCode.Conflict, push.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, pay.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, byWorker.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, nothingToReset.StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_data_prepares_the_developers_showcase_at_start()
+    {
+        await using var host = factory.WithWebHostBuilder(b => b.UseSetting("Seed:DemoData", "true"));
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var developer = await db.Users.IgnoreQueryFilters().Where(u => u.Role!.Title == "appdeveloper")
+            .OrderBy(u => u.CreatedAt).FirstAsync();
+
+        Assert.NotNull(await scope.ServiceProvider.GetRequiredService<IShowcase>()
+            .FindAsync(developer.CompanyId, default));
     }
 
     [Fact]
     public async Task The_main_warehouse_moves_to_where_the_presenter_is()
     {
         var company = await TestCompany.RegisterAsync(factory);
-        await OpenAsync(company.Client, new { latitude = 48.62, longitude = 22.29 });
+        await OpenAsync(await company.DeveloperAsync(), new { latitude = 48.62, longitude = 22.29 });
         var showcase = await EnterAsync(company, "worker");
 
         var places = await (await showcase.GetAsync("locations")).ReadAsync<List<LocationDto>>();
