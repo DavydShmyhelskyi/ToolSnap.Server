@@ -46,6 +46,9 @@ public class WorkerGrantsTests : DbTestBase
             DateTime.UtcNow.AddYears(-5), 1, 1, TimeSpan.FromMinutes(1), default));
         await new PhotoForDetectionQueries(Context).GetByPhotoSessionIdAsync(
             new Domain.Models.PhotoSessions.PhotoSessionId(Guid.NewGuid()), default);
+        // Результат і push «готово» зберігаються разом.
+        Assert.True(await new NotificationOutbox(Context).EnqueueNotBeforeAsync(user.Id, "detection_ready",
+            $"grants-{Guid.NewGuid():N}", null, "т", "т", "/x", DateTime.UtcNow, default));
         await Assert.ThrowsAnyAsync<Exception>(() => new UsersQueries(Context).GetByIdAsync(user.Id, default));
     }
 

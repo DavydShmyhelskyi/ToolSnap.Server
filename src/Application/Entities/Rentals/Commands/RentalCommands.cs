@@ -120,15 +120,17 @@ public class CreateRentalCommandHandler(
         }
 
         var startsAt = request.StartsAt?.ToUniversalTime() ?? DateTime.UtcNow;
+        // Гроші за майбутню оренду отримано вже сьогодні, а не в день її початку.
+        var paidAt = startsAt < DateTime.UtcNow ? startsAt : DateTime.UtcNow;
         var createdBy = new UserId(request.CreatedBy);
         var rental = Rental.New(tenant.CompanyId, request.RenterId, createdBy, startsAt,
             request.DueAt.ToUniversalTime(), request.Deposit, request.Note?.Trim());
         foreach (var item in request.Items)
             rental.AddItem(new ToolId(item.ToolId), item.DailyPrice);
         if (request.Deposit > 0)
-            rental.AddPayment(request.Deposit, RentalPaymentKinds.DepositIn, startsAt, createdBy, null);
+            rental.AddPayment(request.Deposit, RentalPaymentKinds.DepositIn, paidAt, createdBy, null);
         if (request.Prepayment > 0)
-            rental.AddPayment(request.Prepayment, RentalPaymentKinds.Prepayment, startsAt, createdBy, null);
+            rental.AddPayment(request.Prepayment, RentalPaymentKinds.Prepayment, paidAt, createdBy, null);
 
         using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
         try

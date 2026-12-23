@@ -240,6 +240,56 @@ public class SyncTests(ApiFactory factory)
         Assert.Equal("Передачу вже опрацьовано або скасовано.", Assert.Single(late.Results).Error);
     }
 
+    private static async Task<Guid> NewVehicleAsync(HttpClient client) =>
+        (await (await client.PostAsJsonAsync("vehicles", new CreateVehicleDto(
+                (await (await client.GetAsync("vehicle-categories")).ReadAsync<List<Titled>>())[0].Id,
+                (await (await client.GetAsync("vehicle-statuses")).ReadAsync<List<Titled>>())[0].Id,
+                null, null, $"T{Guid.NewGuid():N}"[..10], null, 2020, 100m)))
+            .ReadAsync<VehicleDto>()).Id;
+
+    [Fact]
+    public async Task Vehicle_return_and_accept_at_once_leave_one_consistent_result()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            var site = await NewSiteAsync();
+            var vehicle = await NewVehicleAsync(site.Company.Client);
+            var (_, giver) = await site.Company.AddUserAsync("worker");
+            var (taker, takerPhone) = await site.Company.AddUserAsync("worker");
+            var data = new SyncActionData { VehicleId = vehicle, LocationId = site.Location, Usage = 100 };
+            Assert.All((await SyncAsync(giver, actions:
+            [
+                Action(SyncActionTypes.VehicleTake, data, files: Sides()),
+                Action(SyncActionTypes.VehicleTransfer, new SyncActionData { VehicleId = vehicle, ToUserId = taker.Id })
+            ])).Results, r => Assert.Equal("applied", r.Status));
+            var transfer = Assert.Single((await SyncAsync(takerPhone)).Changed.VehicleTransfers).Id;
+
+            var answers = await Task.WhenAll(
+                SyncAsync(giver, actions: [Action(SyncActionTypes.VehicleReturn, data, files: Sides())]),
+                SyncAsync(takerPhone, actions: [Action(SyncActionTypes.VehicleTransferAccept,
+                    new SyncActionData { TransferId = transfer, Usage = 100 }, files: Sides())]));
+
+            var (returned, accepted) = (answers[0].Results.Single().Status, answers[1].Results.Single().Status);
+            Assert.NotEqual(returned, accepted);
+            Assert.Equal(accepted == "applied" ? taker.Id : null,
+                (await SyncAsync(site.Company.Client)).Changed.Vehicles.Single(v => v.Id == vehicle).HolderId);
+        }
+    }
+
+    [Fact]
+    public async Task A_return_is_never_earlier_than_the_issue()
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+
+        var response = await SyncAsync(client, actions:
+            [Take(site), Return(site) with { OccurredAt = DateTime.UtcNow.AddHours(-3) }]);
+
+        Assert.All(response.Results, r => Assert.Equal("applied", r.Status));
+        var assignment = Assert.Single(response.Changed.Assignments);
+        Assert.True(assignment.ReturnedAt >= assignment.TakenAt);
+    }
+
     [Fact]
     public async Task A_vehicle_is_taken_fuelled_and_returned_in_one_batch()
     {

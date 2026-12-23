@@ -244,6 +244,10 @@ public class ShowcaseTests(ApiFactory factory)
         var push = await showcase.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token", new { fcmToken = "phone" });
         var pay = await showcase.PostAsJsonAsync("subscription/pay", new PayDto("month"));
 
+        // Код панелі дав би вигаданій людині справжню сесію.
+        var approve = await showcase.PostAsync($"auth/admin-login/{Guid.NewGuid()}/approve", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, approve.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, push.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, pay.StatusCode);
     }

@@ -205,6 +205,22 @@ public class SubscriptionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Two_payments_at_once_extend_twice()
+    {
+        await using var host = Enforcing(stubPayments: true);
+        var (client, _) = await NewOwnerAsync(host);
+        (await client.PostAsJsonAsync("subscription/pay", new PayDto("month"))).EnsureSuccessStatusCode();
+        var before = (await StatusAsync(client)).ActiveUntil!.Value;
+
+        var answers = await Task.WhenAll(client.PostAsJsonAsync("subscription/pay", new PayDto("month")),
+            client.PostAsJsonAsync("subscription/pay", new PayDto("month")));
+
+        Assert.All(answers, a => a.EnsureSuccessStatusCode());
+        Assert.Equal(before.AddMonths(1).AddMonths(1), (await StatusAsync(client)).ActiveUntil!.Value,
+            TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task After_the_restriction_a_new_shift_by_hand_and_the_edit_policy_need_payment()
     {
         await using var host = Enforcing();

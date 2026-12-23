@@ -57,6 +57,56 @@ public class RentalTests(ApiFactory factory)
             deposit, prepayment, null, [new CreateRentalItemDto(tool, 150m)]));
 
     [Fact]
+    public async Task Two_clicks_on_close_make_one_final_payment()
+    {
+        var (company, _, _, renter) = await SetupAsync();
+        var created = await (await RentAsync(company.Client, renter, await ToolAsync(company.Client),
+            DateTime.UtcNow.AddHours(-1))).ReadAsync<RentalDto>();
+        var item = created.Items.Single().Id;
+        (await company.Client.PostAsJsonAsync($"rentals/{created.Id}/items/{item}/return",
+            new ReturnRentalItemDto(false, null))).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> CloseAsync() => company.Client.PostAsJsonAsync(
+            $"rentals/{created.Id}/close", new CloseRentalDto(150m, 0, null));
+
+        var answers = await Task.WhenAll(CloseAsync(), CloseAsync());
+
+        Assert.Single(answers, a => a.IsSuccessStatusCode);
+        var rental = await (await company.Client.GetAsync($"rentals/{created.Id}")).ReadAsync<RentalDto>();
+        Assert.Equal(0m, rental.Balance);
+        Assert.Single(rental.Payments, p => p.Kind == "final");
+    }
+
+    [Fact]
+    public async Task A_tool_is_never_issued_and_rented_at_once()
+    {
+        var (company, worker, location, renter) = await SetupAsync();
+        for (var i = 0; i < 6; i++)
+        {
+            var tool = await ToolAsync(company.Client);
+
+            var take = SyncAsync(worker, Action(SyncActionTypes.ToolTake,
+                new SyncActionData { ToolId = tool, LocationId = location }, Photo()));
+            var rent = RentAsync(company.Client, renter, tool);
+            await Task.WhenAll(take, rent);
+
+            Assert.NotEqual((await take).Results.Single().Status == "applied", (await rent).IsSuccessStatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task A_prepayment_counts_when_it_is_paid()
+    {
+        var (company, _, _, renter) = await SetupAsync();
+        (await company.Client.PostAsJsonAsync("rentals", new CreateRentalDto(renter, DateTime.UtcNow.AddDays(40),
+            DateTime.UtcNow.AddDays(45), 500m, 777m, null,
+            [new CreateRentalItemDto(await ToolAsync(company.Client), 150m)]))).EnsureSuccessStatusCode();
+
+        var stats = await (await company.Client.GetAsync("statistics/rentals")).ReadAsync<RentalStatsDto>();
+
+        Assert.Equal(777m, stats.Received);
+    }
+
+    [Fact]
     public async Task A_rental_is_charged_by_actual_days_and_the_deposit_is_settled()
     {
         var (company, worker, location, renter) = await SetupAsync();

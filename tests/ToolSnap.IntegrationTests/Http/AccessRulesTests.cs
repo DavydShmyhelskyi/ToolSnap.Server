@@ -159,6 +159,40 @@ public class AccessRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await fresh.GetAsync("fleet-stats")).StatusCode);
     }
 
+    [Theory]
+    [InlineData(255, "Aa1", 69, HttpStatusCode.Created)]
+    [InlineData(255, "Aa1", 70, HttpStatusCode.BadRequest)]
+    [InlineData(256, "Aa1", 5, HttpStatusCode.BadRequest)]
+    public async Task Registration_limits_the_name_and_the_password(int name, string start, int tail, HttpStatusCode expected)
+    {
+        var response = await factory.CreateClient().PostAsJsonAsync("auth/register", new RegisterDto("Owner",
+            $"{Guid.NewGuid():N}@itest.local", start + new string('x', tail),
+            CompanyName: $"{Guid.NewGuid():N}".PadRight(name, 'n')));
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Replaced_maintenance_is_no_longer_due()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        async Task<Guid> First(string list) =>
+            (await (await client.GetAsync(list)).ReadAsync<List<System.Text.Json.JsonElement>>())[0].GetProperty("id").GetGuid();
+        var vehicle = (await (await client.PostAsJsonAsync("vehicles", new CreateVehicleDto(
+            await First("vehicle-categories"), await First("vehicle-statuses"), null, null,
+            $"T{Guid.NewGuid():N}"[..10], null, 2020, 100m))).ReadAsync<VehicleDto>()).Id;
+        async Task<int> DueAfterAsync(int doneDaysAgo, int nextInDays)
+        {
+            (await client.PostAsJsonAsync("vehicle-maintenance", new CreateVehicleMaintenanceDto(vehicle,
+                Domain.Models.Vehicles.VehicleMaintenanceKind.Scheduled, DateTime.UtcNow.AddDays(-doneDaysAgo), 10m, null,
+                null, DateTime.UtcNow.AddDays(nextInDays), null))).EnsureSuccessStatusCode();
+            return (await (await client.GetAsync("fleet-stats")).ReadAsync<VehicleFleetStatsDto>()).MaintenanceDueSoon;
+        }
+
+        Assert.Equal(1, await DueAfterAsync(200, -10));
+        Assert.Equal(0, await DueAfterAsync(1, 180));
+    }
+
     [Fact]
     public async Task A_taken_company_name_is_a_clear_refusal()
     {
