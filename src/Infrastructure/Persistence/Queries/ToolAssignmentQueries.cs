@@ -209,10 +209,12 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
         }
 
-        public Task<bool> IsReminderActualAsync(
-            ToolAssignmentId id, UserId userId, CancellationToken cancellationToken) =>
-            context.ToolAssignments.AnyAsync(a => a.Id == id && a.ReturnedAt == null && a.UserId == userId
-                && a.ReminderSentAt != null, cancellationToken);
+        public async Task<bool> IsReminderActualAsync(
+            ToolAssignmentId id, UserId userId, string key, CancellationToken cancellationToken) =>
+            await context.ToolAssignments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ReturnedAt == null
+                && a.UserId == userId && a.ReminderSentAt != null && a.DueAt != null, cancellationToken) is { } assignment
+            // Поставлені до 23.12.2026 мають у ключі лише номер видачі.
+            && (key == assignment.ReminderKey || key == $"deadline:{id.Value}");
 
         public async Task<IReadOnlyList<ToolAssignment>> GetDueSoonWithoutReminderAsync(
             DateTime threshold,

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Vehicles.Exceptions;
 using Domain.Models.Vehicles;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Entities.Vehicles.Commands
 {
-    public record ChangeVehicleStatusCommand : IRequest<Either<VehicleException, Vehicle>>
+    public record ChangeVehicleStatusCommand : ICompanyOperation, IRequest<Either<VehicleException, Vehicle>>
     {
         public required Guid Id { get; init; }
         public required Guid VehicleStatusId { get; init; }

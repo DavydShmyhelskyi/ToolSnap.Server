@@ -134,7 +134,15 @@ namespace Domain.Models.ToolAssignments
             DueAt = dueAt;
         }
 
-        public void ClearDue() => DueAt = null;
+        /// <summary>Ключ нагадування: інший термін чи інша людина — інше нагадування.</summary>
+        public string ReminderKey => $"deadline:{Id.Value:N}:{DueAt:yyyyMMddHHmm}:{UserId.Value:N}";
+
+        public void ClearDue()
+        {
+            DueAt = null;
+            ReminderSentAt = null;
+        }
+
         public void MarkReminderSent() => ReminderSentAt = DateTime.UtcNow;
     }
 }

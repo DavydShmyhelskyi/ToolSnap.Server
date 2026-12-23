@@ -17,6 +17,8 @@ namespace Application.Entities.ToolAssignments.Commands
 {
     public record ReturnToolAssignmentCommand : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
     {
+        /// <summary>За ким видача має бути досі; <c>null</c> — адміністрація повертає за будь-кого.</summary>
+        public Guid? Holder { get; init; }
         public required Guid ToolAssignmentId { get; init; }
         public required Guid LocationId { get; init; }
         public required Guid ReturnedDetectedToolId { get; init; }
@@ -63,6 +65,10 @@ namespace Application.Entities.ToolAssignments.Commands
             var detectedTool = await detectedToolQueries.GetByIdAsync(detectedToolId, cancellationToken);
             if (detectedTool.IsNone)
                 return new DetectedToolNotFoundForToolAssignmentException(detectedToolId);
+
+            // Поки запит чекав черги, інструмент могли передати іншому.
+            if (request.Holder is { } holder && toolAssignment.Exists(ta => ta.UserId.Value != holder))
+                return new ToolAssignmentNotFoundException(toolAssignmentId);
 
             // Друге повернення переписало б, коли й куди інструмент повернули насправді.
             if (toolAssignment.Exists(ta => ta.ReturnedAt is not null))

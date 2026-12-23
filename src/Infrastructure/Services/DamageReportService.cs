@@ -23,6 +23,17 @@ public class DamageReportService(
     public async Task<(DamageReport? Report, string? Refusal)> CreateAsync(
         Guid actorId, bool privileged, NewDamageReport input, CancellationToken cancellationToken)
     {
+        // Репорт міняє борг за видачею, а його тим часом могла б закрити прийнята передача.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(context.CurrentCompanyId), cancellationToken);
+        var result = await CreateLockedAsync(actorId, privileged, input, cancellationToken);
+        transaction.Commit();
+        return result;
+    }
+
+    private async Task<(DamageReport? Report, string? Refusal)> CreateLockedAsync(
+        Guid actorId, bool privileged, NewDamageReport input, CancellationToken cancellationToken)
+    {
         if (input.ToolId is null == input.VehicleId is null)
             return (null, "Вкажіть інструмент або техніку.");
         if (!DamageStages.All.Contains(input.Stage)) return (null, "Невідомий етап репорту.");

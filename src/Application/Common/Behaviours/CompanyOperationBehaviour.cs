@@ -1,4 +1,5 @@
 using Application.Common.Interfaces;
+using LanguageExt;
 using MediatR;
 
 namespace Application.Common.Behaviours;
@@ -22,10 +23,23 @@ public class CompanyOperationBehaviour<TRequest, TResponse>(IApplicationDbContex
         if (request is not ICompanyOperation)
             return await next();
 
+        var outermost = !context.InTransaction;
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
         await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
+        // Контролер міг прочитати запис ще до черги (перевірка «чи моє»): перевіряти треба свіжий.
+        if (outermost) context.ClearTracked();
+
         var response = await next();
-        transaction.Commit();
+        // Збій посеред роботи не лишає пів дії; відмова за правилами може мати що зберегти.
+        if (response is IEither either && either.MatchUntyped(_ => false,
+                left => left?.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal) == true))
+        {
+            transaction.Rollback();
+            context.ClearTracked();
+        }
+        else
+            transaction.Commit();
+
         return response;
     }
 }

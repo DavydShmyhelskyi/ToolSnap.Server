@@ -123,6 +123,7 @@ namespace Api.Controllers
 
             var result = await sender.Send(new ReturnVehicleAssignmentCommand
             {
+                Holder = User.IsPrivileged() ? null : User.GetUserId(),
                 Id = id,
                 ReturnedLocationId = request.ReturnedLocationId,
                 Evidence = request.Evidence.ToInput(User)

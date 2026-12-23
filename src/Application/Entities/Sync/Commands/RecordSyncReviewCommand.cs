@@ -31,7 +31,10 @@ public class RecordSyncReviewCommandHandler(
     private static readonly TimeSpan AcceptedAfterClosing = TimeSpan.FromDays(62);
 
     /// <summary>Більше від одного працівника на перегляд не приймаємо: справжня черга значно менша.</summary>
-    private const int MaxPerUser = 200;
+    private const int MaxPerUser = 1000;
+
+    /// <summary>Далі дія записується вже без фото: слід лишається, а диск не заповнити.</summary>
+    private const int MaxWithFiles = 200;
 
     public async Task<bool> Handle(RecordSyncReviewCommand request, CancellationToken cancellationToken)
     {
@@ -51,8 +54,8 @@ public class RecordSyncReviewCommandHandler(
 
         tenant.UseCompany(user.CompanyId);
 
-        var room = MaxPerUser - await actions.CountReviewAsync(user.Id, cancellationToken);
-        foreach (var action in request.Actions.Take(Math.Max(room, 0)))
+        var stored = await actions.CountReviewAsync(user.Id, cancellationToken);
+        foreach (var action in request.Actions.Take(Math.Max(MaxPerUser - stored, 0)))
         {
             if (await actions.FindAsync(action.Id, cancellationToken) is not null)
                 continue;
@@ -61,7 +64,8 @@ public class RecordSyncReviewCommandHandler(
                 SyncStatuses.Review, "Пристрій вимкнено до відправлення.",
                 await executor.DescribeAsync(action, cancellationToken));
             record.CompanyId = user.CompanyId;
-            await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
+            if (stored++ < MaxWithFiles)
+                await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
             await actions.AddAsync(record, cancellationToken);
         }
 

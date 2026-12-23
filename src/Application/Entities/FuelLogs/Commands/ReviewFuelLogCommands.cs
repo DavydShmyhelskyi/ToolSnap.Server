@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.FuelLogs.Exceptions;
 using Domain.Models.Users;
@@ -8,13 +9,13 @@ using MediatR;
 
 namespace Application.Entities.FuelLogs.Commands
 {
-    public record ApproveFuelLogCommand : IRequest<Either<FuelLogException, FuelLog>>
+    public record ApproveFuelLogCommand : ICompanyOperation, IRequest<Either<FuelLogException, FuelLog>>
     {
         public required Guid Id { get; init; }
         public required Guid ApprovedByUserId { get; init; }
     }
 
-    public record RejectFuelLogCommand : IRequest<Either<FuelLogException, FuelLog>>
+    public record RejectFuelLogCommand : ICompanyOperation, IRequest<Either<FuelLogException, FuelLog>>
     {
         public required Guid Id { get; init; }
         public required Guid ApprovedByUserId { get; init; }

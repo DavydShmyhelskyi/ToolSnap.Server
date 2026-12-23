@@ -309,21 +309,23 @@ public class SyncTests(ApiFactory factory)
         var id = new Domain.Models.Users.UserId(worker.Id);
         Task<HttpResponseMessage> SendAsync(int count) => factory.CreateClient().PostAsJsonAsync("sync/review",
             new SyncReviewRequestDto(auth.RefreshToken!, Enumerable.Range(0, count)
-                .Select(_ => Action(SyncActionTypes.BreakStart, new SyncActionData())).ToList()));
+                .Select(_ => Action(SyncActionTypes.BreakStart, new SyncActionData(), files: File(SyncFile.Photo))).ToList()));
 
         var alive = await SendAsync(1);
         (await site.Company.Client.PatchAsync($"users/{worker.Id}/deactivate", null)).EnsureSuccessStatusCode();
         for (var i = 0; i < 5; i++) (await SendAsync(45)).EnsureSuccessStatusCode();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var stored = await db.SyncActions.IgnoreQueryFilters().CountAsync(a => a.UserId == id);
+        var stored = await db.SyncActions.IgnoreQueryFilters().Where(a => a.UserId == id)
+            .Select(a => a.FileId != null).ToListAsync();
         var longAgo = DateTime.UtcNow.AddDays(-100);
         await db.UserSessions.Where(s => s.UserId == id)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, longAgo));
         var late = await SendAsync(1);
 
         Assert.Equal(HttpStatusCode.Unauthorized, alive.StatusCode);
-        Assert.Equal(200, stored);
+        // Слід лишається від кожної дії, а фото — лише від перших двохсот.
+        Assert.Equal((225, 200), (stored.Count, stored.Count(hasFile => hasFile)));
         Assert.Equal(HttpStatusCode.Unauthorized, late.StatusCode);
     }
 

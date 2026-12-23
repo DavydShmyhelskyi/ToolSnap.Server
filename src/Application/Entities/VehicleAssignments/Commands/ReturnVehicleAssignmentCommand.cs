@@ -14,6 +14,8 @@ namespace Application.Entities.VehicleAssignments.Commands
 {
     public record ReturnVehicleAssignmentCommand : ICompanyOperation, IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
     {
+        /// <summary>За ким видача має бути досі; <c>null</c> — адміністрація повертає за будь-кого.</summary>
+        public Guid? Holder { get; init; }
         public required Guid Id { get; init; }
         public required Guid ReturnedLocationId { get; init; }
         /// <summary>Коли повернуто насправді; <c>null</c> — зараз.</summary>
@@ -52,6 +54,9 @@ namespace Application.Entities.VehicleAssignments.Commands
             ReturnVehicleAssignmentCommand request,
             CancellationToken cancellationToken)
         {
+            // Поки запит чекав черги, техніку могли передати іншому.
+            if (request.Holder is { } holder && entity.UserId.Value != holder)
+                return new VehicleAssignmentNotFoundException(entity.Id);
             if (entity.ReturnedAt is not null)
                 return new VehicleAssignmentAlreadyReturnedException(entity.Id);
 

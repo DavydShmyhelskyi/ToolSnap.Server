@@ -217,6 +217,7 @@ namespace Api.Controllers
 
             var command = new ReturnToolAssignmentCommand
             {
+                Holder = User.IsPrivileged() ? null : User.GetUserId(),
                 ToolAssignmentId = id,
                 LocationId = request.ReturnedLocationId,
                 ReturnedDetectedToolId = request.ReturnedDetectedToolId,
