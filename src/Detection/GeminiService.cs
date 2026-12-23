@@ -149,7 +149,7 @@ public class GeminiService
                 .Select(p => new ImageContent
                 {
                     Content = p.Content,
-                    MimeType = GetMimeType(p.FileName),
+                    MimeType = GetMimeType(p.FileName, p.Content),
                     FileName = p.FileName
                 })
                 .ToList()
@@ -173,7 +173,7 @@ public class GeminiService
                 .Concat(after.Select(p => (Label: "AFTER:", Photo: p)))
                 .Select(x => new ImageContent
                 {
-                    Label = x.Label, Content = x.Photo.Content, MimeType = GetMimeType(x.Photo.FileName),
+                    Label = x.Label, Content = x.Photo.Content, MimeType = GetMimeType(x.Photo.FileName, x.Photo.Content),
                     FileName = x.Photo.FileName
                 })
                 .ToList()
@@ -207,7 +207,7 @@ public class GeminiService
             .Select(p => new ImageContent
             {
                 Content = p.Content,
-                MimeType = GetMimeType(p.FileName),
+                MimeType = GetMimeType(p.FileName, p.Content),
                 FileName = p.FileName
             })
             .ToList();
@@ -222,8 +222,15 @@ public class GeminiService
         return ToolDetectionResult.FromGeminiText(rawJson);
     }
 
-    private static string GetMimeType(string fileName)
+    /// <summary>Тип за вмістом: назву файлу задає клієнт, і вона може бути якою завгодно.</summary>
+    public static string GetMimeType(string fileName, byte[] content)
     {
+        ReadOnlySpan<byte> head = content.AsSpan(0, Math.Min(12, content.Length));
+        if (head.StartsWith<byte>([0xFF, 0xD8, 0xFF])) return "image/jpeg";
+        if (head.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47])) return "image/png";
+        if (head.Length == 12 && head[..4].SequenceEqual("RIFF"u8) && head[8..].SequenceEqual("WEBP"u8))
+            return "image/webp";
+
         var provider = new FileExtensionContentTypeProvider();
         return provider.TryGetContentType(fileName, out var type)
             ? type

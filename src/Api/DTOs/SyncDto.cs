@@ -6,7 +6,7 @@ using Domain.Models.Sync;
 namespace Api.DTOs
 {
     /// <summary>Файл дії: вміст у base64, щоб уся черга йшла одним запитом.</summary>
-    public record SyncFileDto(string Kind, string Name, string ContentType, string Content);
+    public record SyncFileDto(string? Kind, string? Name, string? ContentType, string? Content);
 
     public record SyncActionDto(
         Guid Id,
@@ -59,7 +59,7 @@ namespace Api.DTOs
                     ? "Підходять лише фото та PDF."
                     : ImageFiles.Check(head, content.Length));
 
-            return (new SyncFile(source.Kind, source.Name, type, content), null);
+            return (new SyncFile(source.Kind ?? "", source.Name ?? "", type, content), null);
         }
     }
 

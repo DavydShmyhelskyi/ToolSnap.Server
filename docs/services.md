@@ -266,7 +266,7 @@ RETURNING *;
 | `Jwt:Secret` | так | ні | ні |
 | `Encryption:Key`, `Encryption:LookupKey` | так | лише `Key` (розшифрувати FID) | ні |
 | `Firebase:ServiceAccountPath` | ні (після кроку 2) | так | ні |
-| `GeminiSettings:ApiKey` | ні (після кроку 5) | ні | так |
+| `GeminiSettings:ApiKey` | так, лише для порівняння фото в репортах | ні | так |
 
 - Розробка — User Secrets кожного проєкту; хостинг — змінні середовища з подвійним
   підкресленням або файл `.env` поза git. Файл ключа Firebase монтується з теки поза

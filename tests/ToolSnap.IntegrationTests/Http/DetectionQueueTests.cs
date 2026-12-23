@@ -391,6 +391,32 @@ public class DetectionQueueTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Parallel_requests_do_not_pass_the_daily_limit()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        (await dev.PutAsJsonAsync($"system/detection-limit/companies/{company.Owner.CompanyId}",
+            new DetectionLimitDto(2))).EnsureSuccessStatusCode();
+        var sessions = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+            sessions.Add(await SessionWithPhotoAsync(client));
+
+        var answers = await Task.WhenAll(sessions.Select(s =>
+            client.PostAsync($"photos-for-detection/detect/{s}?wait=0", null)));
+
+        Assert.Equal(2, answers.Count(r => r.StatusCode == HttpStatusCode.Accepted));
+        Assert.Equal(6, answers.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+    }
+
+    [Theory]
+    [InlineData("x.txt", new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, "image/jpeg")]
+    [InlineData("x.jpg", new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "image/png")]
+    public void The_type_for_the_model_comes_from_the_content(string name, byte[] content, string type) =>
+        Assert.Equal(type, GeminiService.GetMimeType(name, content));
+
+    [Fact]
     public async Task Daily_limit_blocks_new_jobs_and_a_company_value_beats_the_system_one()
     {
         await using var host = await HostAsync();

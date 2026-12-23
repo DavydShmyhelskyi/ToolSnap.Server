@@ -26,6 +26,13 @@ public interface IDetectionJobs
     Task<DetectionJob> AddOrGetAsync(DetectionJob job, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Те саме, але в межах денного ліміту: рахунок і додавання для однієї компанії йдуть по черзі,
+    /// тож паралельні запити ліміт не обходять. <c>null</c> — ліміт вичерпано.
+    /// </summary>
+    Task<DetectionJob?> AddWithinLimitAsync(
+        DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Скільки разів поточна компанія зверталася до ШІ з <paramref name="since"/>: завдання
     /// розпізнавання й порівняння фото.
     /// </summary>

@@ -220,6 +220,19 @@ public class WorkerBoundariesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task One_session_holds_a_limited_number_of_photos()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        var session = await SessionAsync(client);
+        for (var i = 0; i < 20; i++) (await AddPhotoAsync(client, session)).EnsureSuccessStatusCode();
+
+        var extra = await AddPhotoAsync(client, session);
+
+        Assert.Equal(HttpStatusCode.BadRequest, extra.StatusCode);
+        Assert.Contains("too_many_session_photos", await extra.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task A_fuel_receipt_must_be_a_real_photo()
     {
         var company = await TestCompany.RegisterAsync(factory);

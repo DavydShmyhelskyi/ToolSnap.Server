@@ -343,6 +343,25 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_file_without_a_type_or_a_name_does_not_stop_the_batch()
+    {
+        var site = await NewSiteAsync();
+        var json = $$"""
+            {"actions":[
+              {"id":"{{Guid.NewGuid()}}","type":"tool.take","occurredAt":"{{DateTime.UtcNow:O}}",
+               "data":{"toolId":"{{site.Tool}}","locationId":"{{site.Location}}"},"files":[{"content":"{{Convert.ToBase64String(Pixel)}}"}]},
+              {"id":"{{Guid.NewGuid()}}","type":"tool.take","occurredAt":"{{DateTime.UtcNow:O}}",
+               "data":{"toolId":"{{site.Tool}}","locationId":"{{site.Location}}"},
+               "files":[{"kind":"photo","name":"a.{{new string('x', 240)}}","content":"{{Convert.ToBase64String(Pixel)}}"}]}]}
+            """;
+
+        var response = await (await site.Company.Client.PostAsync("sync",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"))).ReadAsync<SyncResponseDto>();
+
+        Assert.Equal(["rejected", "applied"], response.Results.Select(r => r.Status));
+    }
+
+    [Fact]
     public async Task What_the_database_cannot_store_is_refused_alone_and_for_good()
     {
         var site = await NewSiteAsync();

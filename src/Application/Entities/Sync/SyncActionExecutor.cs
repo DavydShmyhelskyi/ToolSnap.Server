@@ -81,6 +81,9 @@ public class SyncActionExecutor(
         if (action.Files.Any(f => f.Content.Length == 0 || f.Content.Length > MaxFileBytes))
             return SyncOutcome.Rejected("Файл порожній або більший за 10 МБ.");
 
+        if (action.Files.Count > CreatePhotoForDetectionCommandHandler.MaxPhotosPerSession)
+            return SyncOutcome.Rejected("У сесії забагато фото: не більше 20.");
+
         action = action with { Data = Measured(action.Data) };
         var data = action.Data;
         // Скасувати щойно створену передачу телефон може, ще не знаючи її номера.

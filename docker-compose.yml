@@ -51,8 +51,10 @@ services:
       Login__MaxFailures: ${LOGIN_MAX_FAILURES:-5}
       Login__MaxFailuresPerLogin: ${LOGIN_MAX_FAILURES_PER_LOGIN:-50}
       Login__LockoutMinutes: ${LOGIN_LOCKOUT_MINUTES:-15}
-      # Доставку сповіщень і розпізнавання роблять окремі сервіси; ключ Gemini API не потрібен.
+      # Доставку сповіщень і розпізнавання роблять окремі сервіси. Ключ Gemini тут — лише для
+      # порівняння фото в репортах: адміністратор чекає на відповідь одразу.
       BackgroundJobs__InProcess: "false"
+      GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}
       FileStorage__Root: /data/uploads
       # Листи (docs/email.md): типово лише в журнал.
       Email__Provider: ${EMAIL_PROVIDER:-log}

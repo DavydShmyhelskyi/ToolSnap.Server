@@ -149,6 +149,9 @@ public class WorkEditsController(
             return BadRequest("Додайте фото.");
         if (report.Photos.Count(p => p.RemovedAt is null) >= WorkReport.MaxPhotos)
             return BadRequest($"Не більше {WorkReport.MaxPhotos} фото.");
+        // Прибрані фото лишаються в історії й на диску, тож і їх кількість обмежена.
+        if (report.Photos.Count >= WorkReport.MaxPhotos * 5)
+            return BadRequest($"Не більше {WorkReport.MaxPhotos * 5} фото.");
 
         var file = StoredFile.New(WorkReport.StoragePrefix(id), upload.FileName, upload.ContentType, upload.Length);
         await using var stream = upload.OpenReadStream();

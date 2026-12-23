@@ -15,6 +15,9 @@ GRANT SELECT, UPDATE ON detection_jobs TO toolsnap_detection;
 GRANT SELECT ON photo_sessions, photos_for_detection, files TO toolsnap_detection;
 GRANT SELECT ON brands, models, tool_types, tools TO toolsnap_detection;
 GRANT SELECT, INSERT ON notification_outbox TO toolsnap_detection;
+-- Мова push: лише мова людини та її компанії, без персональних даних.
+GRANT SELECT (id, company_id, language_code) ON users TO toolsnap_detection;
+GRANT SELECT (id, language_code) ON companies TO toolsnap_detection;
 
 -- Сервіс сповіщень перед push «результат готовий» перевіряє, чи результат уже забрано.
 GRANT SELECT ON detection_jobs TO toolsnap_notifications;
