@@ -22,10 +22,14 @@ public class ResponseTransportTests(ApiFactory factory)
 
         var plain = await GetAsync(client, "tool-types");
         var packed = await GetAsync(client, "tool-types", ("Accept-Encoding", "gzip"));
+        var list = await GetAsync(client, "locations?_from=0&_take=5", ("Accept-Encoding", "gzip"));
         var profile = await GetAsync(client, "auth/profile", ("Accept-Encoding", "gzip"));
 
         Assert.Empty(plain.Content.Headers.ContentEncoding);
         Assert.Equal(["gzip"], packed.Content.Headers.ContentEncoding);
+        // Порція списку — теж, хоч і має Content-Range.
+        Assert.Equal(["gzip"], list.Content.Headers.ContentEncoding);
+        Assert.NotNull(list.Content.Headers.ContentRange);
         await using var unpacked = new System.IO.Compression.GZipStream(
             await packed.Content.ReadAsStreamAsync(), System.IO.Compression.CompressionMode.Decompress);
         Assert.Equal(await plain.Content.ReadAsStringAsync(), await new StreamReader(unpacked).ReadToEndAsync());

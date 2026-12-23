@@ -15,8 +15,8 @@ public static partial class ResponseTransport
     [GeneratedRegex("^/(auth|users|developer|developer-access|email-change|import|sync/review)(/|$)", RegexOptions.IgnoreCase)]
     private static partial Regex WithSecrets();
 
-    /// <summary>Довідники: великі відносно змін і потрібні майже кожній сторінці панелі.</summary>
-    [GeneratedRegex("^/(roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types|contours|translations|languages)(/|$)", RegexOptions.IgnoreCase)]
+    /// <summary>Довідники: великі відносно змін і потрібні майже кожній сторінці панелі. Словник перекладів має власний ETag.</summary>
+    [GeneratedRegex("^/(roles|action-types|photo-types|tool-statuses|vehicle-statuses|brands|models|tool-types|tool-subtypes|location-types|vehicle-brands|vehicle-models|vehicle-categories|vehicle-document-types|contours|languages)(/|$)", RegexOptions.IgnoreCase)]
     private static partial Regex Dictionaries();
 
     public static void AddResponseTransport(this IServiceCollection services)
@@ -28,8 +28,31 @@ public static partial class ResponseTransport
             options.Providers.Add<BrotliCompressionProvider>();
             options.Providers.Add<GzipCompressionProvider>();
         });
+        services.AddSingleton<IResponseCompressionProvider, ListCompression>();
         services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
         services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+    }
+
+    /// <summary>
+    /// Типово відповідь із Content-Range не стискається: для шматка файлу зсуви б не збіглися. У наших
+    /// списках там кількість записів («items 0-49/1200»), тож стискати можна.
+    /// </summary>
+    private sealed class ListCompression(
+        IServiceProvider services, Microsoft.Extensions.Options.IOptions<ResponseCompressionOptions> options)
+        : ResponseCompressionProvider(services, options)
+    {
+        public override bool ShouldCompressResponse(HttpContext context)
+        {
+            var headers = context.Response.Headers;
+            var range = headers.ContentRange;
+            if (!range.ToString().StartsWith("items ", StringComparison.Ordinal))
+                return base.ShouldCompressResponse(context);
+
+            headers.Remove("Content-Range");
+            var should = base.ShouldCompressResponse(context);
+            headers.ContentRange = range;
+            return should;
+        }
     }
 
     public static void UseResponseTransport(this IApplicationBuilder app)
