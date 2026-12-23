@@ -59,7 +59,8 @@ namespace Api.Controllers
             // Позначку беремо до читання: те, що зміниться під час нього, прийде ще раз.
             var cursor = await queries.CurrentCursorAsync(cancellationToken);
             // Позначка старша за межу очищення журналу: змін уже не добрати, шлемо все.
-            var since = request.Cursor is { } given && given > await queries.PurgedThroughAsync(cancellationToken)
+            // Позначка «з майбутнього» буває після відновлення бази з копії в новому сервері.
+            var since = request.Cursor is { } given && given <= cursor && given > await queries.PurgedThroughAsync(cancellationToken)
                 ? given
                 : (long?)null;
             var changes = since is { } from

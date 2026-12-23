@@ -1,5 +1,6 @@
 using Api.DTOs;
 using Api.Security;
+using Application.Common.Behaviours;
 using Application.Common.EditPolicy;
 using Application.Common.Interfaces;
 using Application.Common.Settings;
@@ -73,6 +74,8 @@ public class WorkEditsController(
         var locationId = new LocationId(request.LocationId ?? Guid.Empty);
         if (!await context.Locations.AnyAsync(l => l.Id == locationId, cancellationToken))
             return BadRequest("Об'єкт не знайдено.");
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         if (await RefusalAsync(null, request, cancellationToken) is { } refusal)
             return BadRequest(refusal);
 
@@ -82,6 +85,7 @@ public class WorkEditsController(
         shift.End(request.EndedAt.ToUniversalTime(), null, null);
         context.WorkShifts.Add(shift);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
         return Ok(WorkShiftDto.FromDomain(shift));
     }
 

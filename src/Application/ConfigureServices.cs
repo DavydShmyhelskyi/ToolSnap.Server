@@ -13,6 +13,7 @@ namespace Application
             services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
             services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehaviour<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(CompanyOperationBehaviour<,>));
             services.AddScoped<Entities.Sync.SyncActionExecutor>();
 
             // Типи даних, які можна імпортувати з Excel (порядок = порядок вкладок у панелі).

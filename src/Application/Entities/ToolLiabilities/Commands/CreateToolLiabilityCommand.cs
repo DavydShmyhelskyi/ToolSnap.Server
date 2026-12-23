@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Persistence;
@@ -10,7 +11,7 @@ using MediatR;
 namespace Application.Entities.ToolLiabilities.Commands
 {
     /// <summary>Адміністратор додає борг вручну, напр. пошкодження виявлено пізніше.</summary>
-    public record CreateToolLiabilityCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record CreateToolLiabilityCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolAssignmentId { get; init; }
         public bool Lost { get; init; }

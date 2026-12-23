@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolLiabilities.Exceptions;
 using Domain.Models.ToolLiabilities;
@@ -8,7 +9,7 @@ using MediatR;
 namespace Application.Entities.ToolLiabilities.Commands
 {
     /// <summary>Інструмент не повернуто/втрачено: зобов'язання лишається відкритим боргом.</summary>
-    public record MarkToolLiabilityLostCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record MarkToolLiabilityLostCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public decimal? CompensationAmount { get; init; }

@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Common.Availability;
@@ -29,7 +30,7 @@ namespace Application.Entities.ToolAssignments.Commands
     }
 
     public record CreateToolAssignmentsCommand
-        : IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
+        : ICompanyOperation, IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public required IReadOnlyList<CreateToolAssignmentsCommandItem> Items { get; init; }
         /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>

@@ -40,6 +40,12 @@ namespace Infrastructure.Persistence.Queries
                             && r.StartsAt < to && (r.ClosedAt == null || r.ClosedAt > from))
                 .ToListAsync(cancellationToken);
 
+        public Task<decimal> ReceivedAsync(DateTime from, DateTime to, CancellationToken cancellationToken) =>
+            context.RentalPayments
+                .Where(p => p.PaidAt >= from && p.PaidAt < to
+                            && (p.Kind == RentalPaymentKinds.Prepayment || p.Kind == RentalPaymentKinds.Final))
+                .SumAsync(p => p.Amount, cancellationToken);
+
         public async Task<IReadOnlyList<Rental>> OpenAsync(IReadOnlyList<Guid>? ids, CancellationToken cancellationToken)
         {
             // Названі (змінені) — навіть закриті: телефон має дізнатися, що оренди вже немає.

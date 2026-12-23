@@ -26,6 +26,8 @@ public sealed class DamagedReturnTests : DbTestBase
         public void Commit() { }
         public void Rollback() { }
         public void Dispose() { }
+        public Task LockAsync(string name, CancellationToken cancellationToken) => Task.CompletedTask;
+
         public void ClearTracked() { }
     }
 

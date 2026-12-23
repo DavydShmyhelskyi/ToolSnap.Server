@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
@@ -8,7 +9,7 @@ using MediatR;
 
 namespace Application.Entities.ToolAssignments.Commands
 {
-    public record SetToolAssignmentDueCommand : IRequest<Either<ToolAssignmentException, ToolAssignment>>
+    public record SetToolAssignmentDueCommand : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
     {
         public required Guid ToolAssignmentId { get; init; }
         public DateTime? DueAt { get; init; }

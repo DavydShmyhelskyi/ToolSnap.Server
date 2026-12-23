@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Evidence;
 using Application.Common.Interfaces.Services;
 using Domain.Models.Evidence;
@@ -11,7 +12,7 @@ using MediatR;
 
 namespace Application.Entities.VehicleAssignments.Commands
 {
-    public record ReturnVehicleAssignmentCommand : IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
+    public record ReturnVehicleAssignmentCommand : ICompanyOperation, IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
     {
         public required Guid Id { get; init; }
         public required Guid ReturnedLocationId { get; init; }

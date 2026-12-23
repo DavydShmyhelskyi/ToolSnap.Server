@@ -133,7 +133,7 @@ public class ToolRulesTests(ApiFactory factory)
             Assert.Equal("/return", Assert.Single(sent).Route);
         using var check = factory.Services.CreateScope();
         var item = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
-            .AsNoTracking().SingleAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}");
+            .AsNoTracking().SingleAsync(x => x.ReferenceId == taken.AssignmentId);
         Assert.Equal(cancelled ? OutboxStatuses.Skipped : OutboxStatuses.Sent, item.Status);
     }
 
@@ -161,7 +161,7 @@ public class ToolRulesTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var item = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
             .AsNoTracking()
-            .SingleAsync(x => x.DedupKey == $"deadline:{taken.AssignmentId}");
+            .SingleAsync(x => x.ReferenceId == taken.AssignmentId);
         var kyiv = Application.Common.Settings.NotificationTime.Resolve("Europe/Kyiv");
         var expected = TimeZoneInfo.ConvertTimeFromUtc(dueAt, kyiv)
             .ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
@@ -198,7 +198,7 @@ public class ToolRulesTests(ApiFactory factory)
                 .ToListAsync();
             var assignment = Assert.Single(all);
             var queued = await context.NotificationOutbox.AsNoTracking()
-                .CountAsync(x => x.DedupKey == $"deadline:{assignment.Id.Value}");
+                .CountAsync(x => x.ReferenceId == assignment.Id.Value);
             return (assignment.ReminderSentAt, queued);
         }
 
@@ -216,6 +216,23 @@ public class ToolRulesTests(ApiFactory factory)
         Assert.Equal(1, afterQueue.Queued);
         Assert.NotNull(afterSecondPass.SentAt);
         Assert.Equal(1, afterSecondPass.Queued);
+    }
+
+    [Fact]
+    public async Task A_moved_due_date_is_reminded_again()
+    {
+        var taken = await TakeToolAsync(dueAt: DateTime.UtcNow.AddMinutes(30));
+        var job = new DeadlineCheckerJob(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DeadlineCheckerJob>.Instance);
+        await job.RunAsync(CancellationToken.None);
+
+        (await taken.Company.Client.PatchAsJsonAsync($"tool-assignments/{taken.AssignmentId}/due",
+            new { dueAt = DateTime.UtcNow.AddMinutes(50) })).EnsureSuccessStatusCode();
+        await job.RunAsync(CancellationToken.None);
+
+        using var scope = factory.Services.CreateScope();
+        Assert.Equal(2, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().NotificationOutbox
+            .CountAsync(x => x.ReferenceId == taken.AssignmentId));
     }
 
     [Fact]

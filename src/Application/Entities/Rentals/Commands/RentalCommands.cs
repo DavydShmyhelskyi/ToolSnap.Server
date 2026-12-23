@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Availability;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
@@ -18,7 +19,7 @@ public record RentalPhoto(string Name, string ContentType, byte[] Content);
 
 // ------------------------------------------------------------------ орендарі
 
-public record CreateRenterCommand : IRequest<Either<RuleViolationException, Renter>>
+public record CreateRenterCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Renter>>
 {
     public required string Name { get; init; }
     public string? Phone { get; init; }
@@ -58,7 +59,7 @@ public record RentalItemRequest(Guid ToolId, decimal DailyPrice);
 /// Адміністратор оформлює оренду: клієнт, інструменти з ціною за добу, строк, застава,
 /// за бажанням — передоплата. Інструмент на руках у працівника чи в іншій оренді не здається.
 /// </summary>
-public record CreateRentalCommand : IRequest<Either<RuleViolationException, Rental>>
+public record CreateRentalCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid RenterId { get; init; }
     public required Guid CreatedBy { get; init; }
@@ -149,7 +150,7 @@ public class CreateRentalCommandHandler(
 // ------------------------------------------------------------- видача / повернення
 
 /// <summary>Видача позиції клієнту з фото стану (телефон або панель без фото).</summary>
-public record HandOverRentalItemCommand : IRequest<Either<RuleViolationException, Rental>>
+public record HandOverRentalItemCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid ItemId { get; init; }
     public required DateTime At { get; init; }
@@ -180,7 +181,7 @@ public class HandOverRentalItemCommandHandler(
 }
 
 /// <summary>Повернення позиції: фото стану, за потреби — позначка пошкодження.</summary>
-public record ReturnRentalItemCommand : IRequest<Either<RuleViolationException, Rental>>
+public record ReturnRentalItemCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid ItemId { get; init; }
     public required DateTime At { get; init; }
@@ -244,7 +245,7 @@ internal static class RentalFiles
 /// Закриття: усі позиції повернуто; сервер рахує суму за фактичні доби. Фіксуються
 /// остаточна оплата й повернення застави (менше за заставу — частину утримано).
 /// </summary>
-public record CloseRentalCommand : IRequest<Either<RuleViolationException, Rental>>
+public record CloseRentalCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid RentalId { get; init; }
     public required Guid ClosedBy { get; init; }
@@ -296,7 +297,7 @@ public class CloseRentalCommandHandler(IRentalRepository rentals)
 }
 
 /// <summary>Скасування помилково створеної оренди: лише поки нічого не повернуто й не сплачено остаточно.</summary>
-public record CancelRentalCommand : IRequest<Either<RuleViolationException, Rental>>
+public record CancelRentalCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid RentalId { get; init; }
 }
@@ -322,7 +323,7 @@ public class CancelRentalCommandHandler(IRentalRepository rentals)
 }
 
 /// <summary>Окремий платіж: доплата, внесена згодом застава тощо.</summary>
-public record AddRentalPaymentCommand : IRequest<Either<RuleViolationException, Rental>>
+public record AddRentalPaymentCommand : ICompanyOperation, IRequest<Either<RuleViolationException, Rental>>
 {
     public required Guid RentalId { get; init; }
     public required Guid RecordedBy { get; init; }

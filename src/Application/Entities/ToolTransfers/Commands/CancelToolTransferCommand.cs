@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolTransfers.Exceptions;
@@ -8,7 +9,7 @@ using MediatR;
 
 namespace Application.Entities.ToolTransfers.Commands
 {
-    public record CancelToolTransferCommand : IRequest<Either<ToolTransferException, ToolTransfer>>
+    public record CancelToolTransferCommand : ICompanyOperation, IRequest<Either<ToolTransferException, ToolTransfer>>
     {
         public required Guid TransferId { get; init; }
         public required Guid FromUserId { get; init; }

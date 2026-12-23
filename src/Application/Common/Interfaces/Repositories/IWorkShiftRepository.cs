@@ -11,6 +11,9 @@ public interface IWorkShiftRepository
     /// <summary>Чи перетинається проміжок з іншою зміною працівника (<c>null</c> — без кінця).</summary>
     Task<bool> OverlapsAsync(UserId userId, DateTime start, DateTime? end, Guid? except,
         CancellationToken cancellationToken);
+    /// <summary>Коли почалася наступна зміна працівника після <paramref name="after"/>.</summary>
+    Task<DateTime?> NextStartAsync(UserId userId, DateTime after, Guid except, CancellationToken cancellationToken);
+
     Task AddAsync(WorkShift shift, CancellationToken cancellationToken);
     Task AddEditAsync(WorkShiftEdit edit, CancellationToken cancellationToken);
     Task SaveAsync(CancellationToken cancellationToken);

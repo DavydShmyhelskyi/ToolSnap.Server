@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Evidence;
 using Application.Common.Interfaces.Services;
@@ -14,7 +15,7 @@ using MediatR;
 
 namespace Application.Entities.ToolAssignments.Commands
 {
-    public record ReturnToolAssignmentCommand : IRequest<Either<ToolAssignmentException, ToolAssignment>>
+    public record ReturnToolAssignmentCommand : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
     {
         public required Guid ToolAssignmentId { get; init; }
         public required Guid LocationId { get; init; }

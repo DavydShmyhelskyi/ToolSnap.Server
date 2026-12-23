@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolLiabilities.Exceptions;
 using Domain.Models.ToolLiabilities;
@@ -8,7 +9,7 @@ using MediatR;
 namespace Application.Entities.ToolLiabilities.Commands
 {
     /// <summary>Компанія списала збиток: зобов'язання закривається без відшкодування.</summary>
-    public record WriteOffToolLiabilityCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record WriteOffToolLiabilityCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public string? Note { get; init; }

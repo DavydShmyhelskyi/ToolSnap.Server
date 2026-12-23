@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Tools.Exceptions;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Entities.Tools.Commands
 {
-    public record DeleteToolCommand : IRequest<Either<ToolException, Tool>>
+    public record DeleteToolCommand : ICompanyOperation, IRequest<Either<ToolException, Tool>>
     {
         public required Guid ToolId { get; init; }
     }

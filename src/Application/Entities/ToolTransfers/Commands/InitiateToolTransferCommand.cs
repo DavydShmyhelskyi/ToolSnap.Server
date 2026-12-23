@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Services;
 using Application.Common.Persistence;
 using Application.Common.Availability;
@@ -12,7 +13,7 @@ using MediatR;
 
 namespace Application.Entities.ToolTransfers.Commands
 {
-    public record InitiateToolTransferCommand : IRequest<Either<ToolTransferException, ToolTransfer>>
+    public record InitiateToolTransferCommand : ICompanyOperation, IRequest<Either<ToolTransferException, ToolTransfer>>
     {
         public required Guid FromUserId { get; init; }
         public required Guid ToUserId { get; init; }

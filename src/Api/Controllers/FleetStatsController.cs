@@ -40,8 +40,14 @@ namespace Api.Controllers
                 FuelCostThisMonth: fuelLogs
                     .Where(f => f.Status == FuelLogStatus.Approved && f.FueledAt >= monthStart)
                     .Sum(f => f.Amount),
-                ExpiringDocuments: documents.Count(d => d.ValidTo != null && d.ValidTo <= soon),
-                MaintenanceDueSoon: maintenance.Count(m => m.NextDueAt != null && m.NextDueAt <= soon),
+                ExpiringDocuments: documents
+                    .GroupBy(d => (d.VehicleId, d.VehicleDocumentTypeId))
+                    // Поновлений документ — новий запис: старий уже не «закінчується».
+                    .Select(g => g.MaxBy(d => d.ValidTo ?? DateTime.MaxValue)!)
+                    .Count(d => d.ValidTo != null && d.ValidTo <= soon),
+                MaintenanceDueSoon: maintenance
+                    .GroupBy(m => (m.VehicleId, m.Kind)).Select(g => g.MaxBy(m => m.PerformedAt)!)
+                    .Count(m => m.NextDueAt != null && m.NextDueAt <= soon),
                 // Пів року разом із поточним; місяць без заправок лишається нулем, а не зникає.
                 FuelByMonth: Enumerable.Range(0, 6).Select(i => monthStart.AddMonths(i - 5)).Select(from =>
                     new FuelMonthDto(DateOnly.FromDateTime(from), fuelLogs

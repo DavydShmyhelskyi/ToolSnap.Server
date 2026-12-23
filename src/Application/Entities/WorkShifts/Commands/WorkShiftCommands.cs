@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -12,7 +13,7 @@ using MediatR;
 namespace Application.Entities.WorkShifts.Commands;
 
 /// <summary>Працівник починає зміну на об'єкті (час — з телефона).</summary>
-public record StartWorkShiftCommand : IRequest<Either<RuleViolationException, WorkShift>>
+public record StartWorkShiftCommand : ICompanyOperation, IRequest<Either<RuleViolationException, WorkShift>>
 {
     public required Guid UserId { get; init; }
     public required Guid LocationId { get; init; }
@@ -61,7 +62,7 @@ public class StartWorkShiftCommandHandler(IWorkShiftRepository shifts, ILocation
 }
 
 /// <summary>Працівник закінчує свою відкриту зміну.</summary>
-public record EndWorkShiftCommand : IRequest<Either<RuleViolationException, WorkShift>>
+public record EndWorkShiftCommand : ICompanyOperation, IRequest<Either<RuleViolationException, WorkShift>>
 {
     public required Guid UserId { get; init; }
     public required DateTime At { get; init; }
@@ -81,14 +82,24 @@ public class EndWorkShiftCommandHandler(IWorkShiftRepository shifts)
         if (request.At <= shift.StartedAt)
             return new RuleViolationException("Кінець зміни раніший за її початок.");
 
-        shift.End(request.At, request.Latitude, request.Longitude);
+        // Кінець, що дійшов пізно, не може накрити вже записану зміну чи свою ж перерву: час обрізаємо,
+        // а не відмовляємо, щоб справжня позначка не загубилась.
+        var end = request.At;
+        if (await shifts.NextStartAsync(shift.UserId, shift.StartedAt, shift.Id, cancellationToken) is { } next
+            && next < end)
+            end = next;
+        foreach (var pause in shift.Breaks)
+            if ((pause.EndedAt ?? pause.StartedAt) > end)
+                end = pause.EndedAt ?? pause.StartedAt;
+
+        shift.End(end, request.Latitude, request.Longitude);
         await shifts.SaveAsync(cancellationToken);
         return shift;
     }
 }
 
 /// <summary>Почати (<see cref="Start"/> = true) або закінчити перерву у відкритій зміні.</summary>
-public record ToggleWorkBreakCommand : IRequest<Either<RuleViolationException, WorkShift>>
+public record ToggleWorkBreakCommand : ICompanyOperation, IRequest<Either<RuleViolationException, WorkShift>>
 {
     public required Guid UserId { get; init; }
     public required DateTime At { get; init; }
@@ -129,7 +140,7 @@ public class ToggleWorkBreakCommandHandler(IWorkShiftRepository shifts)
 /// Адміністратор виправляє час зміни (зокрема закриває забуту) з обов'язковою причиною.
 /// Попередні значення лишаються в журналі виправлень.
 /// </summary>
-public record CorrectWorkShiftCommand : IRequest<Either<RuleViolationException, WorkShift>>
+public record CorrectWorkShiftCommand : ICompanyOperation, IRequest<Either<RuleViolationException, WorkShift>>
 {
     public required Guid ShiftId { get; init; }
     public required Guid EditedBy { get; init; }

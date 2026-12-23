@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
@@ -17,7 +18,7 @@ public class PaymentFailedException()
     : SubscriptionException("Оплата не пройшла. Гроші не списано.");
 
 /// <summary>Оплата періоду замовником. Суму бере сервер із конфігурації, а не з запиту.</summary>
-public record PaySubscriptionCommand : IRequest<Either<SubscriptionException, SubscriptionStatus>>
+public record PaySubscriptionCommand : ICompanyOperation, IRequest<Either<SubscriptionException, SubscriptionStatus>>
 {
     public required SubscriptionPeriod Period { get; init; }
 }

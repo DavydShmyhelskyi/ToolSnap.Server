@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.VehicleCouplings.Exceptions;
 using Domain.Models.Vehicles;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Entities.VehicleCouplings.Commands
 {
-    public record UncoupleVehiclesCommand : IRequest<Either<VehicleCouplingException, VehicleCoupling>>
+    public record UncoupleVehiclesCommand : ICompanyOperation, IRequest<Either<VehicleCouplingException, VehicleCoupling>>
     {
         public required Guid Id { get; init; }
     }

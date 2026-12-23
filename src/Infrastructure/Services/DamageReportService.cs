@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Application.Common.Localization;
@@ -103,6 +104,17 @@ public class DamageReportService(
     }
 
     public async Task<(DamageReport? Report, string? Refusal)> DecideAsync(
+        Guid id, Guid adminId, DamageDecision decision, CancellationToken cancellationToken)
+    {
+        // Два натискання поспіль не мають записати два борги.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(context.CurrentCompanyId), cancellationToken);
+        var result = await DecideLockedAsync(id, adminId, decision, cancellationToken);
+        transaction.Commit();
+        return result;
+    }
+
+    private async Task<(DamageReport? Report, string? Refusal)> DecideLockedAsync(
         Guid id, Guid adminId, DamageDecision decision, CancellationToken cancellationToken)
     {
         var report = await context.DamageReports.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);

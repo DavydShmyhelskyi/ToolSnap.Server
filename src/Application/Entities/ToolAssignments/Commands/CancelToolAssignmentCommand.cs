@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -14,7 +15,7 @@ namespace Application.Entities.ToolAssignments.Commands;
 /// Скасування помилкової видачі: запис лишається в історії з тим, хто, коли й чому.
 /// Інструмент стає вільним, зобов'язання закривається без суми, запит на передачу скасовується.
 /// </summary>
-public record CancelToolAssignmentCommand : IRequest<Either<ToolAssignmentException, ToolAssignment>>
+public record CancelToolAssignmentCommand : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
 {
     public required Guid ToolAssignmentId { get; init; }
     public required Guid CancelledBy { get; init; }

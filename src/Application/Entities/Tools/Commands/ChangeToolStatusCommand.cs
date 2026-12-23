@@ -1,4 +1,5 @@
-﻿using Application.Common.Availability;
+﻿using Application.Common.Behaviours;
+using Application.Common.Availability;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Tools.Exceptions;
@@ -9,7 +10,7 @@ using MediatR;
 
 namespace Application.Entities.Tools.Commands
 {
-    public record ChangeToolStatusCommand : IRequest<Either<ToolException, Tool>>
+    public record ChangeToolStatusCommand : ICompanyOperation, IRequest<Either<ToolException, Tool>>
     {
         public required Guid ToolId { get; init; }
         public required Guid ToolStatusId { get; init; }

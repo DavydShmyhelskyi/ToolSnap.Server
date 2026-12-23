@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -14,7 +15,7 @@ namespace Application.Entities.ToolAssignments.Commands
     /// Фото надсилається окремим запитом після самого повернення.
     /// </summary>
     public record AttachToolAssignmentDamagePhotoCommand
-        : IRequest<Either<ToolAssignmentException, ToolAssignment>>
+        : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
     {
         public required Guid ToolAssignmentId { get; init; }
         public required string OriginalName { get; init; }

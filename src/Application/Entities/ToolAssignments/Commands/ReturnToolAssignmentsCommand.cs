@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Evidence;
 using Application.Common.Interfaces.Services;
@@ -26,7 +27,7 @@ namespace Application.Entities.ToolAssignments.Commands
     }
 
     public record ReturnToolAssignmentsCommand
-        : IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
+        : ICompanyOperation, IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public required IReadOnlyList<ReturnToolAssignmentsCommandItem> Items { get; init; }
         /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>

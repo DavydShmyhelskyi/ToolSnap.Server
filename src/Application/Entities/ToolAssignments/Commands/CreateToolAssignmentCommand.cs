@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Persistence;
 using Application.Common.Availability;
@@ -18,7 +19,7 @@ using MediatR;
 
 namespace Application.Entities.ToolAssignments.Commands
 {
-    public record CreateToolAssignmentCommand : IRequest<Either<ToolAssignmentException, ToolAssignment>>
+    public record CreateToolAssignmentCommand : ICompanyOperation, IRequest<Either<ToolAssignmentException, ToolAssignment>>
     {
         public required Guid TakenDetectedToolId { get; init; }
         public required Guid ToolId { get; init; }

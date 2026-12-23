@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.VehicleAssignments.Exceptions;
 using Domain.Models.Vehicles;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Entities.VehicleAssignments.Commands
 {
-    public record SetVehicleAssignmentDueCommand : IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
+    public record SetVehicleAssignmentDueCommand : ICompanyOperation, IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
     {
         public required Guid Id { get; init; }
         public DateTime? DueAt { get; init; }

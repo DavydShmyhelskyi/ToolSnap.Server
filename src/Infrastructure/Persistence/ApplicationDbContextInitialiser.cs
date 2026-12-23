@@ -80,6 +80,7 @@ public class ApplicationDbContextInitialiser(
         try
         {
             await dbContext.Database.MigrateAsync();
+            await RestartJournalAsync();
             await EncryptPersonalDataAsync();
             await IndexDevicesAsync();
             await SeedAsync();
@@ -89,6 +90,27 @@ public class ApplicationDbContextInitialiser(
             logger.LogError(exception, "An error occurred while initialising the database.");
             throw;
         }
+    }
+
+    /// <summary>
+    /// Журнал синхронізації тримається на номерах транзакцій PostgreSQL, а після відновлення з копії в
+    /// новому сервері вони починаються спочатку. Тоді старий журнал лише заважав би: стираємо його, і
+    /// кожен телефон наступного разу отримає повний набір.
+    /// </summary>
+    private async Task RestartJournalAsync()
+    {
+        var current = await dbContext.CurrentSyncCursorAsync(CancellationToken.None);
+        var horizon = await dbContext.SyncHorizons.SingleOrDefaultAsync();
+        var newest = await dbContext.SyncChanges.MaxAsync(c => (long?)c.TransactionId) ?? 0;
+        if (horizon is null || Math.Max(newest, horizon.PurgedThrough) <= current) return;
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        await dbContext.SyncChanges.ExecuteDeleteAsync();
+        horizon.Restart(current);
+        await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+        dbContext.ChangeTracker.Clear();
+        logger.LogWarning("Базу відновлено з копії: журнал синхронізації почато заново.");
     }
 
     /// <summary>
