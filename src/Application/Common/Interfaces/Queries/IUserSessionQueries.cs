@@ -11,6 +11,6 @@ namespace Application.Common.Interfaces.Queries
         /// мусить він спершу змінити тимчасовий пароль.
         /// </summary>
         Task<bool?> GetPasswordChangeRequiredAsync(
-            UserSessionId id, UserId userId, CancellationToken cancellationToken);
+            UserSessionId id, UserId userId, Guid? roleId, CancellationToken cancellationToken);
     }
 }

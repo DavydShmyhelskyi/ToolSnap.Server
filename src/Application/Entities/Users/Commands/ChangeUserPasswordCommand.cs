@@ -1,6 +1,7 @@
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Security;
 using Application.Entities.Users.Exceptions;
 using Domain.Models.Users;
 using LanguageExt;
@@ -19,7 +20,8 @@ namespace Application.Entities.Users.Commands
         IUsersQueries queries,
         IUsersRepository repository,
         IUserSessionRepository sessions,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        LoginAttempts attempts)
         : IRequestHandler<ChangeUserPasswordCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -39,8 +41,13 @@ namespace Application.Entities.Users.Commands
             ChangeUserPasswordCommand request,
             CancellationToken cancellationToken)
         {
+            // Той самий захист від перебору, що й на вході, але з власним рахунком.
+            var key = $"password@{user.Id.Value}";
+            if (!attempts.TryBegin(key, null))
+                return new TooManyPasswordAttemptsException(user.Id);
             if (!user.VerifyPassword(request.CurrentPassword))
                 return new InvalidUserPasswordException(user.Id);
+            attempts.Succeeded(key, null);
 
             try
             {

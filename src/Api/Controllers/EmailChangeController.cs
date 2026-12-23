@@ -50,6 +50,7 @@ namespace Api.Controllers
         [HttpPost("users/{id:guid}/email-change/resend")]
         [AllowWithoutSubscription]
         [Authorize]
+        [EnableRateLimiting(RateLimits.Login)]
         public async Task<ActionResult<PendingEmailDto>> Resend(Guid id, CancellationToken cancellationToken)
             => !Own(id) ? Forbid() : Reply(await emails.ResendAsync(new UserId(id), LinkBase(), cancellationToken));
 

@@ -369,6 +369,13 @@ public partial class ApplicationDbContext(
         return new ContextTransaction(transaction);
     }
 
+    /// <summary>
+    /// Черга за назвою до кінця транзакції: «порахувати й додати» паралельні запити роблять по одному.
+    /// Виняток із правила «лише EF»: advisory-блокування в LINQ немає; назва — параметр.
+    /// </summary>
+    public Task LockAsync(string name, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", cancellationToken);
+
     public void ClearTracked() => ChangeTracker.Clear();
 
     private sealed class Savepoint(IDbContextTransaction outer, string name) : IDbTransaction

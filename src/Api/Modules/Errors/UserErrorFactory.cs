@@ -19,6 +19,7 @@ public static class UserErrorFactory
                 UserSessionNotFoundException => StatusCodes.Status404NotFound,
                 RoleNotFoundForUserException => StatusCodes.Status404NotFound,
                 InvalidPasswordException => StatusCodes.Status400BadRequest,
+                TooManyPasswordAttemptsException => StatusCodes.Status429TooManyRequests,
                 InvalidUserPasswordException => StatusCodes.Status400BadRequest,
                 InactiveUserException => StatusCodes.Status400BadRequest,
                 UnhandledUserException => StatusCodes.Status500InternalServerError,

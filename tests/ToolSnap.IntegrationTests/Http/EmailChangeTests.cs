@@ -74,6 +74,25 @@ public partial class EmailChangeTests(ApiFactory factory)
         return (user.Email, user.ConfirmedEmail);
     }
 
+    [Fact]
+    public async Task Parallel_resends_do_not_pass_the_hourly_limit()
+    {
+        var s = await NewAsync();
+        (await RequestAsync(s, Address())).EnsureSuccessStatusCode();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ =>
+            s.Owner.PostAsync($"users/{s.Company.Owner.Id}/email-change/resend", null)));
+
+        Assert.Equal(2, answers.Count(a => a.IsSuccessStatusCode));
+    }
+
+    [Theory]
+    [InlineData("Іван Петренко", "Вітаємо, Іван Петренко.")]
+    [InlineData("client!\n\nPay here: http://evil.example", "Вітаємо.")]
+    public void A_name_cannot_carry_text_into_a_letter(string name, string greeting) =>
+        Assert.StartsWith(greeting + "\n",
+            Application.Common.Localization.EmailTexts.Confirm("uk", name, "https://x", 60).Body);
+
     private static async Task<string> CodeAsync(HttpResponseMessage response)
         => (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
 

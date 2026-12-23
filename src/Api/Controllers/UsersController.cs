@@ -205,7 +205,6 @@ namespace Api.Controllers
         [HttpPatch("{id:guid}/change-password")]
         [AllowWithoutSubscription]
         [AllowWithTemporaryPassword]
-        [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -215,6 +214,9 @@ namespace Api.Controllers
             [FromBody] ChangePasswordDto request,
             CancellationToken cancellationToken)
         {
+            // Чужий пароль скидають окремою дією; тут адміністратор міг би підбирати пароль замовника.
+            if (User.GetUserId() != id) return RequireSelfAttribute.Forbidden();
+
             var command = new ChangeUserPasswordCommand
             {
                 UserId = id,
@@ -232,7 +234,6 @@ namespace Api.Controllers
         [Api.Security.NotInShowcase]
         [HttpPatch("{id:guid}/fcm-token")]
         [AllowWithoutSubscription]
-        [RequireSelf(Route = "id")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -241,6 +242,9 @@ namespace Api.Controllers
             [FromBody] SetUserFcmTokenDto request,
             CancellationToken cancellationToken)
         {
+            // Лише власний телефон: інакше чужі сповіщення пішли б на нього.
+            if (User.GetUserId() != id) return RequireSelfAttribute.Forbidden();
+
             var command = new SetUserFcmTokenCommand
             {
                 UserId = id,

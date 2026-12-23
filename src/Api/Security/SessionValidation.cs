@@ -21,6 +21,8 @@ namespace Api.Security
                 ? null
                 : await sessions.GetPasswordChangeRequiredAsync(
                     new UserSessionId(sessionId.Value), new UserId(userId.Value),
+                    // Роль уже інша — токен застарів: клієнт оновить його й отримає нову.
+                    Guid.TryParse(context.Principal?.FindFirst("role_id")?.Value, out var role) ? role : null,
                     context.HttpContext.RequestAborted);
 
             if (mustChangePassword is null)

@@ -144,6 +144,22 @@ public class AccessRulesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_demoted_admin_loses_the_rights_with_the_next_request()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (admin, client) = await company.AddUserAsync("admin");
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("fleet-stats")).StatusCode);
+
+        (await company.Client.PutAsJsonAsync($"users/{admin.Id}", new UpdateUserDto(admin.FullName, admin.Email,
+            await company.RoleIdAsync("worker")))).EnsureSuccessStatusCode();
+
+        // 401, а не 403: клієнт оновить токен і далі працюватиме вже працівником.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("fleet-stats")).StatusCode);
+        var fresh = await company.LoginAsync(admin.Email!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await fresh.GetAsync("fleet-stats")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_taken_company_name_is_a_clear_refusal()
     {
         var name = $"co-{Guid.NewGuid():N}";

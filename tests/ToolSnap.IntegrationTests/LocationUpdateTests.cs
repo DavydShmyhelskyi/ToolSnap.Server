@@ -19,7 +19,8 @@ public sealed class LocationUpdateTests : DbTestBase
         var location = await SeedLocationAsync(); // активна
         var handler = new UpdateLocationCommandHandler(
             new LocationsQueries(Context),
-            new LocationsRepository(Context));
+            new LocationsRepository(Context),
+            new LocationTypeQueries(Context));
 
         var result = await handler.Handle(Command(location, sent), CancellationToken.None);
 
@@ -35,7 +36,8 @@ public sealed class LocationUpdateTests : DbTestBase
         await Context.SaveChangesAsync();
         var handler = new UpdateLocationCommandHandler(
             new LocationsQueries(Context),
-            new LocationsRepository(Context));
+            new LocationsRepository(Context),
+            new LocationTypeQueries(Context));
 
         await handler.Handle(Command(location, true), CancellationToken.None);
 

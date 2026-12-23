@@ -86,6 +86,32 @@ public class LoginProtectionTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Nobody_guesses_a_password_through_the_change_form()
+    {
+        await using var host = Host();
+        var company = await TestCompany.RegisterAsync(factory);
+        var (_, adminClient) = await company.AddUserAsync("admin");
+        var admin = host.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = adminClient.DefaultRequestHeaders.Authorization;
+        var owner = host.CreateClient();
+        owner.DefaultRequestHeaders.Authorization = company.Client.DefaultRequestHeaders.Authorization;
+        var route = $"users/{company.Owner.Id}/change-password";
+
+        // Навіть із правильним паролем замовника адміністратор його не змінить і телефон свій не підставить.
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PatchAsJsonAsync(route,
+            new ChangePasswordDto(TestCompany.Password, "Passw0rd-new"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",
+            new { fcmToken = "phone" })).StatusCode);
+
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++)
+            statuses.Add((await owner.PatchAsJsonAsync(route, new ChangePasswordDto("Wrong-1", "Passw0rd-new"))).StatusCode);
+
+        Assert.Equal([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest,
+            HttpStatusCode.TooManyRequests], statuses);
+    }
+
     private sealed class Clock : TimeProvider
     {
         public DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);

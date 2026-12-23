@@ -273,6 +273,7 @@
  "time_in_future",
  "too_many_attempts",
  "too_many_ids",
+ "too_many_password_attempts",
  "tool_already_exists",
  "tool_already_rented",
  "tool_already_taken",

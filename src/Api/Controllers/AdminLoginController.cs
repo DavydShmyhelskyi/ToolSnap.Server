@@ -80,6 +80,7 @@ namespace Api.Controllers
         }
 
         /// <summary>Застосунок вводить код: у відповідь — звідки й коли його запитано.</summary>
+        [NotInShowcase]
         [HttpPost("lookup")]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [AllowWhenRestricted]
@@ -97,6 +98,7 @@ namespace Api.Controllers
                     : NotFound(ApiError.From(error)));
         }
 
+        [NotInShowcase]
         [HttpPost("{id:guid}/approve")]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [AllowWhenRestricted]
@@ -104,6 +106,7 @@ namespace Api.Controllers
         public Task<IActionResult> Approve(Guid id, CancellationToken cancellationToken) =>
             Review(id, true, cancellationToken);
 
+        [NotInShowcase]
         [HttpPost("{id:guid}/deny")]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [AllowWhenRestricted]

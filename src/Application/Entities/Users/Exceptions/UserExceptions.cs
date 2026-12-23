@@ -43,6 +43,9 @@ namespace Application.Entities.Users.Exceptions
         public RoleId RoleId { get; } = roleId;
     }
 
+    public class TooManyPasswordAttemptsException(UserId id)
+        : UserException(id, "Забагато спроб. Спробуйте трохи пізніше.");
+
     public class InvalidUserPasswordException(UserId id)
         : UserException(id, $"Invalid password for user with id '{id}'.");
 

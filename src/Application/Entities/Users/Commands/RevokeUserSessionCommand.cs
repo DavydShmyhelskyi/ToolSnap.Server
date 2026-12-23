@@ -48,8 +48,14 @@ namespace Application.Entities.Users.Commands
             if (session is null)
                 return new UserSessionNotFoundException();
 
-            session.Disable(DateTime.UtcNow);
-            await sessions.TrySaveAsync(cancellationToken);
+            // Телефон міг саме оновлювати токен: тоді вимикаємо вже оновлену сесію.
+            UserSession? current = session;
+            for (var attempt = 0; attempt < 5 && current is not null; attempt++)
+            {
+                current.Disable(DateTime.UtcNow);
+                if (await sessions.TrySaveAsync(cancellationToken)) break;
+                current = await sessions.FindAsync(sessionId, user.Id, cancellationToken);
+            }
             await devices.RemoveForSessionAsync(session.Id, cancellationToken);
             return LanguageExt.Unit.Default;
         }
