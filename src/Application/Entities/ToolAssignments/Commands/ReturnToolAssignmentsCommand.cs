@@ -30,6 +30,8 @@ namespace Application.Entities.ToolAssignments.Commands
         : ICompanyOperation, IRequest<Either<ToolAssignmentException, IReadOnlyList<ToolAssignment>>>
     {
         public required IReadOnlyList<ReturnToolAssignmentsCommandItem> Items { get; init; }
+        /// <summary>За ким видачі мають бути досі; <c>null</c> — адміністрація повертає за будь-кого.</summary>
+        public Guid? Holder { get; init; }
         /// <summary>Докази дії; <c>null</c> — внутрішній виклик сервера.</summary>
         public ActionEvidenceInput? Evidence { get; init; }
     }
@@ -65,6 +67,9 @@ namespace Application.Entities.ToolAssignments.Commands
                     return new ToolAssignmentNotFoundException(toolAssignmentId);
 
                 var toolAssignment = toolAssignmentOpt.Match(a => a, () => throw new InvalidOperationException());
+
+                if (request.Holder is { } holder && toolAssignment.UserId.Value != holder)
+                    return new ToolAssignmentNotFoundException(toolAssignmentId);
 
                 // Перевіряємо всі позиції до того, як змінити першу: пакет або весь, або ніяк.
                 if (toolAssignment.ReturnedAt is not null)

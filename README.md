@@ -188,7 +188,7 @@ dotnet user-secrets set "Seed:AdminPassword" "<пароль першого ад�
 ```powershell
 Copy-Item .env.example .env      # задайте значення: паролі, JWT_SECRET, ключі шифрування
 docker compose up -d --build
-docker compose ps                # api, notifications, detection — healthy
+docker compose ps                # api — healthy; notifications і detection — коли задано ключі Firebase і Gemini
 ```
 
 - Секрети — лише у `.env` (він у `.gitignore`) або змінних середовища; зразок — `.env.example`.

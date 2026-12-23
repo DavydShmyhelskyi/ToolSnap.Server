@@ -399,6 +399,7 @@ namespace Api.Controllers
 
             var command = new ReturnToolAssignmentsCommand
             {
+                Holder = User.IsPrivileged() ? null : User.GetUserId(),
                 Evidence = request.Evidence.ToInput(User),
                 Items = request.Items
                     .Select(item => new ReturnToolAssignmentsCommandItem

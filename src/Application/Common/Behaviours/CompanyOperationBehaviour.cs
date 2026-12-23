@@ -25,14 +25,16 @@ public class CompanyOperationBehaviour<TRequest, TResponse>(IApplicationDbContex
 
         var outermost = !context.InTransaction;
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
-        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
+        // Усередині іншої транзакції блокування не беремо: синхронізація вже тримає його сама, а імпорт на
+        // тисячі рядків зупинив би роботу всієї компанії до свого кінця.
+        if (outermost) await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         // Контролер міг прочитати запис ще до черги (перевірка «чи моє»): перевіряти треба свіжий.
         if (outermost) context.ClearTracked();
 
         var response = await next();
         // Збій посеред роботи не лишає пів дії; відмова за правилами може мати що зберегти.
         if (response is IEither either && either.MatchUntyped(_ => false,
-                left => left?.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal) == true))
+                IsCrash))
         {
             transaction.Rollback();
             context.ClearTracked();
@@ -42,6 +44,11 @@ public class CompanyOperationBehaviour<TRequest, TResponse>(IApplicationDbContex
 
         return response;
     }
+
+    /// <summary>Відмови за правилами оголошено в Application; решта — збій, який обробник лише загорнув.</summary>
+    private static bool IsCrash(object? left) => left is Exception error
+        && (error.GetType().Name.StartsWith("Unhandled", StringComparison.Ordinal)
+            || error.GetType().Namespace?.StartsWith("Application", StringComparison.Ordinal) != true);
 }
 
 public static class CompanyLock
