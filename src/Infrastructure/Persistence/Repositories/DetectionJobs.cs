@@ -72,6 +72,13 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         // йдуть по черзі під advisory-блокуванням транзакції: інакше два процеси одночасно
         // побачили б вільні місця тієї самої компанії. SKIP LOCKED лишається для рядків,
         // які саме зараз змінює скасування чи збереження результату.
+        // Черга майже завжди порожня, а питають її щосекунди: тоді досить одного запиту за індексом,
+        // без транзакції й блокування.
+        if (!await context.DetectionJobs.IgnoreQueryFilters().AnyAsync(
+                x => (x.Status == DetectionJobStatuses.Queued && x.NextAttemptAt <= now)
+                     || (x.Status == DetectionJobStatuses.Processing && x.LockedUntil < now), cancellationToken))
+            return [];
+
         var leaseUntil = now + lease;
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ClaimLockKey})", cancellationToken);
