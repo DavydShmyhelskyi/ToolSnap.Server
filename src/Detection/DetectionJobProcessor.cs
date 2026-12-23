@@ -181,6 +181,11 @@ public class DetectionJobProcessor : BackgroundService
                 }
             }
         }
+        catch (HttpRequestException ex) when ((int?)ex.StatusCode is >= 400 and < 500 and not 408)
+        {
+            // Погане фото чи ключ: повтор дасть ту саму відмову й лише затримає вибір вручну.
+            job.Fail($"ШІ відхилив запит ({(int)ex.StatusCode!}).", clock());
+        }
         catch (GeminiRateLimitedException ex)
         {
             job.Retry(ex.Message, clock(), ex.RetryAfter ?? TimeSpan.FromSeconds(30));

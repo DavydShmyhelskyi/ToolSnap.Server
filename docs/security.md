@@ -182,5 +182,13 @@ docker exec toolsnap-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc -f /tmp/b.dump to
 docker cp toolsnap-db:/tmp/b.dump D:\Study\ToolSnap\backups\toolsnap-before-<назва>.dump
 ```
 
-Копії містять дані клієнтів: не комітимо й нікому не передаємо. Відновлення:
-`pg_restore -U <користувач> -d <база> --clean <файл>`.
+Копії містять дані клієнтів: не комітимо й нікому не передаємо. Відновлюйте
+в нову порожню базу, а не поверх старої: таблиці, які додала міграція, інакше лишилися б, і API не стартував би.
+
+```powershell
+docker exec toolsnap-db createdb -U postgres toolsnap-restored
+docker cp <файл> toolsnap-db:/tmp/b.dump
+docker exec toolsnap-db pg_restore -U postgres -d toolsnap-restored --no-owner /tmp/b.dump
+```
+
+Потім вкажіть `toolsnap-restored` у рядку підключення. Стара база лишається незайманою.

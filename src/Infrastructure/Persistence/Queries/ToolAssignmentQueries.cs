@@ -211,7 +211,8 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<bool> IsReminderActualAsync(
             ToolAssignmentId id, UserId userId, string key, CancellationToken cancellationToken) =>
-            await context.ToolAssignments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ReturnedAt == null
+            // Без фільтра компанії: він приєднує tools, а сервіс сповіщень прав на них не має.
+            await context.ToolAssignments.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ReturnedAt == null
                 && a.UserId == userId && a.ReminderSentAt != null && a.DueAt != null, cancellationToken) is { } assignment
             // Поставлені до 23.12.2026 мають у ключі лише номер видачі.
             && (key == assignment.ReminderKey || key == $"deadline:{id.Value}");

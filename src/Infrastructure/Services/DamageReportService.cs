@@ -145,7 +145,10 @@ public class DamageReportService(
         }
 
         var rejected = decision.Status == DamageStatuses.Rejected;
-        var newPayer = rejected ? null : decision.Payer;
+        // Закрили, не вказавши платника, — отже, працівник не платить: інакше борг завис би на ньому.
+        var newPayer = rejected ? null
+            : decision.Payer ?? (decision.Status == DamageStatuses.Closed && report.DecidedAt is null
+                ? DamagePayers.Company : null);
         if (report.DecidedAt is not null && newPayer is not null && newPayer != report.Payer)
             return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
         var decidesNow = report.DecidedAt is null && (newPayer is not null || rejected);
