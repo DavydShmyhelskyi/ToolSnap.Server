@@ -48,6 +48,7 @@ Api          → depends on Infrastructure + Domain
 
 - Only `Infrastructure/Persistence/` classes may reference `ApplicationDbContext`
 - Only `Application/Common/Interfaces/` interfaces are injected into handlers
+- Commands that check state and then change it implement `ICompanyOperation`: they run one by one per company
 - Handlers never directly reference `ApplicationDbContext` — only `IApplicationDbContext` for transactions
 
 ---
@@ -204,10 +205,10 @@ var paths = await context.PhotosForDetection
 
 ## Testing Expectations
 
-No test project currently exists. When tests are added:
+Tests live in `tests/ToolSnap.IntegrationTests` (real API and PostgreSQL). For new tests:
 
 - Use `xUnit` (standard for .NET)
-- Use `Testcontainers` for PostgreSQL integration tests — no in-memory EF databases
+- Use the real PostgreSQL given by `TOOLSNAP_TEST_CONNECTION` — no in-memory EF databases
 - Keep domain unit tests fast and free of infrastructure dependencies
 - Test handlers through the full mediator pipeline with a real `ApplicationDbContext`
 - Do not mock repositories in unit tests of handlers — integration test with a real DB

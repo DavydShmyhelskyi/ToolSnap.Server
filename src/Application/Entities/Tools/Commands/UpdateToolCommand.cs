@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Availability;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -10,7 +11,7 @@ using MediatR;
 
 namespace Application.Entities.Tools.Commands
 {
-    public record UpdateToolCommand : IRequest<Either<ToolException, Tool>>
+    public record UpdateToolCommand : ICompanyOperation, IRequest<Either<ToolException, Tool>>
     {
         public required Guid ToolId { get; init; }
         // Необовʼязковий: якщо не переданий — лишається тип поточної моделі.

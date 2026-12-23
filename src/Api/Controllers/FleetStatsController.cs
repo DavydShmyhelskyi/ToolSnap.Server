@@ -22,23 +22,21 @@ namespace Api.Controllers
         public async Task<ActionResult<VehicleFleetStatsDto>> Get(CancellationToken cancellationToken)
         {
             var vehicles = await vehicleQueries.GetAllAsync(cancellationToken);
-            var assignments = await operationQueries.GetAssignmentsAsync(cancellationToken);
-            var fuelLogs = await operationQueries.GetFuelLogsAsync(cancellationToken);
             var documents = await operationQueries.GetDocumentsAsync(cancellationToken);
             var maintenance = await operationQueries.GetMaintenanceAsync(cancellationToken);
 
-            var active = assignments.Where(a => a.ReturnedAt is null).ToList();
             var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var soon = DateTime.UtcNow.AddDays(30);
+            var fuel = await operationQueries.GetFuelCostsAsync(monthStart.AddMonths(-5), cancellationToken);
 
             return Ok(new VehicleFleetStatsDto(
                 TotalVehicles: vehicles.Count,
-                AssignedVehicles: active.Count,
-                OverdueAssignments: active.Count(a => a.IsOverdue),
+                AssignedVehicles: await operationQueries.CountOpenAssignmentsAsync(cancellationToken),
+                OverdueAssignments: await operationQueries.CountOverdueAssignmentsAsync(cancellationToken),
                 FleetValue: vehicles.Sum(v => v.Price),
-                PendingFuelLogs: fuelLogs.Count(f => f.Status == FuelLogStatus.Pending),
-                FuelCostThisMonth: fuelLogs
-                    .Where(f => f.Status == FuelLogStatus.Approved && f.FueledAt >= monthStart)
+                PendingFuelLogs: await operationQueries.CountPendingFuelLogsAsync(cancellationToken),
+                FuelCostThisMonth: fuel
+                    .Where(f => f.At >= monthStart)
                     .Sum(f => f.Amount),
                 ExpiringDocuments: documents
                     .GroupBy(d => (d.VehicleId, d.VehicleDocumentTypeId))
@@ -50,9 +48,8 @@ namespace Api.Controllers
                     .Count(m => m.NextDueAt != null && m.NextDueAt <= soon),
                 // Пів року разом із поточним; місяць без заправок лишається нулем, а не зникає.
                 FuelByMonth: Enumerable.Range(0, 6).Select(i => monthStart.AddMonths(i - 5)).Select(from =>
-                    new FuelMonthDto(DateOnly.FromDateTime(from), fuelLogs
-                        .Where(f => f.Status == FuelLogStatus.Approved
-                                    && f.FueledAt >= from && f.FueledAt < from.AddMonths(1))
+                    new FuelMonthDto(DateOnly.FromDateTime(from), fuel
+                        .Where(f => f.At >= from && f.At < from.AddMonths(1))
                         .Sum(f => f.Amount))).ToList()));
         }
     }

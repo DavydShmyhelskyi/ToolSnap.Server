@@ -45,10 +45,9 @@ src/Api/Modules/           ← DI wiring (SetupModule), error factories, validat
 
 ### High-Risk Areas
 
-- **`AuthController` vs `AuthentificationController`** — duplicate; verify before touching either
-- **`GeminiService`** — reads API key directly from `IConfiguration`, no typed settings
+- **`AuthentificationController`** — the only sign-in controller (route `/auth`)
 - **`LocalFileStorage`** — writes to relative `uploads/` directory, no validation
-- **`User.RefreshToken`** — stored on user entity; concurrent requests can corrupt it
+- **`UserSession`** — refresh tokens live per device; concurrent refresh is resolved by a concurrency token
 - **`Program.cs` middleware order** — changing order breaks auth/CORS/validation
 
 ---

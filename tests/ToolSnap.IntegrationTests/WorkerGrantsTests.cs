@@ -42,6 +42,8 @@ public class WorkerGrantsTests : DbTestBase
         await new ModelQueries(Context).GetAllAsync(default);
         await new ToolTypeQueries(Context).GetAllAsync(default);
         await new DetectionJobs(Context).GetAsync(Guid.NewGuid(), default);
+        Assert.Empty(await new DetectionJobs(Context).ClaimAsync(
+            DateTime.UtcNow.AddYears(-5), 1, 1, TimeSpan.FromMinutes(1), default));
         await new PhotoForDetectionQueries(Context).GetByPhotoSessionIdAsync(
             new Domain.Models.PhotoSessions.PhotoSessionId(Guid.NewGuid()), default);
         await Assert.ThrowsAnyAsync<Exception>(() => new UsersQueries(Context).GetByIdAsync(user.Id, default));
@@ -54,6 +56,10 @@ public class WorkerGrantsTests : DbTestBase
         await BecomeAsync("toolsnap_notifications");
 
         Assert.True((await new UsersQueries(Context).GetByIdAsync(user.Id, default)).IsSome);
+        Assert.False(await new ToolAssignmentQueries(Context).IsReminderActualAsync(
+            new Domain.Models.ToolAssignments.ToolAssignmentId(Guid.NewGuid()), user.Id, "deadline", default));
+        await new NotificationOutbox(Context).ClaimDueAsync(DateTime.UtcNow.AddYears(-5), 1, TimeSpan.FromMinutes(1), default);
+        await new DetectionJobs(Context).ReadAsync(Guid.NewGuid(), default);
         await new UserDevicesRepository(Context).ActiveAsync(user.Id, DateTime.UtcNow, TimeSpan.FromDays(30), default);
     }
 }

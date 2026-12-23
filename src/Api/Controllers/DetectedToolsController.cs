@@ -25,9 +25,11 @@ namespace Api.Controllers
             [FromQuery(Name = "_end")] int? end,
             CancellationToken cancellationToken)
         {
-            if (Modules.Pagination.IsRequested(start, end))
+            var chunk = Modules.Pagination.TryDatabaseChunk(
+                HttpContext, "id", false, out var chunkFrom, out var chunkTake);
+            if (chunk || Modules.Pagination.IsRequested(start, end))
             {
-                var (skip, take) = Modules.Pagination.ToRange(start!.Value, end!.Value);
+                var (skip, take) = chunk ? (chunkFrom, chunkTake) : Modules.Pagination.ToRange(start!.Value, end!.Value);
                 var page = await queries.GetPageAsync(skip, take, cancellationToken);
                 var total = await queries.CountAsync(cancellationToken);
 

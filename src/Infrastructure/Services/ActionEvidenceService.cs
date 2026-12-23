@@ -271,13 +271,11 @@ public class ActionEvidenceService(
         if (job is null)
         {
             // Дія прийшла без розпізнавання (офлайн): ставимо в чергу в межах денного ліміту.
-            var used = await jobs.CountCreatedSinceAsync(StartOfToday(), cancellationToken);
-            if (used >= await limits.EffectiveAsync(tenant.CompanyId, cancellationToken))
-                return (AttentionCodes.NotVerified, null);
-
-            await jobs.AddOrGetAsync(DetectionJob.NewVerification(new UserId(actorId), session.Id, DateTime.UtcNow),
-                cancellationToken);
-            return (AttentionCodes.VerifyPending, null);
+            var limit = await limits.EffectiveAsync(tenant.CompanyId, cancellationToken);
+            var added = await jobs.AddWithinLimitAsync(
+                DetectionJob.NewVerification(new UserId(actorId), session.Id, DateTime.UtcNow),
+                tenant.CompanyId, StartOfToday(), limit, cancellationToken);
+            return (added is null ? AttentionCodes.NotVerified : AttentionCodes.VerifyPending, null);
         }
 
         if (job.Status == DetectionJobStatuses.Succeeded)

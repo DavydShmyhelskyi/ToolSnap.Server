@@ -87,6 +87,9 @@ public class RentalTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.BadRequest, (await company.Client.PostAsJsonAsync($"rentals/{created.Id}/close",
             new CloseRentalDto(400m, 800m, null))).StatusCode);
+        // Інструмент у клієнта: скасування «звільнило» б його лише на папері.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await company.Client.PostAsync($"rentals/{created.Id}/cancel", null)).StatusCode);
 
         var noNote = await SyncAsync(worker, Action(SyncActionTypes.RentalReturn,
             new SyncActionData { RentalItemId = item.Id, Damaged = true }));

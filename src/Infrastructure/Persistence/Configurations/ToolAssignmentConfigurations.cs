@@ -120,6 +120,9 @@ public class ToolAssignmentConfiguration : IEntityTypeConfiguration<ToolAssignme
             .HasFilter("returned_at IS NULL");
 
         // DeadlineCheckerJob polls due-soon-without-reminder every 5 minutes.
+        // Порція історії «найновіші спершу» без сортування всієї таблиці.
+        builder.HasIndex(x => x.TakenAt);
+
         builder.HasIndex(x => x.DueAt, "ix_tool_assignments_due_reminder_pending")
             .HasDatabaseName("ix_tool_assignments_due_reminder_pending")
             .HasFilter("returned_at IS NULL AND reminder_sent_at IS NULL");

@@ -97,6 +97,8 @@ public class WorkEditsController(
         Guid id, [FromBody] SaveOwnShiftDto request, CancellationToken cancellationToken)
     {
         var actor = Actor;
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         var shift = await context.WorkShifts.Include(s => s.Breaks)
             .FirstOrDefaultAsync(s => s.Id == id && s.UserId == actor, cancellationToken);
         if (shift is null) return NotFound();
@@ -115,6 +117,7 @@ public class WorkEditsController(
         edit.Measure(oldMinutes, (int)shift.Worked(DateTime.UtcNow).TotalMinutes);
         context.WorkShiftEdits.Add(edit);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
         return Ok(WorkShiftDto.FromDomain(shift));
     }
 

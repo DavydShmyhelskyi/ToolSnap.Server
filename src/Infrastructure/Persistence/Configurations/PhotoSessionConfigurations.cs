@@ -1,4 +1,4 @@
-﻿using Domain.Models.PhotoSessions;
+using Domain.Models.PhotoSessions;
 using Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,5 +31,8 @@ public class PhotoSessionConfiguration : IEntityTypeConfiguration<PhotoSession>
             .WithMany(x => x.PhotoSessions)
             .HasForeignKey(x => x.ActionTypeId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Те саме для сесій зйомки.
+        builder.HasIndex(x => new { x.CompanyId, x.CreatedAt });
     }
 }

@@ -9,7 +9,7 @@ namespace Infrastructure.Persistence.Queries
     {
         public async Task<IReadOnlyList<PhotoForDetection>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.PhotosForDetection.Include(x => x.File).ToListAsync(cancellationToken);
+            return await context.PhotosForDetection.AsNoTracking().Include(x => x.File).ToListAsync(cancellationToken);
         }
 
         public async Task<Option<PhotoForDetection>> GetByIdAsync(PhotoForDetectionId photoForDetectionId, CancellationToken cancellationToken)

@@ -277,7 +277,7 @@ public class CloseRentalCommandHandler(IRentalRepository rentals)
             return new RuleViolationException("Оренду вже закрито.");
         if (rental.Items.Any(i => i.ReturnedAt is null))
             return new RuleViolationException("Спершу прийміть увесь інструмент.");
-        if (request.DepositReturned > rental.Paid(RentalPaymentKinds.DepositIn))
+        if (request.DepositReturned > rental.Paid(RentalPaymentKinds.DepositIn) - rental.Paid(RentalPaymentKinds.DepositOut))
             return new RuleViolationException("Повернути можна не більше за внесену заставу.");
 
         var now = DateTime.UtcNow;
@@ -313,6 +313,8 @@ public class CancelRentalCommandHandler(IRentalRepository rentals)
             return new RecordNotFoundException("Оренду не знайдено.");
         if (!rental.IsOpen)
             return new RuleViolationException("Оренду вже закрито.");
+        if (rental.Items.Any(i => i.HandedOverAt is not null && i.ReturnedAt is null))
+            return new RuleViolationException("Інструмент уже в клієнта: прийміть його й закрийте оренду з розрахунком.");
         if (rental.Items.Any(i => i.ReturnedAt is not null))
             return new RuleViolationException("Частину інструменту вже повернуто — закрийте оренду з розрахунком.");
 

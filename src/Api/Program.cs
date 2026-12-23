@@ -58,6 +58,7 @@ builder.Services.AddSingleton(provider => new Application.Common.Security.LoginA
 builder.Services.AddAuthorization(options => options.AddToolSnapPolicies());
 builder.Services.AddTransient<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Api.Security.RequestClaims>();
 builder.Services.AddToolSnapRateLimits();
+builder.Services.AddResponseTransport();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -88,6 +89,7 @@ await app.InitialiseDatabaseAsync();
 
 // Числа й дати не залежать від локалі сервера (має стояти першим у конвеєрі)
 app.UseInvariantCulture();
+app.UseResponseTransport();
 
 // Поза розробкою — лише HTTPS. Локально лишається HTTP для телефона через adb reverse.
 if (!app.Environment.IsDevelopment())

@@ -104,7 +104,7 @@ namespace Infrastructure.BackgroundJobs
                         item.Skip("Результат розпізнавання вже забрано.");
                     else if (item.Kind == OutboxKinds.Deadline && item.ReferenceId is { } assignmentId
                              && !await assignments.IsReminderActualAsync(
-                                 new ToolAssignmentId(assignmentId), item.UserId, cancellationToken))
+                                 new ToolAssignmentId(assignmentId), item.UserId, item.DedupKey, cancellationToken))
                         // Поки нагадування чекало, інструмент повернули, передали або змінили термін.
                         item.Skip("Видачу вже закрито.");
                     else if (item.Kind is OutboxKinds.ToolTransferNew or OutboxKinds.VehicleTransferNew

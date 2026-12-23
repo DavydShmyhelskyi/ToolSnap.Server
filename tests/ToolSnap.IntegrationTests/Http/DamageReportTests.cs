@@ -150,6 +150,20 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Closing_without_a_payer_frees_the_worker()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var id = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+
+        var closed = await (await DecideAsync(site, id, new DamageDecision { Status = "closed" })).ReadAsync<DamageReportDto>();
+
+        Assert.Equal("company", closed.Payer);
+        Assert.Equal(ToolLiabilityStatus.Open, Assert.Single(await LiabilitiesAsync(site.Worker.Id)).Status);
+    }
+
+    [Fact]
     public async Task Two_clicks_on_a_decision_make_one_debt()
     {
         var site = await SiteAsync();

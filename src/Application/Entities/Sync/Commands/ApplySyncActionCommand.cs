@@ -76,9 +76,9 @@ public class ApplySyncActionCommandHandler(
             // Прочитане для попередньої дії пакета могло застаріти.
             dbContext.ClearTracked();
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
-            await dbContext.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
             try
             {
+                await dbContext.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
                 outcome = await executor.ExecuteAsync(
                     action, occurredAt, userId, dependency?.ResultId, cancellationToken);
 

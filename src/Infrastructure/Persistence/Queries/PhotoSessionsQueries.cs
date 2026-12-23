@@ -14,7 +14,7 @@ namespace Infrastructure.Persistence.Queries
     {
         public async Task<IReadOnlyList<PhotoSession>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.PhotoSessions.ToListAsync(cancellationToken);
+            return await context.PhotoSessions.AsNoTracking().ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<PhotoSession>> GetByIdsAsync(
@@ -91,6 +91,7 @@ namespace Infrastructure.Persistence.Queries
                          .Select(t => new { t.Id, t.Assignment!.VehicleId }).ToListAsync(cancellationToken))
                 vehicleOfSubject[row.Id.Value] = row.VehicleId.Value;
 
+            var ofSessions = detectedIds.ToHashSet();
             var returnedIds = detectedIds.Select(x => (DetectedToolId?)x).ToList();
             var ofDetected = new Dictionary<Guid, (Guid Tool, Guid User)>();
             foreach (var a in await context.ToolAssignments.AsNoTracking()
@@ -99,16 +100,18 @@ namespace Infrastructure.Persistence.Queries
                          .Select(a => new { a.TakenDetectedToolId, a.ReturnedDetectedToolId, a.ToolId, a.UserId })
                          .ToListAsync(cancellationToken))
             {
-                if (detectedIds.Contains(a.TakenDetectedToolId))
+                if (ofSessions.Contains(a.TakenDetectedToolId))
                     ofDetected[a.TakenDetectedToolId.Value] = (a.ToolId.Value, a.UserId.Value);
                 if (a.ReturnedDetectedToolId is { } returned)
                     ofDetected[returned.Value] = (a.ToolId.Value, a.UserId.Value);
             }
 
+            var evidenceOf = evidence.ToLookup(e => e.PhotoSessionId!.Value);
+            var detectedOf = detected.ToLookup(d => d.PhotoSessionId);
             return sessions.ToDictionary(s => s.Id.Value, s =>
             {
-                var own = evidence.Where(e => e.PhotoSessionId == s.Id.Value).ToList();
-                var issued = detected.Where(d => d.PhotoSessionId == s.Id && ofDetected.ContainsKey(d.Id.Value))
+                var own = evidenceOf[s.Id.Value].ToList();
+                var issued = detectedOf[s.Id].Where(d => ofDetected.ContainsKey(d.Id.Value))
                     .Select(d => ((Guid Tool, Guid User)?)ofDetected[d.Id.Value])
                     .FirstOrDefault();
                 var tool = own.Select(e => toolOfSubject.TryGetValue(e.SubjectId, out var id) ? id : (Guid?)null)

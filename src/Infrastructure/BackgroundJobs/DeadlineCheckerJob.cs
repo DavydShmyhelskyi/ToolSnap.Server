@@ -68,7 +68,7 @@ namespace Infrastructure.BackgroundJobs
                     if (await outbox.EnqueueAsync(
                             assignment.UserId,
                             "deadline",
-                            $"deadline:{assignment.Id.Value:N}:{assignment.DueAt!.Value:yyyyMMddHHmm}:{assignment.UserId.Value:N}",
+                            assignment.ReminderKey,
                             assignment.Id.Value,
                             NotificationTexts.DeadlineTitle(language),
                             DeadlineText(assignment.TakenAt, assignment.DueAt!.Value, zone, language),

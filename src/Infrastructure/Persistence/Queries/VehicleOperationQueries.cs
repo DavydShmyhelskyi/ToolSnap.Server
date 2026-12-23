@@ -27,11 +27,11 @@ namespace Infrastructure.Persistence.Queries
             context.FuelLogs.Include(f => f.Receipt);
 
         public async Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsAsync(CancellationToken cancellationToken)
-            => await Assignments.OrderByDescending(a => a.TakenAt).ToListAsync(cancellationToken);
+            => await Assignments.AsNoTracking().OrderByDescending(a => a.TakenAt).ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsPageAsync(
             int skip, int take, CancellationToken cancellationToken)
-            => await Assignments.OrderByDescending(a => a.TakenAt).ThenBy(a => a.Id)
+            => await Assignments.AsNoTracking().OrderByDescending(a => a.TakenAt).ThenBy(a => a.Id)
                 .Skip(skip).Take(take).ToListAsync(cancellationToken);
 
         public async Task<int> CountAssignmentsAsync(CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersPageAsync(
             int skip, int take, CancellationToken cancellationToken)
-            => await Transfers.OrderByDescending(t => t.InitiatedAt).ThenBy(t => t.Id)
+            => await Transfers.AsNoTracking().OrderByDescending(t => t.InitiatedAt).ThenBy(t => t.Id)
                 .Skip(skip).Take(take).ToListAsync(cancellationToken);
 
         public async Task<int> CountTransfersAsync(CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<FuelLog>> GetFuelLogsPageAsync(
             int skip, int take, CancellationToken cancellationToken)
-            => await FuelLogs.OrderByDescending(f => f.FueledAt).ThenBy(f => f.Id)
+            => await FuelLogs.AsNoTracking().OrderByDescending(f => f.FueledAt).ThenBy(f => f.Id)
                 .Skip(skip).Take(take).ToListAsync(cancellationToken);
 
         public async Task<int> CountFuelLogsAsync(CancellationToken cancellationToken)
@@ -67,7 +67,7 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersAsync(CancellationToken cancellationToken)
-            => await Transfers.OrderByDescending(t => t.InitiatedAt).ToListAsync(cancellationToken);
+            => await Transfers.AsNoTracking().OrderByDescending(t => t.InitiatedAt).ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<VehicleTransfer>> GetTransfersForUserAsync(UserId userId, CancellationToken cancellationToken)
             => await Transfers
@@ -135,8 +135,28 @@ namespace Infrastructure.Persistence.Queries
                 .OrderBy(d => d.ValidTo)
                 .ToListAsync(cancellationToken);
 
+        public async Task<int> CountOverdueAssignmentsAsync(CancellationToken cancellationToken)
+        {
+            var now = DateTime.UtcNow;
+            return await context.VehicleAssignments.CountAsync(
+                a => a.ReturnedAt == null && a.DueAt < now, cancellationToken);
+        }
+
+        public Task<int> CountOpenAssignmentsAsync(CancellationToken cancellationToken)
+            => context.VehicleAssignments.CountAsync(a => a.ReturnedAt == null, cancellationToken);
+
+        public Task<int> CountPendingFuelLogsAsync(CancellationToken cancellationToken)
+            => context.FuelLogs.CountAsync(f => f.Status == FuelLogStatus.Pending, cancellationToken);
+
+        public async Task<IReadOnlyList<(DateTime At, decimal Amount)>> GetFuelCostsAsync(
+            DateTime from, CancellationToken cancellationToken)
+            => (await context.FuelLogs
+                    .Where(f => f.Status == FuelLogStatus.Approved && f.FueledAt >= from)
+                    .Select(f => new { f.FueledAt, f.Amount }).ToListAsync(cancellationToken))
+                .Select(f => (f.FueledAt, f.Amount)).ToList();
+
         public async Task<IReadOnlyList<FuelLog>> GetFuelLogsAsync(CancellationToken cancellationToken)
-            => await FuelLogs.OrderByDescending(f => f.FueledAt).ToListAsync(cancellationToken);
+            => await FuelLogs.AsNoTracking().OrderByDescending(f => f.FueledAt).ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<FuelLog>> GetFuelLogsByUserAsync(UserId userId, CancellationToken cancellationToken)
             => await FuelLogs

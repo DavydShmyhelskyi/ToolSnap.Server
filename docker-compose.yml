@@ -45,6 +45,9 @@ services:
       Encryption__LookupKey: ${ENCRYPTION_LOOKUP_KEY:?задайте ENCRYPTION_LOOKUP_KEY у .env}
       Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-admin@toolsnap.local}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+      # Розробник застосунку: спільні довідники, ліміти ШІ, режим презентації.
+      Seed__AppDeveloperEmail: ${SEED_APPDEVELOPER_EMAIL:-}
+      Seed__AppDeveloperPassword: ${SEED_APPDEVELOPER_PASSWORD:-}
       Cors__AdminOrigins__0: ${ADMIN_ORIGIN:-}
       # Вхід у панель паролем (false — тільки за кодом із застосунку) і блокування перебору.
       AdminLogin__AllowPassword: ${ADMIN_ALLOW_PASSWORD:-true}

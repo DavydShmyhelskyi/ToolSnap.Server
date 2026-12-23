@@ -192,6 +192,7 @@
  "rental_closed",
  "rental_deposit_exceeded",
  "rental_due_before_start",
+ "rental_handed_over",
  "rental_item_closed",
  "rental_item_duplicated",
  "rental_item_returned",

@@ -14,13 +14,13 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<DetectedTool>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await DetectedTools
+            return await DetectedTools.AsNoTrackingWithIdentityResolution()
                 .ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<DetectedTool>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
         {
-            return await DetectedTools
+            return await DetectedTools.AsNoTracking()
                 .OrderBy(dt => dt.Id)
                 .Skip(skip)
                 .Take(take)

@@ -81,7 +81,7 @@ Key file pairs to create (example: adding `Warehouse` entity):
 - **Verify transaction scope** — does the operation touch multiple tables? If yes, use `IApplicationDbContext.BeginTransactionAsync()`
 - **Preserve column names** — `EFCore.NamingConventions` auto-generates snake_case; do not override with `[Column]`
 - **Analyze impact on existing data** — adding a NOT NULL column requires a default value in the migration
-- **Check existing migrations** — only one migration exists (`20260221151010_Innitial.cs`); new migrations are additive
+- **Check existing migrations** — new migrations are additive
 - **Never edit existing migration files** — create a new migration instead
 - **EF migration command** (always specify both projects):
   ```
@@ -159,7 +159,6 @@ If a migration is included:
 | `ApplicationDbContext.cs` | Removing a `DbSet<T>` drops table awareness from EF | Always add, never remove, unless migration also drops the table intentionally |
 | `ConfigurePersistenceServices.cs` | Missing DI registration causes runtime `NullReferenceException` | After adding repo/query, always register both concrete + interface |
 | Middleware pipeline in `Program.cs` | Order of `UseAuthentication/UseAuthorization/UseCors` is critical | Never reorder without understanding the implications |
-| `AuthController` vs `AuthentificationController` | Duplicate controllers exist — unclear which is authoritative | Investigate before modifying either |
 
 ---
 

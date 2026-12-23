@@ -23,6 +23,17 @@ public class DamageReportService(
     public async Task<(DamageReport? Report, string? Refusal)> CreateAsync(
         Guid actorId, bool privileged, NewDamageReport input, CancellationToken cancellationToken)
     {
+        // Репорт міняє борг за видачею, а його тим часом могла б закрити прийнята передача.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(context.CurrentCompanyId), cancellationToken);
+        var result = await CreateLockedAsync(actorId, privileged, input, cancellationToken);
+        transaction.Commit();
+        return result;
+    }
+
+    private async Task<(DamageReport? Report, string? Refusal)> CreateLockedAsync(
+        Guid actorId, bool privileged, NewDamageReport input, CancellationToken cancellationToken)
+    {
         if (input.ToolId is null == input.VehicleId is null)
             return (null, "Вкажіть інструмент або техніку.");
         if (!DamageStages.All.Contains(input.Stage)) return (null, "Невідомий етап репорту.");
@@ -134,7 +145,10 @@ public class DamageReportService(
         }
 
         var rejected = decision.Status == DamageStatuses.Rejected;
-        var newPayer = rejected ? null : decision.Payer;
+        // Закрили, не вказавши платника, — отже, працівник не платить: інакше борг завис би на ньому.
+        var newPayer = rejected ? null
+            : decision.Payer ?? (decision.Status == DamageStatuses.Closed && report.DecidedAt is null
+                ? DamagePayers.Company : null);
         if (report.DecidedAt is not null && newPayer is not null && newPayer != report.Payer)
             return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
         var decidesNow = report.DecidedAt is null && (newPayer is not null || rejected);

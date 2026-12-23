@@ -376,6 +376,8 @@ public partial class ApplicationDbContext(
     public Task LockAsync(string name, CancellationToken cancellationToken) =>
         Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", cancellationToken);
 
+    public bool InTransaction => Database.CurrentTransaction is not null;
+
     public void ClearTracked() => ChangeTracker.Clear();
 
     private sealed class Savepoint(IDbContextTransaction outer, string name) : IDbTransaction

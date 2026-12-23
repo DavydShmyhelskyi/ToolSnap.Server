@@ -2028,6 +2028,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_photo_sessions_company_id");
 
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_photo_sessions_company_id_created_at");
+
                     b.ToTable("photo_sessions", (string)null);
                 });
 
@@ -2585,6 +2588,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReturnedLocationId")
                         .HasDatabaseName("ix_tool_assignments_returned_location_id");
+
+                    b.HasIndex("TakenAt")
+                        .HasDatabaseName("ix_tool_assignments_taken_at");
 
                     b.HasIndex("TakenDetectedToolId")
                         .HasDatabaseName("ix_tool_assignments_taken_detected_tool_id");

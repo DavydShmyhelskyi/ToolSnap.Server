@@ -14,12 +14,12 @@ namespace Infrastructure.Persistence.Queries
     {
         public async Task<IReadOnlyList<ToolAssignment>> GetAllAsync(CancellationToken cancellationToken)
         {
-            return await context.ToolAssignments.ToListAsync(cancellationToken);
+            return await context.ToolAssignments.AsNoTracking().ToListAsync(cancellationToken);
         }
 
         public async Task<IReadOnlyList<ToolAssignment>> GetPageAsync(int skip, int take, CancellationToken cancellationToken)
         {
-            return await context.ToolAssignments
+            return await context.ToolAssignments.AsNoTracking()
                 .OrderByDescending(ta => ta.TakenAt)
                 .ThenBy(ta => ta.Id)
                 .Skip(skip)
@@ -65,13 +65,22 @@ namespace Infrastructure.Persistence.Queries
 
         public async Task<IReadOnlyList<ToolAssignment>> GetLatestPerToolAsync(CancellationToken cancellationToken)
         {
-            // Один запит на всі інструменти: відкрита видача, а без неї — та, після якої не було новіших.
-            return await context.ToolAssignments
-                .AsNoTracking()
-                .Where(a => a.ReturnedAt == null
-                    || !context.ToolAssignments.Any(b => b.ToolId == a.ToolId
-                        && (b.TakenAt > a.TakenAt || b.ReturnedAt == null)))
+            return await LatestAsync(context, context.ToolAssignments.AsNoTracking(), cancellationToken);
+        }
+
+        /// <summary>
+        /// Відкрита видача, а без неї — та, після якої не було новіших. Два запити, а не «або» в одному:
+        /// з «або» PostgreSQL перевіряє кожну видачу окремо (на 120 тисячах — 600 мс замість 50).
+        /// </summary>
+        internal static async Task<IReadOnlyList<ToolAssignment>> LatestAsync(
+            ApplicationDbContext context, IQueryable<ToolAssignment> assignments, CancellationToken cancellationToken)
+        {
+            var open = await assignments.Where(a => a.ReturnedAt == null).ToListAsync(cancellationToken);
+            var last = await assignments
+                .Where(a => !context.ToolAssignments.Any(b => b.ToolId == a.ToolId && b.TakenAt > a.TakenAt))
                 .ToListAsync(cancellationToken);
+            var held = open.Select(a => a.ToolId).ToHashSet();
+            return [.. open, .. last.Where(a => !held.Contains(a.ToolId))];
         }
 
         public async Task<Option<ToolAssignment>> GetByIdAsync(ToolAssignmentId toolId, CancellationToken cancellationToken)
@@ -200,10 +209,13 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
         }
 
-        public Task<bool> IsReminderActualAsync(
-            ToolAssignmentId id, UserId userId, CancellationToken cancellationToken) =>
-            context.ToolAssignments.AnyAsync(a => a.Id == id && a.ReturnedAt == null && a.UserId == userId
-                && a.ReminderSentAt != null, cancellationToken);
+        public async Task<bool> IsReminderActualAsync(
+            ToolAssignmentId id, UserId userId, string key, CancellationToken cancellationToken) =>
+            // Без фільтра компанії: він приєднує tools, а сервіс сповіщень прав на них не має.
+            await context.ToolAssignments.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ReturnedAt == null
+                && a.UserId == userId && a.ReminderSentAt != null && a.DueAt != null, cancellationToken) is { } assignment
+            // Поставлені до 23.12.2026 мають у ключі лише номер видачі.
+            && (key == assignment.ReminderKey || key == $"deadline:{id.Value}");
 
         public async Task<IReadOnlyList<ToolAssignment>> GetDueSoonWithoutReminderAsync(
             DateTime threshold,
