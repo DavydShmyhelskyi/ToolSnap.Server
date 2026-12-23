@@ -130,6 +130,29 @@ public partial class DeveloperAccessTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task What_a_developer_adds_inside_a_company_belongs_to_that_company()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var other = await TestCompany.RegisterAsync(factory);
+        var developer = await DeveloperInAsync(company,
+            new() { ["settings.dictionaries"] = "edit", ["settings.import"] = "edit" });
+        var title = $"type-{Guid.NewGuid():N}";
+
+        (await developer.PostAsJsonAsync("tool-types", new CreateToolTypeDto(title))).EnsureSuccessStatusCode();
+        var row = new ImportRequestDto(null, null, [new ImportRowDto(2, new() { ["name"] = "x" })]);
+        var tools = await developer.PostAsJsonAsync("import/tools/preview", row);
+        var workers = await developer.PostAsJsonAsync("import/workers/preview", row);
+
+        Assert.Contains(await TypesAsync(company), t => t == title);
+        Assert.DoesNotContain(await TypesAsync(other), t => t == title);
+        Assert.Equal(HttpStatusCode.OK, tools.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, workers.StatusCode);
+
+        static async Task<List<string>> TypesAsync(TestCompany of) =>
+            (await (await of.Client.GetAsync("tool-types")).ReadAsync<List<ToolTypeDto>>()).Select(t => t.Title).ToList();
+    }
+
+    [Fact]
     public async Task The_code_works_once_has_limited_attempts_and_access_can_be_revoked()
     {
         var company = await TestCompany.RegisterAsync(factory);

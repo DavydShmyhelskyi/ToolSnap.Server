@@ -44,7 +44,7 @@ public static partial class DeveloperPermissions
         new("people.sync", "people", "^sync/problems(/|$)", "^sync/problems(/|$)"),
         new("people.locations", "people", "^locations(/|$)", "^locations(/|$)"),
         new("settings.dictionaries", "settings", $"^({Dictionaries})(/|$)", $"^({Dictionaries})(/|$)"),
-        new("settings.import", "settings", @"^import/(tools|locations|vehicles)/", @"^import/(tools|locations|vehicles)/"),
+        new("settings.import", "settings", @"^import/(schemas$|(tools|locations|vehicles)/)", @"^import/(tools|locations|vehicles)/"),
         new("settings.contours", "settings", "^contours(/|$)", "^contours/(vehicle-categories|tool-types)/"),
         new("settings.modules", "settings", "^modules(/|$)", "^modules(/|$)")
     ];

@@ -25,7 +25,8 @@ namespace Application.Entities.Locations.Commands
 
     public class UpdateLocationCommandHandler(
         ILocationsQueries queries,
-        ILocationRepository repository)
+        ILocationRepository repository,
+        ILocationTypeQueries locationTypeQueries)
         : IRequestHandler<UpdateLocationCommand, Either<LocationException, Location>>
     {
         public async Task<Either<LocationException, Location>> Handle(
@@ -49,6 +50,10 @@ namespace Application.Entities.Locations.Commands
             try
             {
                 var locationTypeId = new LocationTypeId(request.LocationTypeId);
+                // Власний тип іншої компанії в базі є, тому зовнішній ключ його не відхилить.
+                if ((await locationTypeQueries.GetByIdAsync(locationTypeId, cancellationToken)).IsNone)
+                    return new LocationTypeNotFoundForLocationException(locationTypeId);
+
                 entity.Update(request.Name, locationTypeId, request.Address, request.Latitude, request.Longitude);
 
                 if (request.IsActive == true)

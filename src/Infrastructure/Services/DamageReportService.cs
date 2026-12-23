@@ -112,6 +112,15 @@ public class DamageReportService(
             return (null, "Невідомий платник.");
         if (decision.RepairCost is < 0) return (null, "Вартість ремонту не може бути від'ємною.");
 
+        if (decision.MaintenanceId is { } maintenance)
+        {
+            var maintenanceId = new VehicleMaintenanceId(maintenance);
+            var vehicleId = new VehicleId(report.VehicleId ?? Guid.Empty);
+            if (!await context.VehicleMaintenance.AnyAsync(
+                    m => m.Id == maintenanceId && m.VehicleId == vehicleId, cancellationToken))
+                return (null, "Запис обслуговування не знайдено.");
+        }
+
         var rejected = decision.Status == DamageStatuses.Rejected;
         var newPayer = rejected ? null : decision.Payer;
         if (report.DecidedAt is not null && newPayer is not null && newPayer != report.Payer)

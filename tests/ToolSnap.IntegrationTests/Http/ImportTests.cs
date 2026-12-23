@@ -80,6 +80,20 @@ public class ImportTests(ApiFactory factory)
         Assert.Equal(("Петро Другий", phone), (user.FullName, user.Phone));
     }
 
+    [Theory]
+    [InlineData("skip")]
+    [InlineData("update")]
+    public async Task A_login_of_another_company_is_an_error_not_a_skipped_row(string mode)
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        var (foreign, _) = await (await TestCompany.RegisterAsync(factory)).AddUserAsync("worker");
+
+        var result = await ResultAsync(await PostAsync(client, "workers", "commit", mode, Hash(),
+            Row(2, ("fullName", "Петро"), ("username", foreign.Username))));
+
+        Assert.Equal("username", Assert.Single(result.Errors).Column);
+    }
+
     [Fact]
     public async Task The_same_file_sent_twice_at_once_is_imported_once()
     {

@@ -1,4 +1,5 @@
 using Application.Common.Interfaces;
+using Application.Common.Persistence;
 using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -77,6 +78,14 @@ namespace Application.Entities.Authentication.Commands
 
                 transaction.Commit();
                 return result;
+            }
+            catch (Exception ex) when (UniqueViolation.Is(ex))
+            {
+                transaction.Rollback();
+                // Назва компанії в системі унікальна; інакше ту саму пошту щойно зареєстрував інший запит.
+                return ex.ToString().Contains("ix_companies_name", StringComparison.Ordinal)
+                    ? new CompanyNameTakenException()
+                    : new EmailAlreadyExistsException(request.Email);
             }
             catch (Exception ex)
             {
