@@ -12,12 +12,11 @@ ToolSnap — система обліку інструментів і техні�
 
 ## Скріншоти
 
-Демо-дані з вигаданими людьми. Панель — англійською, застосунок — на емуляторі Android.
+Дані вигадані. Панель показано в режимі презентації, застосунок — на емуляторі Android.
 
-| Admin: overview | Admin: Excel import | App: take a tool |
+| Панель: огляд | Панель: каталог | Застосунок: головний екран |
 |---|---|---|
-| <img src="docs/screenshots/admin-01-overview.png" width="260" alt="Admin: overview"> | <img src="docs/screenshots/admin-08-import.png" width="260" alt="Admin: Excel import"> | <img src="docs/screenshots/mobile-03-take-capture.png" width="260" alt="App: take a tool"> |
-
+| <img src="docs/screenshots/admin-01-overview.png" width="330" alt="Панель: огляд"> | <img src="docs/screenshots/admin-02-catalog.png" width="330" alt="Панель: каталог"> | <img src="docs/screenshots/mobile-01-home.png" width="150" alt="Застосунок: головний екран"> |
 
 ## Можливості
 
@@ -231,6 +230,16 @@ dotnet test tests/ToolSnap.IntegrationTests
 docker run --rm -d --name toolsnap-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16
 TOOLSNAP_TEST_CONNECTION="Host=127.0.0.1;Port=55432;Username=postgres;Password=test" dotnet test -c Release
 docker stop toolsnap-test-db
+```
+
+Те саме в PowerShell:
+
+```powershell
+docker run --rm -d --name toolsnap-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16
+$env:TOOLSNAP_TEST_CONNECTION = "Host=127.0.0.1;Port=55432;Username=postgres;Password=test"
+dotnet test -c Release
+docker stop toolsnap-test-db
+Remove-Item Env:TOOLSNAP_TEST_CONNECTION
 ```
 
 Якщо рядка немає ніде, тести зупиняються з підказкою, що саме задати. Права кожного маршруту звіряє `RouteAccessTests`: новий

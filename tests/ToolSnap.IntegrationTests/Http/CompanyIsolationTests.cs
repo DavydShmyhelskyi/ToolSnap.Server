@@ -312,6 +312,52 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    /// <summary>
+    /// Власний запис в адресі, а чужий ідентифікатор — у тілі: зовнішній ключ такого не відхиляє.
+    /// </summary>
+    [Fact]
+    public async Task A_foreign_id_in_the_body_of_a_change_is_refused()
+    {
+        var a = (await TestCompany.RegisterAsync(factory)).Client;
+        var b = await TestCompany.RegisterAsync(factory);
+        var own = await OwnIdsAsync(b);
+        async Task<string> New(string list, string extra = "") =>
+            await CreateAsync(a, list, $$"""{"title":"foreign-{{Guid.NewGuid():N}}"{{extra}}}""");
+        var (brand, type, vehicleBrand, category) = (await New("brands"), await New("tool-types"),
+            await New("vehicle-brands"), await New("vehicle-categories", ""","usageUnit":1"""));
+        var model = await New("models", $$""","brandId":"{{brand}}","toolTypeId":"{{type}}" """);
+        var vehicleModel = await New("vehicle-models",
+            $$""","vehicleBrandId":"{{vehicleBrand}}","vehicleCategoryId":"{{category}}" """);
+        var place = $$""""name":"b-{{Guid.NewGuid():N}}","latitude":1,"longitude":1"""";
+        var status = own["toolStatus"];
+
+        (string Method, string Url, string Body)[] calls =
+        [
+            ("PUT", $"locations/{own["location"]}", $$"""{ {{place}},"locationTypeId":"{{await New("location-types")}}"}"""),
+            ("PUT", $"tools/{own["tool2"]}", $$"""{"toolTypeId":"{{type}}"}"""),
+            ("PUT", $"tools/{own["tool2"]}", $$"""{"brandId":"{{brand}}"}"""),
+            ("PUT", $"tools/{own["tool2"]}", $$"""{"modelId":"{{model}}"}"""),
+            ("POST", "tools", $$"""{"toolTypeId":"{{own["toolType"]}}","modelId":"{{model}}","toolStatusId":"{{status}}","price":1}"""),
+            ("PUT", $"vehicles/{own["vehicle"]}", $$"""{"vehicleCategoryId":"{{category}}"}"""),
+            ("PUT", $"vehicles/{own["vehicle"]}", $$"""{"vehicleBrandId":"{{vehicleBrand}}"}"""),
+            ("PUT", $"vehicles/{own["vehicle"]}", $$"""{"vehicleModelId":"{{vehicleModel}}"}"""),
+            ("POST", "vehicles", $$"""{"vehicleCategoryId":"{{own["vehicleCategory"]}}","vehicleModelId":"{{vehicleModel}}","vehicleStatusId":"{{own["vehicleStatus"]}}","plateNumber":"Z1"}""")
+        ];
+        var failures = new List<string>();
+        foreach (var (method, url, body) in calls)
+        {
+            var response = await SendAsync(b.Client, method, url, body);
+            if ((int)response.StatusCode is < 400 or >= 500)
+                failures.Add($"{method} {url} {body} -> {(int)response.StatusCode}");
+        }
+
+        // Контроль: ті самі записи зі своїми значеннями змінюються.
+        Assert.True((await SendAsync(b.Client, "PUT", $"tools/{own["tool2"]}", $$"""{"brandId":"{{own["brand"]}}"}""")).IsSuccessStatusCode);
+        Assert.True((await SendAsync(b.Client, "PUT", $"locations/{own["location"]}",
+            $$"""{ {{place}},"locationTypeId":"{{own["locationType"]}}"}""")).IsSuccessStatusCode);
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     [Fact]
     public void Every_route_taking_an_id_is_covered()
     {
