@@ -1,6 +1,7 @@
 using Api.DTOs;
 using Api.Security;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -70,14 +71,16 @@ namespace Api.Controllers
             CancellationToken cancellationToken, [FromQuery] int take = 8) =>
             Ok(await queries.GetEventsAsync(Math.Clamp(take, 1, 50), cancellationToken));
 
-        internal static StatsPeriod? Period(DateOnly? from, DateOnly? to)
+        /// <param name="zone">Пояс, у якому рахуються доби; типово UTC.</param>
+        internal static StatsPeriod? Period(DateOnly? from, DateOnly? to, TimeZoneInfo? zone = null)
         {
-            var end = (to ?? DateOnly.FromDateTime(DateTime.UtcNow)).AddDays(1);
+            zone ??= TimeZoneInfo.Utc;
+            var end = (to ?? NotificationTime.DayOf(DateTime.UtcNow, zone)).AddDays(1);
             var start = from ?? end.AddDays(-30);
             if (start >= end || end.DayNumber - start.DayNumber > MaxDays) return null;
             return new StatsPeriod(
-                start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-                end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+                NotificationTime.StartOf(start, zone),
+                NotificationTime.StartOf(end, zone));
         }
     }
 }

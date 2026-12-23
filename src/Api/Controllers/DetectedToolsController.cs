@@ -77,6 +77,7 @@ namespace Api.Controllers
                 ToolTypeId = request.ToolTypeId,
                 BrandId = request.BrandId,
                 ModelId = request.ModelId,
+                ModelText = request.ModelText,
                 SerialNumber = request.SerialNumber,
                 Confidence = request.Confidence,
                 RedFlagged = request.RedFlagged
@@ -115,6 +116,7 @@ namespace Api.Controllers
                         ToolTypeId = item.ToolTypeId,
                         BrandId = item.BrandId,
                         ModelId = item.ModelId,
+                        ModelText = item.ModelText,
                         SerialNumber = item.SerialNumber,
                         Confidence = item.Confidence,
                         RedFlagged = item.RedFlagged
