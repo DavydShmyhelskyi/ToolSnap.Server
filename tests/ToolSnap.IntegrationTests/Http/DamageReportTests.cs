@@ -150,6 +150,20 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Two_clicks_on_a_decision_make_one_debt()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var id = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+        var decision = new DamageDecision { Status = "closed", Payer = "worker", Amount = 500 };
+
+        await Task.WhenAll(DecideAsync(site, id, decision), DecideAsync(site, id, decision));
+
+        Assert.Equal(500, (await LiabilitiesAsync(site.Worker.Id)).Sum(l => l.CompensationAmount));
+    }
+
+    [Fact]
     public async Task An_unknown_maintenance_record_is_not_attached()
     {
         var site = await SiteAsync();

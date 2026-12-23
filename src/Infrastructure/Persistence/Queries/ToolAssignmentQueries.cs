@@ -200,8 +200,10 @@ namespace Infrastructure.Persistence.Queries
                 .ToListAsync(cancellationToken);
         }
 
-        public Task<bool> IsOpenAsync(ToolAssignmentId id, CancellationToken cancellationToken) =>
-            context.ToolAssignments.AnyAsync(a => a.Id == id && a.ReturnedAt == null, cancellationToken);
+        public Task<bool> IsReminderActualAsync(
+            ToolAssignmentId id, UserId userId, CancellationToken cancellationToken) =>
+            context.ToolAssignments.AnyAsync(a => a.Id == id && a.ReturnedAt == null && a.UserId == userId
+                && a.ReminderSentAt != null, cancellationToken);
 
         public async Task<IReadOnlyList<ToolAssignment>> GetDueSoonWithoutReminderAsync(
             DateTime threshold,

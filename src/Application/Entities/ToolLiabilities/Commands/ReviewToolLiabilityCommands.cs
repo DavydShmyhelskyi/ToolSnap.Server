@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -11,7 +12,7 @@ namespace Application.Entities.ToolLiabilities.Commands
     // Рішення адміністратора щодо записів про борг.
 
     /// <summary>Пошкодження не підтверджено: запис закривається без боргу.</summary>
-    public record RejectToolLiabilityDamageCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record RejectToolLiabilityDamageCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public string? Note { get; init; }
@@ -49,7 +50,7 @@ namespace Application.Entities.ToolLiabilities.Commands
     }
 
     /// <summary>Виправлення суми та примітки оформленого боргу.</summary>
-    public record UpdateToolLiabilityCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record UpdateToolLiabilityCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public required decimal CompensationAmount { get; init; }
@@ -89,7 +90,7 @@ namespace Application.Entities.ToolLiabilities.Commands
     }
 
     /// <summary>Квитанцію не прийнято: борг лишається, можна подати нову.</summary>
-    public record RejectToolLiabilityClaimCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record RejectToolLiabilityClaimCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public string? Note { get; init; }
@@ -131,7 +132,7 @@ namespace Application.Entities.ToolLiabilities.Commands
     /// руках, запис не видаляється, а повертається у звичайний стан: інакше
     /// видача лишилась би без матеріальної відповідальності.
     /// </summary>
-    public record DeleteToolLiabilityCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record DeleteToolLiabilityCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
     }

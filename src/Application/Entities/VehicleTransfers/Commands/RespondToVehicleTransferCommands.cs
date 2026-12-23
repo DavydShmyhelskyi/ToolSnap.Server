@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Evidence;
 using Application.Common.Interfaces.Services;
@@ -12,7 +13,7 @@ using MediatR;
 
 namespace Application.Entities.VehicleTransfers.Commands
 {
-    public record AcceptVehicleTransferCommand : IRequest<Either<VehicleTransferException, VehicleTransfer>>
+    public record AcceptVehicleTransferCommand : ICompanyOperation, IRequest<Either<VehicleTransferException, VehicleTransfer>>
     {
         public required Guid TransferId { get; init; }
         public required Guid ResponderUserId { get; init; }
@@ -20,13 +21,13 @@ namespace Application.Entities.VehicleTransfers.Commands
         public ActionEvidenceInput? Evidence { get; init; }
     }
 
-    public record RejectVehicleTransferCommand : IRequest<Either<VehicleTransferException, VehicleTransfer>>
+    public record RejectVehicleTransferCommand : ICompanyOperation, IRequest<Either<VehicleTransferException, VehicleTransfer>>
     {
         public required Guid TransferId { get; init; }
         public required Guid ResponderUserId { get; init; }
     }
 
-    public record CancelVehicleTransferCommand : IRequest<Either<VehicleTransferException, VehicleTransfer>>
+    public record CancelVehicleTransferCommand : ICompanyOperation, IRequest<Either<VehicleTransferException, VehicleTransfer>>
     {
         public required Guid TransferId { get; init; }
         public required Guid InitiatorUserId { get; init; }

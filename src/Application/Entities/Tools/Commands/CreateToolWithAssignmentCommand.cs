@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using Application.Common.Behaviours;
+using System.IO;
 using Application.Common.Interfaces.Services;
 using Domain.Models.Tools;
 using LanguageExt;
@@ -12,7 +13,7 @@ namespace Application.Entities.Tools.Commands
     /// На виході повертає тільки Tool.
     /// </summary>
     public record CreateToolWithAssignmentCommand
-        : IRequest<Either<Exception, Tool>>
+        : ICompanyOperation, IRequest<Either<Exception, Tool>>
     {
         public required Guid UserId { get; init; }
         public required Guid ActionTypeId { get; init; }

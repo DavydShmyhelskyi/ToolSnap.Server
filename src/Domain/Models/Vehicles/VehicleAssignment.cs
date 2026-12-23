@@ -59,7 +59,7 @@ namespace Domain.Models.Vehicles
         public void Return(LocationId returnedLocationId, DateTime? at = null)
         {
             ReturnedLocationId = returnedLocationId;
-            ReturnedAt = at ?? DateTime.UtcNow;
+            ReturnedAt = at is null ? DateTime.UtcNow : at < TakenAt ? TakenAt : at;
         }
 
         public void Transfer(UserId newUserId) => UserId = newUserId;

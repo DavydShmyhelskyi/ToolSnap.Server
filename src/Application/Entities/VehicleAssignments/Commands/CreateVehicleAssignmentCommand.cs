@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Evidence;
 using Application.Common.Interfaces.Services;
 using Domain.Models.Evidence;
@@ -16,7 +17,7 @@ namespace Application.Entities.VehicleAssignments.Commands
     /// Закріпити техніку за водієм. Причіп чи агрегат закріплюється окремим
     /// викликом: це самостійна одиниця, яка може стояти в іншій локації.
     /// </summary>
-    public record CreateVehicleAssignmentCommand : IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
+    public record CreateVehicleAssignmentCommand : ICompanyOperation, IRequest<Either<VehicleAssignmentException, VehicleAssignment>>
     {
         public required Guid VehicleId { get; init; }
         public required Guid UserId { get; init; }

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.VehicleCouplings.Exceptions;
 using Domain.Models.Vehicles;
@@ -11,7 +12,7 @@ namespace Application.Entities.VehicleCouplings.Commands
     /// Зчепити тягач із причепом/агрегатом. Обидві одиниці лишаються
     /// самостійними: у кожної свій статус, локація й закріплення.
     /// </summary>
-    public record CoupleVehiclesCommand : IRequest<Either<VehicleCouplingException, VehicleCoupling>>
+    public record CoupleVehiclesCommand : ICompanyOperation, IRequest<Either<VehicleCouplingException, VehicleCoupling>>
     {
         public required Guid TractorVehicleId { get; init; }
         public required Guid TrailerVehicleId { get; init; }

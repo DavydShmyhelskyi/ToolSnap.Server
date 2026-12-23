@@ -328,6 +328,40 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Return_and_accept_at_once_leave_one_consistent_result()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            var site = await NewSiteAsync();
+            var (_, giver) = await site.Company.AddUserAsync("worker");
+            var (taker, takerPhone) = await site.Company.AddUserAsync("worker");
+            var offer = Action(SyncActionTypes.ToolTransfer, new SyncActionData { ToolId = site.Tool, ToUserId = taker.Id });
+            Assert.All((await SyncAsync(giver, actions: [Take(site), offer])).Results, r => Assert.Equal("applied", r.Status));
+            var transfer = Assert.Single((await SyncAsync(takerPhone)).Changed.Transfers).Id;
+
+            var answers = await Task.WhenAll(
+                SyncAsync(giver, actions: [Return(site)]),
+                SyncAsync(takerPhone, actions: [Action(SyncActionTypes.TransferAccept,
+                    new SyncActionData { TransferId = transfer }, files: File(SyncFile.Photo))]));
+
+            var (returned, accepted) = (answers[0].Results.Single().Status, answers[1].Results.Single().Status);
+            Assert.NotEqual(returned, accepted);
+            var holder = (await SyncAsync(site.Company.Client)).Changed.Tools.Single(t => t.Id == site.Tool).HolderId;
+            Assert.Equal(accepted == "applied" ? taker.Id : null, holder);
+        }
+    }
+
+    [Fact]
+    public async Task A_cursor_from_another_database_gets_everything()
+    {
+        var site = await NewSiteAsync();
+        var cursor = (await SyncAsync(site.Company.Client)).Cursor;
+
+        Assert.False((await SyncAsync(site.Company.Client, cursor)).Full);
+        Assert.True((await SyncAsync(site.Company.Client, cursor + 1_000_000_000)).Full);
+    }
+
+    [Fact]
     public async Task An_issue_with_an_earlier_time_still_shows_the_holder()
     {
         var site = await NewSiteAsync();

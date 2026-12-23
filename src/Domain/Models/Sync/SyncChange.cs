@@ -37,6 +37,9 @@ public class SyncHorizon
     public int Id { get; private set; } = 1;
     public long PurgedThrough { get; private set; }
 
+    /// <summary>Нумерація транзакцій почалася заново (база з копії): усе, що раніше, неактуальне.</summary>
+    public void Restart(long transactionId) => PurgedThrough = transactionId;
+
     public void Advance(long transactionId) => PurgedThrough = Math.Max(PurgedThrough, transactionId);
 }
 

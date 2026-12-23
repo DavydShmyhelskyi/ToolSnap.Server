@@ -91,7 +91,8 @@ namespace Domain.Models.ToolAssignments
         {
             ReturnedLocationId = returnedLocationId;
             ReturnedDetectedToolId = returnedDetectedToolId;
-            ReturnedAt = at ?? DateTime.UtcNow;
+            // Годинник телефона може відставати: раніше за видачу повернути не можна.
+            ReturnedAt = at is null ? DateTime.UtcNow : at < TakenAt ? TakenAt : at;
         }
 
         /// <summary>
@@ -123,9 +124,16 @@ namespace Domain.Models.ToolAssignments
         public void Transfer(UserId newUserId)
         {
             UserId = newUserId;
+            // Новому власникові про термін ще не нагадували.
+            ReminderSentAt = null;
         }
 
-        public void SetDue(DateTime dueAt) => DueAt = dueAt;
+        public void SetDue(DateTime dueAt)
+        {
+            if (DueAt != dueAt) ReminderSentAt = null;
+            DueAt = dueAt;
+        }
+
         public void ClearDue() => DueAt = null;
         public void MarkReminderSent() => ReminderSentAt = DateTime.UtcNow;
     }

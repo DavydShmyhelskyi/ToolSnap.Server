@@ -37,6 +37,7 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<ToolAssignment>> GetAllOverdueAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetDueSoonWithoutReminderAsync(DateTime threshold, CancellationToken cancellationToken);
         /// <summary>Видача ще не повернута й не скасована.</summary>
-        Task<bool> IsOpenAsync(ToolAssignmentId id, CancellationToken cancellationToken);
+        /// <summary>Видача відкрита, за тією самою людиною, і термін після нагадування не міняли.</summary>
+        Task<bool> IsReminderActualAsync(ToolAssignmentId id, UserId userId, CancellationToken cancellationToken);
     }
 }

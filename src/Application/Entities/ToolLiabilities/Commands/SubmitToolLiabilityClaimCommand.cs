@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
@@ -11,7 +12,7 @@ using MediatR;
 namespace Application.Entities.ToolLiabilities.Commands
 {
     /// <summary>Працівник надсилає квитанцію про відшкодування боргу.</summary>
-    public record SubmitToolLiabilityClaimCommand : IRequest<Either<ToolLiabilityException, ToolLiability>>
+    public record SubmitToolLiabilityClaimCommand : ICompanyOperation, IRequest<Either<ToolLiabilityException, ToolLiability>>
     {
         public required Guid ToolLiabilityId { get; init; }
         public required string Description { get; init; }

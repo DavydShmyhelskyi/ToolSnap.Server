@@ -20,6 +20,11 @@ namespace Infrastructure.Persistence.Repositories
             context.WorkShifts.AnyAsync(s => s.UserId == userId && s.Id != except
                 && (end == null || s.StartedAt < end) && (s.EndedAt == null || s.EndedAt > start), cancellationToken);
 
+        public Task<DateTime?> NextStartAsync(
+            UserId userId, DateTime after, Guid except, CancellationToken cancellationToken) =>
+            context.WorkShifts.Where(s => s.UserId == userId && s.Id != except && s.StartedAt >= after)
+                .MinAsync(s => (DateTime?)s.StartedAt, cancellationToken);
+
         public async Task AddAsync(WorkShift shift, CancellationToken cancellationToken) =>
             await context.WorkShifts.AddAsync(shift, cancellationToken);
 

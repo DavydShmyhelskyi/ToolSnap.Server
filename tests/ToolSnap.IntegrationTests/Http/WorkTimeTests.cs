@@ -104,6 +104,23 @@ public class WorkTimeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_late_end_does_not_cover_a_shift_recorded_meanwhile()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        await SetModuleAsync(company.Client, ModuleNames.WorkTime, true);
+        var (_, worker) = await company.AddUserAsync("worker");
+        var place = new SyncActionData { LocationId = await LocationAsync(company.Client) };
+        var now = DateTime.UtcNow;
+
+        var result = await SyncAsync(worker,
+            Action(SyncActionTypes.ShiftStart, now.AddHours(-6), place), Action(SyncActionTypes.ShiftEnd, now.AddHours(-4)),
+            Action(SyncActionTypes.ShiftStart, now.AddHours(-8), place), Action(SyncActionTypes.ShiftEnd, now.AddHours(-2)));
+
+        Assert.All(result.Results, r => Assert.Equal("applied", r.Status));
+        Assert.Equal(240, result.Changed.WorkShifts.Sum(s => s.WorkedMinutes));
+    }
+
+    [Fact]
     public async Task An_impossible_coordinate_does_not_break_the_timesheet()
     {
         var company = await TestCompany.RegisterAsync(factory);

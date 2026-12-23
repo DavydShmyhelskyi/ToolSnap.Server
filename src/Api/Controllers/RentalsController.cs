@@ -151,14 +151,17 @@ namespace Api.Controllers
         {
             if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
             var rentals = await queries.OverlappingAsync(period.From, period.To, cancellationToken);
-            return Ok(Summarize(rentals, period.From, period.To, DateTime.UtcNow));
+            return Ok(Summarize(rentals,
+                await queries.ReceivedAsync(period.From, period.To, cancellationToken),
+                period.From, period.To, DateTime.UtcNow));
         }
 
         /// <summary>
         /// Дохід — за добами, що припали на період; завантаження — частка днів періоду,
         /// коли інструмент був в оренді. Отримано — платежі за період (без застав).
         /// </summary>
-        internal static RentalStatsDto Summarize(IReadOnlyList<Rental> rentals, DateTime from, DateTime to, DateTime now)
+        internal static RentalStatsDto Summarize(
+            IReadOnlyList<Rental> rentals, decimal received, DateTime from, DateTime to, DateTime now)
         {
             var periodDays = Math.Max(1, (to - from).TotalDays);
             var end = now < to ? now : to;
@@ -186,11 +189,6 @@ namespace Api.Controllers
                 })
                 .OrderByDescending(t => t.Income)
                 .ToList();
-
-            var received = rentals.SelectMany(r => r.Payments)
-                .Where(p => p.PaidAt >= from && p.PaidAt < to
-                            && p.Kind is RentalPaymentKinds.Prepayment or RentalPaymentKinds.Final)
-                .Sum(p => p.Amount);
 
             return new RentalStatsDto(
                 from, to,

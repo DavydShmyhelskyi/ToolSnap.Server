@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
@@ -72,7 +73,10 @@ public class ApplySyncActionCommandHandler(
         }
         else
         {
+            // Прочитане для попередньої дії пакета могло застаріти.
+            dbContext.ClearTracked();
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+            await dbContext.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
             try
             {
                 outcome = await executor.ExecuteAsync(

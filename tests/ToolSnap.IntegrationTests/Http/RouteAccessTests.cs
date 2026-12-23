@@ -88,6 +88,8 @@ public partial class RouteAccessTests(ApiFactory factory)
             if (allowed.Contains(route.Access) && route.Method != "GET") continue;
             // Чого розробник не бачить серед відкритих кожному маршрутів, перевіряє DeveloperAccessTests.
             if (name == "розробник" && route.Access == Anyone) continue;
+            // Чужу зміну пошти не бачить ніхто, навіть замовник; свою перевіряє EmailChangeTests.
+            if (route.Path == "users/{id}/email-change") continue;
 
             var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(route.Method),
                 // Дані за працівником кожен бачить лише свої.

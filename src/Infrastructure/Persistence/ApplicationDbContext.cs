@@ -380,11 +380,27 @@ public partial class ApplicationDbContext(
 
     private sealed class Savepoint(IDbContextTransaction outer, string name) : IDbTransaction
     {
+        private bool _finished;
+
         public IDbConnection? Connection => outer.GetDbTransaction().Connection;
         public IsolationLevel IsolationLevel => outer.GetDbTransaction().IsolationLevel;
-        public void Commit() => outer.ReleaseSavepoint(name);
-        public void Rollback() => outer.RollbackToSavepoint(name);
-        public void Dispose() { }
+        public void Commit()
+        {
+            outer.ReleaseSavepoint(name);
+            _finished = true;
+        }
+
+        public void Rollback()
+        {
+            outer.RollbackToSavepoint(name);
+            _finished = true;
+        }
+
+        // Як і справжня транзакція: вихід без Commit відкидає зроблене всередині.
+        public void Dispose()
+        {
+            if (!_finished) Rollback();
+        }
     }
 
     // Commit і Rollback мають іти через транзакцію EF: якщо викликати їх на

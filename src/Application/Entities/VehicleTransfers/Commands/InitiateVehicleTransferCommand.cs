@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces.Queries;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Application.Entities.VehicleTransfers.Exceptions;
@@ -13,7 +14,7 @@ namespace Application.Entities.VehicleTransfers.Commands
     /// Водій передає техніку іншому водію. Техніка визначається активним
     /// закріпленням, тому власного vehicle_id передача не зберігає.
     /// </summary>
-    public record InitiateVehicleTransferCommand : IRequest<Either<VehicleTransferException, VehicleTransfer>>
+    public record InitiateVehicleTransferCommand : ICompanyOperation, IRequest<Either<VehicleTransferException, VehicleTransfer>>
     {
         public required Guid VehicleId { get; init; }
         public required Guid FromUserId { get; init; }

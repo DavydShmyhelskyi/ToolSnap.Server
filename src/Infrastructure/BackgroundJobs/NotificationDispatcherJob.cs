@@ -103,9 +103,9 @@ namespace Infrastructure.BackgroundJobs
                         // push не потрібен.
                         item.Skip("Результат розпізнавання вже забрано.");
                     else if (item.Kind == OutboxKinds.Deadline && item.ReferenceId is { } assignmentId
-                             && !await assignments.IsOpenAsync(new ToolAssignmentId(assignmentId), cancellationToken))
-                        // Повернення чи скасування дійшло (зокрема з телефона без мережі) раніше,
-                        // ніж нагадування пішло.
+                             && !await assignments.IsReminderActualAsync(
+                                 new ToolAssignmentId(assignmentId), item.UserId, cancellationToken))
+                        // Поки нагадування чекало, інструмент повернули, передали або змінили термін.
                         item.Skip("Видачу вже закрито.");
                     else if (item.Kind is OutboxKinds.ToolTransferNew or OutboxKinds.VehicleTransferNew
                              && item.ReferenceId is { } transferId

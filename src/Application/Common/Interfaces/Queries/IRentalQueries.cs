@@ -23,4 +23,7 @@ public interface IRentalQueries
 
     /// <summary>Фото видачі чи повернення позиції разом із метаданими файлу.</summary>
     Task<Domain.Models.Files.StoredFile?> FileAsync(Domain.Models.Files.StoredFileId id, CancellationToken cancellationToken);
+
+    /// <summary>Отримано за період (без застав), до якої б оренди платіж не належав.</summary>
+    Task<decimal> ReceivedAsync(DateTime from, DateTime to, CancellationToken cancellationToken);
 }
