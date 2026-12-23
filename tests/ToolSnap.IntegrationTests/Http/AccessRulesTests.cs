@@ -143,6 +143,39 @@ public class AccessRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await company.Client.GetAsync(route)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_taken_company_name_is_a_clear_refusal()
+    {
+        var name = $"co-{Guid.NewGuid():N}";
+        Task<HttpResponseMessage> RegisterAsync() => factory.CreateClient().PostAsJsonAsync("auth/register",
+            new RegisterDto("Owner", $"{Guid.NewGuid():N}@itest.local", TestCompany.Password, CompanyName: name));
+
+        (await RegisterAsync()).EnsureSuccessStatusCode();
+        var second = await RegisterAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Contains("company_name_taken", await second.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_location_cannot_take_another_companys_type()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var other = await TestCompany.RegisterAsync(factory);
+        async Task<LocationTypeDto> TypeAsync(TestCompany of) => await (await of.Client.PostAsJsonAsync("location-types",
+            new { title = $"t-{Guid.NewGuid():N}" })).ReadAsync<LocationTypeDto>();
+        var own = await TypeAsync(company);
+        var location = await (await company.Client.PostAsJsonAsync("locations",
+            new CreateLocationDto($"loc-{Guid.NewGuid():N}", own.Id, null, 50, 30))).ReadAsync<LocationDto>();
+
+        foreach (var type in new[] { (await TypeAsync(other)).Id, Guid.NewGuid() })
+        {
+            var response = await company.Client.PutAsJsonAsync($"locations/{location.Id}",
+                new { name = location.Name, locationTypeId = type, latitude = 50, longitude = 30 });
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
     private sealed record Profile(string FullName, string Email);
 
     [Fact]

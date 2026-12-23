@@ -112,6 +112,8 @@ public static class ErrorCatalog
         ("amount_not_positive", "Сума має бути більшою за нуль."),
         ("payment_kind_unknown", "Невідомий вид платежу."),
         ("action_value_invalid", "Завеликий текст або число: виправте й надішліть ще раз."),
+        ("company_name_taken", "Компанія з такою назвою вже зареєстрована. Уточніть назву."),
+        ("maintenance_not_found", "Запис обслуговування не знайдено."),
         ("dependency_failed", "Не пройшла попередня дія, від якої залежить ця."),
         ("invalid_data", "Некоректні дані."),
         ("sync_subscription_required", "Дані компанії доступні після оплати підписки."),

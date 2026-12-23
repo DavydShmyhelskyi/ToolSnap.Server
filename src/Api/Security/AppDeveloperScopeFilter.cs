@@ -29,6 +29,9 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
 
         var template = Regex.Replace(
             context.ActionDescriptor.AttributeRouteInfo?.Template?.Trim('/') ?? "", @"\{(\w+)(:[^}]+)?\}", "{$1}");
+        // Імпорт дозволяють за видом файлу, а він — значення маршруту, а не частина шаблону.
+        if (template.StartsWith("import/{type}/", StringComparison.Ordinal))
+            template = template.Replace("{type}", context.RouteData.Values["type"]?.ToString());
         // У вибраній компанії — лише видане її замовником; власні маршрути розробника тоді не діють.
         if (context.HttpContext.DeveloperGrant() is { } access)
         {

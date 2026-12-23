@@ -187,6 +187,10 @@ internal sealed class WorkersImport(
             return RowOutcome.Created(new ImportNote(row.Number, username, created.TemporaryPassword));
         }
 
+        // Логіни унікальні в усій системі: цей може належати людині з іншої компанії.
+        if ((await users.GetByIdAsync(existing.Id, cancellationToken)).IsNone)
+            throw new ImportException("Таке ім'я користувача вже зайняте.", "username");
+
         if (mode == ImportMode.Skip) return RowOutcome.Skipped();
 
         (await sender.Send(new UpdateUserCommand

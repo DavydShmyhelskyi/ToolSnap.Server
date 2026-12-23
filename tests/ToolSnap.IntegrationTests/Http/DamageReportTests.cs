@@ -150,6 +150,19 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_unknown_maintenance_record_is_not_attached()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var id = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+
+        var response = await DecideAsync(site, id, new DamageDecision { Status = "repair", MaintenanceId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task While_in_repair_a_coworker_sees_the_warning_but_not_the_debt()
     {
         var site = await SiteAsync();

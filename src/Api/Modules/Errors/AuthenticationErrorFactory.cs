@@ -12,6 +12,7 @@ public static class AuthenticationErrorFactory
             {
                 InvalidCredentialsException => StatusCodes.Status401Unauthorized,
                 TooManyAttemptsException => StatusCodes.Status429TooManyRequests,
+                CompanyNameTakenException => StatusCodes.Status409Conflict,
                 EmailAlreadyExistsException => StatusCodes.Status409Conflict,
                 UserNotActiveException => StatusCodes.Status403Forbidden,
                 AdminPanelForbiddenException => StatusCodes.Status403Forbidden,
