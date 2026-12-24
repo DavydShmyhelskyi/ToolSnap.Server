@@ -78,13 +78,17 @@ namespace Application.Entities.Users.Commands
             if (email is null && phone is null && username is null)
                 return new LoginRequiredException();
 
-            var askedBy = currentUser.Id?.Value ?? Guid.Empty;
-            if (!attempts.TryAskIfTaken(askedBy))
-                return new TooManyPasswordAttemptsException(entity.Id);
-            var taken = await queries.FindTakenLoginAsync(email, phone, username, entity.Id, cancellationToken);
-            if (taken is not null)
-                return new LoginTakenException(taken.Value);
-            attempts.WasFree(askedBy);
+            // Логінів не міняли — питати нічого, і межа не має заважати виправити ім'я.
+            if ((email, phone, username) != (entity.Email, entity.Phone, entity.Username))
+            {
+                var askedBy = currentUser.Id?.Value ?? Guid.Empty;
+                if (!attempts.TryAskIfTaken(askedBy))
+                    return new TooManyPasswordAttemptsException(entity.Id);
+                var taken = await queries.FindTakenLoginAsync(email, phone, username, entity.Id, cancellationToken);
+                if (taken is not null)
+                    return new LoginTakenException(taken.Value);
+                attempts.WasFree(askedBy);
+            }
 
             try
             {

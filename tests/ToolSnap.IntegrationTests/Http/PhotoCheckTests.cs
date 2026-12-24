@@ -352,6 +352,27 @@ public class PhotoCheckTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_outage_of_the_service_does_not_use_up_the_daily_limit()
+    {
+        await using var site = await SiteAsync();
+        await LimitAsync(site, 3);
+        site.Gemini.Down = true;
+        await DoAsync(site, await ActionAsync(site, SyncActionTypes.ToolTake));
+
+        // Пауза між повторами росте, тож за кілька годин їх набирається більше, ніж дозволяє ліміт.
+        for (var hour = 0; hour < 8; hour++) await CheckAsync(site, TimeSpan.FromHours(hour));
+
+        using var scope = site.App.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Application.Common.Interfaces.ITenantControl>()
+            .UseCompany(site.Company.Owner.CompanyId);
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<IDetectionJobs>()
+            .CountCreatedSinceAsync(DateTime.UtcNow.AddDays(-1), CancellationToken.None));
+        site.Gemini.Down = false;
+        await CheckAsync(site, TimeSpan.FromHours(12));
+        Assert.Equal(PhotoCheckStatuses.Clean, Assert.Single(await ChecksAsync(site.Admin)).Status);
+    }
+
+    [Fact]
     public async Task When_the_daily_limit_is_used_up_the_action_passes_and_is_checked_the_next_day()
     {
         await using var site = await SiteAsync();

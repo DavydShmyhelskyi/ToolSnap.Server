@@ -15,6 +15,9 @@ public class PhotoReader(IFileStorage storage, ILogger<PhotoReader> logger) : IP
     /// <summary>Стільки пікселів дозволено розгорнути в пам'яті (4 байти на піксель). Малий файл може описувати величезне зображення.</summary>
     private const long MaxPixels = 25_000_000;
 
+    /// <summary>Деякі формати розгортаються лише повністю, навіть коли просять зменшене. Камери телефонів — до 50 мільйонів.</summary>
+    private const long MaxSourcePixels = 50_000_000;
+
     // Декодування займає процесор і пам'ять, тому одночасних — небагато, хоч би скільки списків відкрили.
     private static readonly SemaphoreSlim Decoders = new(2);
 
@@ -73,7 +76,7 @@ public class PhotoReader(IFileStorage storage, ILogger<PhotoReader> logger) : IP
     {
         using var data = SKData.CreateCopy(original);
         using var codec = SKCodec.Create(data);
-        if (codec is null) return null;
+        if (codec is null || (long)codec.Info.Width * codec.Info.Height > MaxSourcePixels) return null;
 
         var scale = (float)Side / Math.Max(codec.Info.Width, codec.Info.Height);
         if (scale >= 1) return null;

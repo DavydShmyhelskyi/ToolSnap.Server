@@ -11,7 +11,7 @@ public interface ISyncActionRepository
     /// <summary>Для перегляду адміністратором: лише своя компанія, з відстеженням змін.</summary>
     Task<SyncAction?> FindOwnAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Скільки непринятих дій працівника лежить разом із фото.</summary>
+    /// <summary>Скільки ще не розглянутих дій працівника лежить разом із фото.</summary>
     Task<int> CountWithFilesAsync(UserId userId, CancellationToken cancellationToken);
 
     /// <summary>Скільки дій працівника вже чекає на перегляд.</summary>

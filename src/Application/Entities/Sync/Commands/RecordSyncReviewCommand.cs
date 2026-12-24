@@ -2,6 +2,7 @@ using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Common;
+using Application.Common.Persistence;
 using Domain.Models.Sync;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -60,15 +61,20 @@ public class RecordSyncReviewCommandHandler(
             if (await actions.FindAsync(action.Id, cancellationToken) is not null)
                 continue;
 
+            // Файл, його рядок і дія — разом: інакше лишився б рядок без файла.
+            using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
             await using var uploads = fileStorage.Track();
             try
             {
                 await StoreAsync(action, user, stored++ < SyncFiles.MaxPerUser, cancellationToken);
+                transaction.Commit();
                 uploads.Keep();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (UniqueViolation.Is(ex) || InvalidValueViolation.Is(ex))
             {
-                // Зіпсована дія чи той самий запит двічі водночас: решту все одно записуємо.
+                // Зіпсована дія чи той самий запит двічі водночас: решту все одно записуємо. Будь-який інший збій іде
+                // далі: телефон після успішної відповіді стирає чергу, і дії зникли б без сліду.
+                transaction.Rollback();
                 dbContext.ClearTracked();
                 logger.LogWarning(ex, "Дію {ActionId} з вимкненого пристрою не записано.", action.Id);
             }

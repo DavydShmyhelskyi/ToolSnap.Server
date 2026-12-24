@@ -16,7 +16,7 @@ namespace Infrastructure.Persistence.Repositories
             context.SyncActions.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
         public Task<int> CountWithFilesAsync(UserId userId, CancellationToken cancellationToken) =>
-            context.SyncActions.CountAsync(a => a.UserId == userId && a.FileId != null, cancellationToken);
+            context.SyncActions.CountAsync(a => a.UserId == userId && a.FileId != null && a.ResolvedAt == null, cancellationToken);
 
         public Task<int> CountReviewAsync(UserId userId, CancellationToken cancellationToken) =>
             context.SyncActions.CountAsync(

@@ -20,11 +20,12 @@ pg_dump -Fc -f /backups/db/unfinished.partial
 
 # Файли в системі не змінюються, тому інший розмір означає обірване копіювання.
 # З копії фото не зникають, навіть якщо їх видалили в системі: це захист від помилкового видалення.
-sizes() { (cd "$1" && find . -type f -printf '%s\t%P\n' | sort); }
+sizes() { (cd "$1" && find . -type f ! -name '*.partial' -printf '%s\t%P\n' | sort); }
 sizes /uploads > /tmp/source
 sizes /backups/uploads > /tmp/mirror
 comm -23 /tmp/source /tmp/mirror | cut -f2- > /tmp/new
-tar -C /uploads -cf - -T /tmp/new | tar -C /backups/uploads -xf -
+# Файл могли видалити просто зараз: через нього копія не має зірватися.
+tar -C /uploads --ignore-failed-read -cf - -T /tmp/new | tar -C /backups/uploads -xf -
 
 # Перевірка: копія відновлюється повністю, у ній є компанії, а всі фото на місці.
 dropdb --if-exists --force "$check" 2>/dev/null

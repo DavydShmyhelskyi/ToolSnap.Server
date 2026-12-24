@@ -81,6 +81,21 @@ public class ImportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_import_does_not_tell_whose_phone_is_registered_elsewhere()
+    {
+        var phone = $"067{Random.Shared.Next(1000000, 9999999)}";
+        var stranger = (await TestCompany.RegisterAsync(factory)).Client;
+        Assert.Empty((await ResultAsync(await PostAsync(stranger, "workers", "commit", null, Hash(),
+            Row(2, ("fullName", "Чужа Людина"), ("username", Unique("w")), ("phone", phone))))).Errors);
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+
+        async Task<string> AskAsync(string username) => Assert.Single((await ResultAsync(await PostAsync(client, "workers",
+            "commit", null, Hash(), Row(2, ("fullName", "Хтось"), ("username", username))))).Errors).Message;
+
+        Assert.Equal(await AskAsync("0999999999"), await AskAsync(phone));
+    }
+
+    [Fact]
     public async Task Updating_workers_without_a_role_column_keeps_the_role()
     {
         var company = await TestCompany.RegisterAsync(factory);
