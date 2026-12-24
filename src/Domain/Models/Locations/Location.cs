@@ -15,16 +15,16 @@ namespace Domain.Models.Locations
         public DateTime CreatedAt { get; }
 
         // navigation properties
-            public LocationType? LocationType { get; private set; }
-            public IEnumerable<ToolAssignment> ToolAssignments { get; private set; } = new List<ToolAssignment>();
+        public LocationType? LocationType { get; private set; }
+        public IEnumerable<ToolAssignment> ToolAssignments { get; private set; } = new List<ToolAssignment>();
 
-        private Location(LocationId id, 
-            string name, 
-            LocationTypeId locationTypeId, 
-            string? address, 
-            double latitude, 
-            double longitude, 
-            bool isActive, 
+        private Location(LocationId id,
+            string name,
+            LocationTypeId locationTypeId,
+            string? address,
+            double latitude,
+            double longitude,
+            bool isActive,
             DateTime createdAt)
         {
             Id = id;
@@ -49,7 +49,7 @@ namespace Domain.Models.Locations
                 isActive,
                 DateTime.UtcNow);
         }
-        
+
         public void Update(string name, LocationTypeId locationTypeId, string? address, double latitude, double longitude)
         {
             Name = name.Trim();
@@ -58,8 +58,8 @@ namespace Domain.Models.Locations
             Latitude = latitude;
             Longitude = longitude;
         }
-        
+
         public void Activate() => IsActive = true;
-        public void Deactivate() => IsActive = false;   
+        public void Deactivate() => IsActive = false;
     }
 }

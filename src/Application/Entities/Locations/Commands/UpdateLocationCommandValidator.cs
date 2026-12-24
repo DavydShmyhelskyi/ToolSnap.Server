@@ -4,7 +4,7 @@ namespace Application.Entities.Locations.Commands
 {
     public class UpdateLocationCommandValidator : AbstractValidator<UpdateLocationCommand>
     {
-        public UpdateLocationCommandValidator() 
+        public UpdateLocationCommandValidator()
         {
             RuleFor(x => x.Name)
                 .NotEmpty().WithMessage("Location name is required.")

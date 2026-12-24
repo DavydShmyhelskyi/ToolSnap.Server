@@ -173,7 +173,9 @@ public class GeminiService
                 .Concat(after.Select(p => (Label: "AFTER:", Photo: p)))
                 .Select(x => new ImageContent
                 {
-                    Label = x.Label, Content = x.Photo.Content, MimeType = GetMimeType(x.Photo.FileName, x.Photo.Content),
+                    Label = x.Label,
+                    Content = x.Photo.Content,
+                    MimeType = GetMimeType(x.Photo.FileName, x.Photo.Content),
                     FileName = x.Photo.FileName
                 })
                 .ToList()

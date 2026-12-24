@@ -197,7 +197,10 @@ public class SyncTests(ApiFactory factory)
         var take = Take(site);
         var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
         {
-            ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув корпус"
+            ToolId = site.Tool,
+            LocationId = site.Location,
+            Damaged = true,
+            DamageNote = "Тріснув корпус"
         }, take.Id, files: [File(SyncFile.Damage), File(SyncFile.Photo)]);
 
         var response = await SyncAsync(client, actions: [take, broken]);
@@ -457,7 +460,11 @@ public class SyncTests(ApiFactory factory)
         {
             Data = new SyncActionData
             {
-                ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = note, Severity = severity
+                ToolId = site.Tool,
+                LocationId = site.Location,
+                Damaged = true,
+                DamageNote = note,
+                Severity = severity
             }
         };
 
@@ -484,7 +491,10 @@ public class SyncTests(ApiFactory factory)
         var take = Take(site);
         var broken = Action(SyncActionTypes.ToolReturn, new SyncActionData
         {
-            ToolId = site.Tool, LocationId = site.Location, Damaged = true, DamageNote = "Тріснув"
+            ToolId = site.Tool,
+            LocationId = site.Location,
+            Damaged = true,
+            DamageNote = "Тріснув"
         }, take.Id, files: File(SyncFile.Photo));
         await SyncAsync(worker, actions: [take, broken]);
 

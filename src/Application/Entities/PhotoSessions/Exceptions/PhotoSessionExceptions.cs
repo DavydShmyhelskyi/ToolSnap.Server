@@ -28,4 +28,4 @@ namespace Application.Entities.PhotoSessions.Exceptions
     public class UnhandledPhotoSessionException(PhotoSessionId id, Exception? innerException = null)
         : PhotoSessionException(id, "Unexpected error occured", innerException);
 
-    }
+}

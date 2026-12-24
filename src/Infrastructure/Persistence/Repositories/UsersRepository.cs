@@ -26,14 +26,14 @@ namespace Infrastructure.Persistence.Repositories
             var local = context.Set<User>()
                 .Local
                 .FirstOrDefault(e => e.Id == entity.Id);
-            
+
             if (local != null)
             {
                 context.Entry(local).State = EntityState.Detached;
             }
 
             context.Entry(entity).State = EntityState.Modified;
-            
+
             if (entity.Role != null)
             {
                 // Ту саму роль могли прочитати окремо (імпорт): двох її екземплярів контекст не тримає.

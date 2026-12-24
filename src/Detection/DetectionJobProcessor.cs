@@ -131,7 +131,9 @@ public class DetectionJobProcessor : BackgroundService
 
         using var logScope = logger.BeginScope(new Dictionary<string, object>
         {
-            ["JobId"] = jobId, ["CompanyId"] = companyId, ["Attempt"] = job.Attempts
+            ["JobId"] = jobId,
+            ["CompanyId"] = companyId,
+            ["Attempt"] = job.Attempts
         });
         var started = DateTime.UtcNow;
 

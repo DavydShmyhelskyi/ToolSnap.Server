@@ -31,7 +31,10 @@ public class ActionEvidenceService(
 
     private static readonly IReadOnlyDictionary<string, string> KindNames = new Dictionary<string, string>
     {
-        ["front"] = "спереду", ["back"] = "ззаду", ["left"] = "зліва", ["right"] = "справа",
+        ["front"] = "спереду",
+        ["back"] = "ззаду",
+        ["left"] = "зліва",
+        ["right"] = "справа",
         [DashboardKind] = "панель з пробігом чи мотогодинами"
     };
 

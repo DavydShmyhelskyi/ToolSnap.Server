@@ -212,8 +212,13 @@ public class WorkerBoundariesTests(ApiFactory factory)
 
         var client = await company.LoginAsync(worker.Email!, "Old123");
         var shortOne = await factory.CreateClient().PostAsJsonAsync("auth/register",
-            new { fullName = "Новий Замовник", companyName = "Нова", email = $"{Guid.NewGuid():N}@itest.local",
-                password = "Aa12345" });
+            new
+            {
+                fullName = "Новий Замовник",
+                companyName = "Нова",
+                email = $"{Guid.NewGuid():N}@itest.local",
+                password = "Aa12345"
+            });
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("auth/profile")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, shortOne.StatusCode);
@@ -224,8 +229,14 @@ public class WorkerBoundariesTests(ApiFactory factory)
     {
         var client = (await TestCompany.RegisterAsync(factory)).Client;
         var session = await SessionAsync(client);
-        var item = new { photoSessionId = session, toolTypeId = (await TitledAsync(client, "tool-types"))[0].Id,
-            confidence = 1, redFlagged = false, modelText = "GSB 18V-55" };
+        var item = new
+        {
+            photoSessionId = session,
+            toolTypeId = (await TitledAsync(client, "tool-types"))[0].Id,
+            confidence = 1,
+            redFlagged = false,
+            modelText = "GSB 18V-55"
+        };
 
         var one = await (await client.PostAsJsonAsync("detected-tools", item)).ReadAsync<DetectedToolDto>();
         var batch = await (await client.PostAsJsonAsync("detected-tools/batch", new { items = new[] { item } }))

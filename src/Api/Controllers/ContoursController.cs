@@ -70,7 +70,10 @@ public partial class ContoursController(ApplicationDbContext context) : Controll
 
         var contour = new Contour
         {
-            Kind = request.Kind, Title = request.Title.Trim(), Side = request.Side, Path = request.Path.Trim()
+            Kind = request.Kind,
+            Title = request.Title.Trim(),
+            Side = request.Side,
+            Path = request.Path.Trim()
         };
         context.Contours.Add(contour);
         await context.SaveChangesAsync(cancellationToken);
@@ -133,7 +136,7 @@ public partial class ContoursController(ApplicationDbContext context) : Controll
             c => c.ToolTypeId == toolTypeId, cancellationToken);
         if (!await ApplyAsync(choice, request.ContourId, "tool",
                 () => new ContourChoice
-                    { ToolTypeId = toolTypeId, Side = ContourSides.Any, ContourId = request.ContourId!.Value },
+                { ToolTypeId = toolTypeId, Side = ContourSides.Any, ContourId = request.ContourId!.Value },
                 cancellationToken))
             return BadRequest("Такого контуру немає.");
 

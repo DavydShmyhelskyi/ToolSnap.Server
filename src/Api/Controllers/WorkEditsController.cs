@@ -134,7 +134,10 @@ public class WorkEditsController(
 
         context.WorkReportEdits.Add(new WorkReportEdit
         {
-            ReportId = id, EditedBy = Actor.Value, OldNote = report.Note, NewNote = note
+            ReportId = id,
+            EditedBy = Actor.Value,
+            OldNote = report.Note,
+            NewNote = note
         });
         report.Edit(note, DateTime.UtcNow);
         await context.SaveChangesAsync(cancellationToken);

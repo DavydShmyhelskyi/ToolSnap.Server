@@ -23,9 +23,9 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         // Create signing credentials
         var signingKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(_jwtSettings.Secret));
-        
+
         var signingCredentials = new SigningCredentials(
-            signingKey, 
+            signingKey,
             SecurityAlgorithms.HmacSha256);
 
         // Create claims

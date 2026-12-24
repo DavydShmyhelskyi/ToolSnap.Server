@@ -21,7 +21,7 @@ namespace Infrastructure.Persistence.Queries
                 .Include(u => u.Photo)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-            
+
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }
 
@@ -38,7 +38,7 @@ namespace Infrastructure.Persistence.Queries
                 .Include(u => u.Role)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.FullName.ToLower() == name.ToLower(), cancellationToken);
-            
+
             return user == null ? Option<User>.None : Option<User>.Some(user);
         }
 

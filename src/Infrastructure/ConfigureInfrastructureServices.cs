@@ -106,12 +106,12 @@ public static class ConfigureInfrastructureServices
         // JWT Settings - bind from appsettings.json
         var jwtSettings = new JwtSettings();
         configuration.GetSection(JwtSettings.SectionName).Bind(jwtSettings);
-        
+
         if (string.IsNullOrEmpty(jwtSettings.Secret))
             throw new InvalidOperationException("JWT settings are not configured in appsettings.json");
-        
+
         services.AddSingleton(jwtSettings);
-        
+
         // JWT Token Generator
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
     }

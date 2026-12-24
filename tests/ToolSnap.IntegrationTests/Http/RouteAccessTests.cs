@@ -82,29 +82,29 @@ public partial class RouteAccessTests(ApiFactory factory)
 
         var wrong = new List<string>();
         foreach (var route in Expected().Where(r => r.Access != Anonymous))
-        foreach (var (name, client, allowed) in callers)
-        {
-            // Дозволені зміни не викликаємо (вихід, видалення); їх правильність перевіряють інші тести.
-            if (allowed.Contains(route.Access) && route.Method != "GET") continue;
-            // Чого розробник не бачить серед відкритих кожному маршрутів, перевіряє DeveloperAccessTests.
-            if (name == "розробник" && route.Access == Anyone) continue;
-            // Чужу зміну пошти не бачить ніхто, навіть замовник; свою перевіряє EmailChangeTests.
-            if (route.Path == "users/{id}/email-change") continue;
-
-            var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(route.Method),
-                // Дані за працівником кожен бачить лише свої.
-                Parameter().Replace(route.Path.Replace("{userId}", workerUser.Id.ToString()), Guid.Empty.ToString()))
+            foreach (var (name, client, allowed) in callers)
             {
-                Content = route.Method == "GET" ? null : new StringContent("{}", Encoding.UTF8, "application/json")
-            });
-            // 415 — маршрут із файлом відхиляє JSON ще до вибору дії, тобто теж нічого не робить.
-            var fine = allowed.Contains(route.Access)
-                ? response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                : response.StatusCode == (client.DefaultRequestHeaders.Authorization is null
-                      ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden)
-                  || response.StatusCode == HttpStatusCode.UnsupportedMediaType;
-            if (!fine) wrong.Add($"{name}: {route.Method} {route.Path} ({route.Access}) -> {(int)response.StatusCode}");
-        }
+                // Дозволені зміни не викликаємо (вихід, видалення); їх правильність перевіряють інші тести.
+                if (allowed.Contains(route.Access) && route.Method != "GET") continue;
+                // Чого розробник не бачить серед відкритих кожному маршрутів, перевіряє DeveloperAccessTests.
+                if (name == "розробник" && route.Access == Anyone) continue;
+                // Чужу зміну пошти не бачить ніхто, навіть замовник; свою перевіряє EmailChangeTests.
+                if (route.Path == "users/{id}/email-change") continue;
+
+                var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(route.Method),
+                    // Дані за працівником кожен бачить лише свої.
+                    Parameter().Replace(route.Path.Replace("{userId}", workerUser.Id.ToString()), Guid.Empty.ToString()))
+                {
+                    Content = route.Method == "GET" ? null : new StringContent("{}", Encoding.UTF8, "application/json")
+                });
+                // 415 — маршрут із файлом відхиляє JSON ще до вибору дії, тобто теж нічого не робить.
+                var fine = allowed.Contains(route.Access)
+                    ? response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    : response.StatusCode == (client.DefaultRequestHeaders.Authorization is null
+                          ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden)
+                      || response.StatusCode == HttpStatusCode.UnsupportedMediaType;
+                if (!fine) wrong.Add($"{name}: {route.Method} {route.Path} ({route.Access}) -> {(int)response.StatusCode}");
+            }
 
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
     }

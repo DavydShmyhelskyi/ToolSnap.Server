@@ -15,7 +15,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.LanguageCode).HasColumnType("varchar(5)");
         builder.Property(x => x.Theme).HasColumnType("varchar(10)");
         builder.Property(x => x.AccentColor).HasColumnType("varchar(7)");
-        
+
         builder.Property(x => x.Id)
             .HasConversion(x => x.Value, x => new UserId(x));
 

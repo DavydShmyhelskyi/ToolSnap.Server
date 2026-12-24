@@ -74,7 +74,7 @@ public class TranslationsController(ApplicationDbContext context) : ControllerBa
             t => t.LanguageCode == language && t.Key == request.Key, cancellationToken);
         if (row is null)
             context.Translations.Add(new Translation
-                { LanguageCode = language, Key = request.Key, Value = request.Value });
+            { LanguageCode = language, Key = request.Key, Value = request.Value });
         else
             (row.Value, row.UpdatedAt) = (request.Value, DateTime.UtcNow);
         await context.SaveChangesAsync(cancellationToken);

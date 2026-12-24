@@ -52,7 +52,7 @@ public class DetectionQueueService(
                 logger.LogInformation("Денний ліміт розпізнавань компанії {CompanyId} вичерпано ({Limit}).",
                     tenant.CompanyId, limit);
                 return new ObjectResult(new DetectionRefusal(LimitMessage, DailyLimit: limit))
-                    { StatusCode = StatusCodes.Status429TooManyRequests };
+                { StatusCode = StatusCodes.Status429TooManyRequests };
             }
         }
 
@@ -81,7 +81,7 @@ public class DetectionQueueService(
         return current.Error == "У сесії немає фото."
             ? new NotFoundObjectResult(new DetectionRefusal(current.Error ?? "", current.Id))
             : new ObjectResult(new DetectionRefusal($"Розпізнавання не вдалося: {current.Error}", current.Id))
-                { StatusCode = StatusCodes.Status500InternalServerError };
+            { StatusCode = StatusCodes.Status500InternalServerError };
     }
 
     /// <summary>Скільки звернень до ШІ компанія зробила сьогодні й скільки їй дозволено.</summary>

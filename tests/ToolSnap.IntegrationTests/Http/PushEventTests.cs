@@ -100,7 +100,7 @@ public class PushEventTests(ApiFactory factory)
     /// <summary>Як телефон: прийняття з фото, через чергу дій.</summary>
     private static Task AcceptAsync(Site site, Guid transfer) => SyncAsync(site.ReceiverClient,
         Action(SyncActionTypes.TransferAccept, new SyncActionData
-            { TransferId = transfer, LocationId = site.Location, Latitude = 50, Longitude = 30 }, Photo()));
+        { TransferId = transfer, LocationId = site.Location, Latitude = 50, Longitude = 30 }, Photo()));
 
     private async Task<List<NotificationOutboxItem>> QueuedAsync(Guid userId)
     {
@@ -212,17 +212,23 @@ public class PushEventTests(ApiFactory factory)
         SyncActionDto Report(SyncActionData data) => Action(SyncActionTypes.DamageReport, data, Photo());
 
         await SyncAsync(site.SenderClient, Report(new SyncActionData
-            { ToolId = tool, Stage = "card", Severity = "partial", Description = "подряпина" }));
+        { ToolId = tool, Stage = "card", Severity = "partial", Description = "подряпина" }));
         await SyncAsync(site.SenderClient, Report(new SyncActionData
-            { ToolId = tool, Stage = "card", Severity = "broken", Description = "не вмикається" }));
+        { ToolId = tool, Stage = "card", Severity = "broken", Description = "не вмикається" }));
         await SyncAsync(site.SenderClient, Report(new SyncActionData
         {
-            VehicleId = vehicle, Stage = "card", Severity = "broken", ReportType = "engine",
+            VehicleId = vehicle,
+            Stage = "card",
+            Severity = "broken",
+            ReportType = "engine",
             Description = "стукає двигун"
         }));
         await SyncAsync(site.SenderClient, Report(new SyncActionData
         {
-            VehicleId = vehicle, Stage = "card", Severity = "broken", ReportType = "accident",
+            VehicleId = vehicle,
+            Stage = "card",
+            Severity = "broken",
+            ReportType = "accident",
             Description = "зіткнення"
         }));
         var alerts = await QueuedAsync(site.Company.Owner.Id);

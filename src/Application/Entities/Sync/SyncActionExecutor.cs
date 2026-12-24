@@ -96,11 +96,13 @@ public class SyncActionExecutor(
             SyncActionTypes.ToolReturn => await ReturnToolAsync(action, occurredAt, userId, ct),
             SyncActionTypes.ToolTransfer => Result(await sender.Send(new InitiateToolTransferCommand
             {
-                FromUserId = me, ToUserId = data.ToUserId ?? Guid.Empty, ToolId = data.ToolId ?? Guid.Empty
+                FromUserId = me,
+                ToUserId = data.ToUserId ?? Guid.Empty,
+                ToolId = data.ToolId ?? Guid.Empty
             }, ct), t => t.Id.Value),
             SyncActionTypes.TransferAccept => await AcceptAsync(action, occurredAt, userId, "take",
                 async evidence => Result(await sender.Send(new AcceptToolTransferCommand
-                    { TransferId = transferId, ToUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
+                { TransferId = transferId, ToUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
             SyncActionTypes.TransferReject => Result(await sender.Send(
                 new RejectToolTransferCommand { TransferId = transferId, ToUserId = me }, ct), t => t.Id.Value),
             SyncActionTypes.TransferCancel => Result(await sender.Send(
@@ -109,11 +111,13 @@ public class SyncActionExecutor(
             SyncActionTypes.VehicleReturn => await ReturnVehicleAsync(action, occurredAt, userId, ct),
             SyncActionTypes.VehicleTransfer => Result(await sender.Send(new InitiateVehicleTransferCommand
             {
-                VehicleId = data.VehicleId ?? Guid.Empty, FromUserId = me, ToUserId = data.ToUserId ?? Guid.Empty
+                VehicleId = data.VehicleId ?? Guid.Empty,
+                FromUserId = me,
+                ToUserId = data.ToUserId ?? Guid.Empty
             }, ct), t => t.Id.Value),
             SyncActionTypes.VehicleTransferAccept => await AcceptAsync(action, occurredAt, userId, "take",
                 async evidence => Result(await sender.Send(new AcceptVehicleTransferCommand
-                    { TransferId = transferId, ResponderUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
+                { TransferId = transferId, ResponderUserId = me, Evidence = evidence }, ct), t => t.Id.Value), ct),
             SyncActionTypes.VehicleTransferReject => Result(await sender.Send(
                 new RejectVehicleTransferCommand { TransferId = transferId, ResponderUserId = me }, ct),
                 t => t.Id.Value),
@@ -138,12 +142,17 @@ public class SyncActionExecutor(
             }, ct), s => s.Id),
             SyncActionTypes.ShiftEnd => Result(await sender.Send(new EndWorkShiftCommand
             {
-                UserId = me, At = occurredAt, Latitude = data.Latitude, Longitude = data.Longitude
+                UserId = me,
+                At = occurredAt,
+                Latitude = data.Latitude,
+                Longitude = data.Longitude
             }, ct), s => s.Id),
             SyncActionTypes.BreakStart or SyncActionTypes.BreakEnd => Result(await sender.Send(
                 new ToggleWorkBreakCommand
                 {
-                    UserId = me, At = occurredAt, Start = action.Type == SyncActionTypes.BreakStart
+                    UserId = me,
+                    At = occurredAt,
+                    Start = action.Type == SyncActionTypes.BreakStart
                 }, ct), s => s.Id),
             SyncActionTypes.ReportCreate => Result(await sender.Send(new CreateWorkReportCommand
             {
@@ -169,7 +178,9 @@ public class SyncActionExecutor(
             }, ct), r => r.Id),
             SyncActionTypes.RentalHandover => Result(await sender.Send(new HandOverRentalItemCommand
             {
-                ItemId = data.RentalItemId ?? Guid.Empty, At = occurredAt, Photo = RentalPhotoOf(action)
+                ItemId = data.RentalItemId ?? Guid.Empty,
+                At = occurredAt,
+                Photo = RentalPhotoOf(action)
             }, ct), r => r.Id),
             SyncActionTypes.RentalReturn => Result(await sender.Send(new ReturnRentalItemCommand
             {
@@ -308,17 +319,17 @@ public class SyncActionExecutor(
 
     private static ActionEvidenceInput EvidenceOf(
         SyncActionData data, DateTime occurredAt, UserId userId, Guid? photoSessionId = null) => new()
-    {
-        ActorId = userId.Value,
-        PhotoSessionId = photoSessionId ?? data.PhotoSessionId,
-        Latitude = data.Latitude,
-        Longitude = data.Longitude,
-        Mocked = data.IsMocked,
-        Manual = data.Manual,
-        LowQuality = data.LowQuality,
-        ClientAt = occurredAt,
-        Usage = data.Usage
-    };
+        {
+            ActorId = userId.Value,
+            PhotoSessionId = photoSessionId ?? data.PhotoSessionId,
+            Latitude = data.Latitude,
+            Longitude = data.Longitude,
+            Mocked = data.IsMocked,
+            Manual = data.Manual,
+            LowQuality = data.LowQuality,
+            ClientAt = occurredAt,
+            Usage = data.Usage
+        };
 
     /// <summary>
     /// Фотосесія дії: та, що телефон уже створив онлайн, інакше нова з фото з дії.
@@ -615,7 +626,8 @@ public class SyncActionExecutor(
                 ? SyncOutcome.Retry()
                 : SyncOutcome.Rejected(error is RuleViolationException
                     || error.GetType().Name.EndsWith("EvidenceException", StringComparison.Ordinal)
-                        ? error.Message : Explain(error)) with { Code = ErrorCodes.Of(error).Code });
+                        ? error.Message : Explain(error)) with
+                { Code = ErrorCodes.Of(error).Code });
 
     private static string Explain(Exception error) => error.GetType().Name switch
     {

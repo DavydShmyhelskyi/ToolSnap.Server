@@ -28,6 +28,6 @@ namespace Api.DTOs
 
     public record ToolPhotoFileDto(
         string FileName,
-        byte[] Content 
+        byte[] Content
     );
 }

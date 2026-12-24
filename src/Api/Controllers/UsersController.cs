@@ -262,7 +262,11 @@ namespace Api.Controllers
         private UserDto Visible(UserDto dto) =>
             User.CanActFor(dto.Id) ? dto : dto with
             {
-                Email = null, Username = null, Phone = null, Latitude = null, Longitude = null
+                Email = null,
+                Username = null,
+                Phone = null,
+                Latitude = null,
+                Longitude = null
             };
     }
 }

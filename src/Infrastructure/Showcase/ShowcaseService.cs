@@ -160,9 +160,9 @@ public class ShowcaseService(IServiceScopeFactory scopes, ILogger<ShowcaseServic
 
         var fileIds = new List<StoredFileId>();
         foreach (var type in types)
-        foreach (var key in type.GetForeignKeys().Where(k => k.PrincipalEntityType.ClrType == typeof(StoredFile)))
-            fileIds.AddRange(await Call<List<StoredFileId>>(nameof(FileIdsAsync), type.ClrType,
-                db, key.Properties[0].Name, cancellationToken));
+            foreach (var key in type.GetForeignKeys().Where(k => k.PrincipalEntityType.ClrType == typeof(StoredFile)))
+                fileIds.AddRange(await Call<List<StoredFileId>>(nameof(FileIdsAsync), type.ClrType,
+                    db, key.Properties[0].Name, cancellationToken));
 
         foreach (var type in types)
             await Call<int>(typeof(ICompanyDictionaryEntry).IsAssignableFrom(type.ClrType)
