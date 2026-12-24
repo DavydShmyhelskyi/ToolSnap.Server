@@ -88,7 +88,7 @@
 | `Attention:MaxDistanceMeters` | 50 | далі від локації — позначка «Далеко від локації» |
 | `Attention:TimeGapHours` | 24 | більша різниця між телефоном і сервером — позначка «Розбіжність у часі» |
 | `Import:MaxRows`, `Import:MaxFileMegabytes` | 2000, 5 | межі імпорту з Excel |
-| `Notifications:TimeZone` | `Europe/Kyiv` | пояс для часу в сповіщеннях і для денного ліміту |
+| `Notifications:TimeZone` | `Europe/Kyiv` | пояс для часу в сповіщеннях, денного ліміту, доби табеля й фотозвітів |
 | `Notifications:DeviceStaleDays` | 30 | телефон, який стільки мовчить, push більше не отримує |
 | `Sync:JournalRetentionDays` | 62 | скільки днів зберігати журнал змін для телефонів |
 
