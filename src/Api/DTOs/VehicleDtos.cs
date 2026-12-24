@@ -75,13 +75,15 @@ namespace Api.DTOs
     }
 
     /// <summary>Картка для пошуку за номером: номер + фото, по якому тицяє водій.</summary>
+    /// <param name="Mark"><c>service</c>, <c>repair</c>, <c>written_off</c> або <c>null</c>.</param>
     public record VehicleSearchResultDto(
         Guid Id,
         string? PlateNumber,
         string? Vin,
         Guid? VehicleCategoryId,
         Guid VehicleModelId,
-        Guid? PhotoId);
+        Guid? PhotoId,
+        string? Mark = null);
 
     public record CreateVehicleDto(
         Guid VehicleCategoryId,

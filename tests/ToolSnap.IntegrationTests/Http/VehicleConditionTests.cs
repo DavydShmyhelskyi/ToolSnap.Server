@@ -94,6 +94,10 @@ public class VehicleConditionTests(ApiFactory factory)
         Assert.Contains("списано", byWorker.Error);
         Assert.Equal(HttpStatusCode.Conflict, byAdmin.StatusCode);
         Assert.Equal("written_off", await MarkAsync(site));
+        // Панель попереджає ще до закріплення: позначка є і в пошуку за номером.
+        var found = await (await site.Company.Client.GetAsync("vehicles/search?plate=BM"))
+            .ReadAsync<List<VehicleSearchResultDto>>();
+        Assert.Equal("written_off", found.Single(v => v.Id == site.Vehicle).Mark);
     }
 
     [Fact]

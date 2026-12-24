@@ -4,6 +4,7 @@ using Api.Modules;
 using Api.Modules.Errors;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Vehicles.Commands;
+using Domain.Models;
 using Domain.Models.Vehicles;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -69,7 +70,7 @@ namespace Api.Controllers
                     vehicle.Vin,
                     vehicle.Model?.VehicleCategoryId.Value,
                     vehicle.VehicleModelId.Value,
-                    photos.FirstOrDefault()?.Id.Value));
+                    photos.FirstOrDefault()?.Id.Value, SystemEntries.VehicleMarkCode(vehicle.Status?.Title)));
             }
 
             return Ok(result);

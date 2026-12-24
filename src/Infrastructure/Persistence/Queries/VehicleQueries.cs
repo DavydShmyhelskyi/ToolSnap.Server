@@ -10,6 +10,7 @@ namespace Infrastructure.Persistence.Queries
         // Модель тягнемо завжди: категорія й бренд техніки читаються через неї.
         private IQueryable<Vehicle> Vehicles =>
             context.Vehicles
+                .Include(v => v.Status)
                 .Include(v => v.Model)
                     .ThenInclude(m => m!.Category)
                 .Include(v => v.Model)
