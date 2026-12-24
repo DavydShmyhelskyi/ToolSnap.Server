@@ -4,11 +4,8 @@ using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Application.Common.Settings;
 using Application.Common.Persistence;
-<<<<<<< HEAD
 using Domain.Models.Modules;
-=======
 using Domain.Models.Roles;
->>>>>>> origin/master
 using Domain.Models.Sync;
 using Domain.Models.Users;
 using FluentValidation;
