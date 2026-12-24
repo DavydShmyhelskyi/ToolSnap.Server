@@ -98,9 +98,11 @@ jobs:
       - name: Сервер в інтернеті, копія й відновлення
         run: |
           mkdir -p panel && echo "панель" > panel/index.html
-          printf '%s\n' COMPOSE_FILE=docker-compose.yml:docker-compose.hosting.yml TOOLSNAP_DOMAIN=toolsnap.localhost >> .env
+          # 80 і 443 на машині GitHub бувають зайняті.
+          printf '%s\n' COMPOSE_FILE=docker-compose.yml:docker-compose.hosting.yml TOOLSNAP_DOMAIN=toolsnap.localhost \
+            HTTP_PORT=18080 HTTPS_PORT=18443 >> .env
           docker compose up -d --no-build
-          get() { curl -fsSk --resolve toolsnap.localhost:443:127.0.0.1 "https://toolsnap.localhost$1"; }
+          get() { curl -fsSk --resolve toolsnap.localhost:18443:127.0.0.1 "https://toolsnap.localhost:18443$1"; }
           for i in $(seq 30); do get /api/health/ready && break; sleep 2; done
           get / | grep -q "панель"
           for i in $(seq 45); do docker compose logs backup | grep -q "готова й перевірена" && break; sleep 2; done
