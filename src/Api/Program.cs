@@ -13,6 +13,7 @@ if (await HealthModule.TryRunHealthProbeAsync(args) is { } probe)
     return probe;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddApiLogging();
 
 // Services
 builder.Services.SetupServices(builder.Configuration);
@@ -87,7 +88,10 @@ if (app.Environment.IsDevelopment())
 // DB init
 await app.InitialiseDatabaseAsync();
 
-// Числа й дати не залежать від локалі сервера (має стояти першим у конвеєрі)
+// Номер запиту має отримати кожна відповідь, тому перед усім іншим.
+app.UseRequestLogging();
+
+// Числа й дати не залежать від локалі сервера
 app.UseInvariantCulture();
 app.UseResponseTransport();
 
@@ -110,7 +114,7 @@ app.UseCors(policy =>
 
     policy.AllowAnyMethod()
         .AllowAnyHeader()
-        .WithExposedHeaders("Content-Range", "Content-Type");
+        .WithExposedHeaders("Content-Range", "Content-Type", RequestLogging.Header);
 });
 
 app.UseRateLimiter();
