@@ -65,3 +65,4 @@
 # Скрипти для контейнерів Linux: лише LF, інакше sh їх не виконає
 *.sh text eol=lf
 deploy/** text eol=lf
+docs/openapi.json text eol=lf linguist-generated=true
