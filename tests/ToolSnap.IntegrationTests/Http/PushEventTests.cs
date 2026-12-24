@@ -83,8 +83,7 @@ public class PushEventTests(ApiFactory factory)
         var client = site.Company.Client;
         var category = (await (await client.GetAsync("vehicle-categories")).ReadAsync<List<JsonElement>>())
             .First(c => c.GetProperty("title").GetString() == "бетонозмішувач").GetProperty("id").GetGuid();
-        var status = (await (await client.GetAsync("vehicle-statuses")).ReadAsync<List<JsonElement>>())[0]
-            .GetProperty("id").GetGuid();
+        var status = await IdOfAsync(client, "vehicle-statuses", "в роботі");
         var plate = $"BM{Random.Shared.Next(1000, 9999)}XX";
         var vehicle = await CreatedIdAsync(client, "vehicles", new CreateVehicleDto(
             category, status, null, null, plate, null, 2020, 100m));
