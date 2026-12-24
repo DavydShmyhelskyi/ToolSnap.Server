@@ -98,6 +98,7 @@ PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admi
 | [security.md](docs/security.md) | ключі, вхід, обмеження, хостинг |
 | [adr/](docs/adr/README.md) | архітектурні рішення: чому саме так і якою ціною |
 | [runbook.md](docs/runbook.md) | робочий сервер: перевірка, копія, відкат релізу |
+| [testing.md](docs/testing.md) | які є тести й mutation testing |
 | [slo.md](docs/slo.md) | цілі надійності, бюджет помилок, DORA |
 
 Як це запускається:
