@@ -11,6 +11,7 @@ public static class PhotoForDetectionErrorFactory
             StatusCode = error switch
             {
                 PhotoSessionNotFoundForPhotoException => StatusCodes.Status404NotFound,
+                PhotosLockedException => StatusCodes.Status409Conflict,
                 TooManySessionPhotosException => StatusCodes.Status400BadRequest,
                 PhotoForDetectionNotFoundException => StatusCodes.Status404NotFound,
                 UnhandledPhotoForDetectionException => StatusCodes.Status500InternalServerError,

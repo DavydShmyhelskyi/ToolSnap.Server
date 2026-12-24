@@ -43,8 +43,11 @@ namespace Domain.Models.Files
             string? contentType,
             long sizeBytes)
         {
-            if (string.IsNullOrWhiteSpace(originalName))
-                throw new ArgumentException("OriginalName is required.", nameof(originalName));
+            // Назву й тип повідомляє клієнт. Через незвичні значення фото не відхиляємо: дія з черги телефона повторювалася б
+            // без кінця. Межі — як у стовпців таблиці files.
+            originalName = string.IsNullOrWhiteSpace(originalName) ? "file"
+                : originalName.Length > 500 ? originalName[^500..] : originalName;
+            contentType = contentType?.Length > 255 ? null : contentType;
 
             var id = StoredFileId.New();
             // Розширення задає клієнт: довге чи незвичне в назву на диску не беремо.

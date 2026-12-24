@@ -72,6 +72,9 @@ public class DamageReportsController(
     {
         var report = await context.DamageReports.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (report is null || (!User.IsPrivileged() && report.ReportedByUserId != Actor)) return NotFound();
+        // Рахунок можна додати й після рішення, а замінити той, за яким уже вирішили, — лише адміністрації.
+        if (report is { InvoiceFileId: not null, DecidedAt: not null } && !User.IsPrivileged())
+            return Conflict("За цими фото вже є дія чи рішення: змінити або додати не можна.");
         if (request.File is not { Length: > 0 } upload
             || upload.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
             return BadRequest("Додайте фото рахунку.");

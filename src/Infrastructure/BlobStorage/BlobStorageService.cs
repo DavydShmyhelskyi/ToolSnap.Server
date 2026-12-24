@@ -8,6 +8,27 @@ public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
 {
     private readonly string _rootPath = string.IsNullOrWhiteSpace(settings.Root) ? "uploads" : settings.Root;
 
+    private List<string>? _tracked;
+
+    public IUploads Track() => new Uploads(this);
+
+    private sealed class Uploads : IUploads
+    {
+        private readonly LocalFileStorage _storage;
+        private readonly List<string> _files = [];
+
+        public Uploads(LocalFileStorage storage) => (_storage, storage._tracked) = (storage, _files);
+
+        public void Keep() => _files.Clear();
+
+        public async ValueTask DisposeAsync()
+        {
+            _storage._tracked = null;
+            foreach (var file in _files)
+                await _storage.DeleteAsync(file, CancellationToken.None);
+        }
+    }
+
     public async Task<Unit> UploadAsync(Stream stream, string fileFullPath, CancellationToken cancellationToken)
     {
         var fullPath = Path.Combine(_rootPath, fileFullPath);
@@ -16,6 +37,7 @@ public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
         if (!Directory.Exists(directory))
             Directory.CreateDirectory(directory!);
 
+        _tracked?.Add(fileFullPath);
         using var fileStream = new FileStream(fullPath, FileMode.Create);
         await stream.CopyToAsync(fileStream, cancellationToken);
 

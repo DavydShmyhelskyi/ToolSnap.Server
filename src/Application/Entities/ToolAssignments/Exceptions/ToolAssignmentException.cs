@@ -50,6 +50,9 @@ namespace Application.Entities.ToolAssignments.Exceptions
     public class UserNotFoundForToolAssignmentException(UserId userId)
         : ToolAssignmentException(ToolAssignmentId.Empty(), $"User with id '{userId}' was not found.");
 
+    public class PhotosLockedException(ToolAssignmentId id)
+        : ToolAssignmentException(id, "За цими фото вже є дія чи рішення: змінити або додати не можна.");
+
     public class ToolAssignmentNotDamagedException(ToolAssignmentId id)
         : ToolAssignmentException(id, $"Tool assignment '{id}' is not marked as damaged, so a damage photo cannot be attached.");
 

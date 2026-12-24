@@ -339,6 +339,63 @@ public class SyncTests(ApiFactory factory)
         Assert.Empty(response.Changed.FuelLogs);
     }
 
+    /// <summary>Файли на диску, про які база не знає.</summary>
+    private async Task<HashSet<string>> OrphansAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var known = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Files.IgnoreQueryFilters()
+            .Select(f => f.StorageKey).ToListAsync();
+        return Directory.EnumerateFiles("uploads", "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath("uploads", f).Replace('\\', '/')).Except(known).ToHashSet();
+    }
+
+    [Fact]
+    public async Task A_refused_action_leaves_only_the_photo_the_administrator_sees()
+    {
+        var site = await NewSiteAsync();
+        var before = await OrphansAsync();
+
+        var response = await SyncAsync(site.Company.Client, actions: Action(SyncActionTypes.TransferAccept,
+            new SyncActionData { TransferId = Guid.NewGuid() }, files: [File(SyncFile.Photo), File("damage")]));
+
+        Assert.Equal("rejected", Assert.Single(response.Results).Status);
+        Assert.Empty((await OrphansAsync()).Except(before));
+        Assert.True(Assert.Single(await (await site.Company.Client.GetAsync("sync/problems"))
+            .ReadAsync<List<SyncProblemDto>>()).HasFile);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("дуже довга назва")]
+    public async Task An_unusual_file_name_does_not_hold_the_queue(string? name)
+    {
+        var site = await NewSiteAsync();
+        if (name is not null) name = string.Concat(Enumerable.Repeat(name, 50)) + ".png";
+
+        var response = await SyncAsync(site.Company.Client, actions: Action(SyncActionTypes.ToolTake,
+            new SyncActionData { ToolId = site.Tool, LocationId = site.Location },
+            files: File(SyncFile.Photo) with { Name = name! }));
+
+        Assert.Equal("applied", Assert.Single(response.Results).Status);
+    }
+
+    [Fact]
+    public async Task One_broken_action_does_not_stop_the_review_of_the_others()
+    {
+        var site = await NewSiteAsync();
+        var (worker, _) = await site.Company.AddUserAsync("worker");
+        var auth = await (await factory.CreateClient().PostAsJsonAsync("auth/login",
+                new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password))).ReadAsync<AuthenticationResponseDto>();
+        (await site.Company.Client.PatchAsync($"users/{worker.Id}/deactivate", null)).EnsureSuccessStatusCode();
+
+        var review = await factory.CreateClient().PostAsJsonAsync("sync/review", new SyncReviewRequestDto(
+            auth.RefreshToken!, [Take(site), Action("tool\0take", new SyncActionData()), Take(site)]));
+
+        Assert.Equal(HttpStatusCode.NoContent, review.StatusCode);
+        Assert.Equal(2, (await (await site.Company.Client.GetAsync("sync/problems"))
+            .ReadAsync<List<SyncProblemDto>>()).Count);
+    }
+
     [Fact]
     public async Task Unsent_actions_of_a_disabled_device_go_to_review_and_are_not_done()
     {

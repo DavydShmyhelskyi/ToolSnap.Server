@@ -1,6 +1,7 @@
 using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Services;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.ToolAssignments.Exceptions;
 using Domain.Models.Files;
@@ -27,7 +28,8 @@ namespace Application.Entities.ToolAssignments.Commands
         IToolAssignmentQueries toolAssignmentQueries,
         IToolAssignmentsRepository repository,
         IStoredFileRepository fileRepository,
-        IFileStorage fileStorage)
+        IFileStorage fileStorage,
+        IDamageReports reports)
         : IRequestHandler<AttachToolAssignmentDamagePhotoCommand, Either<ToolAssignmentException, ToolAssignment>>
     {
         public async Task<Either<ToolAssignmentException, ToolAssignment>> Handle(
@@ -50,6 +52,9 @@ namespace Application.Entities.ToolAssignments.Commands
             // Фото має сенс лише для повернення, оформленого як пошкоджене.
             if (!entity.IsDamaged)
                 return new ToolAssignmentNotDamagedException(entity.Id);
+            // Фото, за яким уже вирішили, хто платить, замінити не можна.
+            if (entity.DamagePhotoFileId is not null && await reports.IsDecidedAsync(entity.Id.Value, cancellationToken))
+                return new PhotosLockedException(entity.Id);
 
             try
             {

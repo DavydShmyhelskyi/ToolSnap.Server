@@ -17,6 +17,9 @@ namespace Application.Entities.PhotoForDetections.Exceptions
         public PhotoSessionId PhotoSessionId { get; } = photoSessionId;
     }
 
+    public class PhotosLockedException()
+        : PhotoForDetectionException(PhotoForDetectionId.Empty(), "За цими фото вже є дія чи рішення: змінити або додати не можна.");
+
     public class TooManySessionPhotosException()
         : PhotoForDetectionException(PhotoForDetectionId.Empty(), "У сесії забагато фото: не більше 20.");
 

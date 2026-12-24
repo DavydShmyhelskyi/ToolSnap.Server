@@ -16,6 +16,8 @@ public sealed class LiabilityReviewTests : DbTestBase
 {
     private sealed class MemoryStorage : IFileStorage
     {
+        public IUploads Track() => throw new NotSupportedException();
+
         public Dictionary<string, byte[]> Files { get; } = [];
 
         public async Task<Unit> UploadAsync(Stream stream, string fileFullPath, CancellationToken cancellationToken)

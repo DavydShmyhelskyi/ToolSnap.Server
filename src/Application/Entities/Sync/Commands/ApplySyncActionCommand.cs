@@ -82,6 +82,7 @@ public class ApplySyncActionCommandHandler(
             // Прочитане для попередньої дії пакета могло застаріти.
             dbContext.ClearTracked();
             using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+            await using var uploads = fileStorage.Track();
             try
             {
                 await dbContext.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
@@ -95,6 +96,7 @@ public class ApplySyncActionCommandHandler(
                             resultId: outcome.ResultId),
                         cancellationToken);
                     transaction.Commit();
+                    uploads.Keep();
                     return new SyncActionResult(action.Id, SyncStatuses.Applied);
                 }
 
@@ -212,7 +214,9 @@ public class ApplySyncActionCommandHandler(
     {
         var record = SyncAction.New(action.Id, userId, action.Type, occurredAt, SyncStatuses.Rejected,
             error, await executor.DescribeAsync(action, cancellationToken));
-        await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
+        // Далі відмова записується вже без фото: слід лишається, а диск не заповнити.
+        if (await actions.CountWithFilesAsync(userId, cancellationToken) < SyncFiles.MaxPerUser)
+            await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
         await actions.AddAsync(record, cancellationToken);
     }
 

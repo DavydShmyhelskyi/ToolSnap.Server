@@ -34,6 +34,8 @@ public sealed class DamagedReturnTests : DbTestBase
 
     private sealed class MemoryStorage : IFileStorage
     {
+        public IUploads Track() => throw new NotSupportedException();
+
         public Dictionary<string, byte[]> Files { get; } = [];
 
         public async Task<Unit> UploadAsync(Stream stream, string fileFullPath, CancellationToken cancellationToken)
@@ -68,7 +70,8 @@ public sealed class DamagedReturnTests : DbTestBase
         new ToolAssignmentQueries(Context),
         new ToolAssignmentsRepository(Context),
         new StoredFileRepository(Context),
-        storage);
+        storage,
+        new Infrastructure.Services.DamageReportService(Context, null!, null!));
 
     [Fact]
     public async Task BatchReturn_MarksDamagedItem_AndLeavesItForAdminReview()

@@ -7,6 +7,9 @@ namespace Application.Entities.Sync;
 
 public static class SyncFiles
 {
+    /// <summary>Скільки фото непринятих дій одного працівника зберігаємо.</summary>
+    public const int MaxPerUser = 200;
+
     /// <summary>Фото непринятої дії лишається, щоб адміністратор бачив, що сталося.</summary>
     public static async Task AttachAsync(
         SyncAction record,
