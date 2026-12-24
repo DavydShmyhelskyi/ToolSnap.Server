@@ -6,10 +6,10 @@ namespace Api.Security
     /// <summary>Усі правила доступу за ролями в одному місці.</summary>
     public static class Policies
     {
-        /// <summary>Керування компанією: замовник або адміністратор.</summary>
+        /// <summary>Керування компанією: власник компанії або адміністратор.</summary>
         public const string CompanyAdmin = nameof(CompanyAdmin);
 
-        /// <summary>Лише замовник (оплата підписки).</summary>
+        /// <summary>Лише власник компанії (оплата підписки).</summary>
         public const string CompanyOwner = nameof(CompanyOwner);
 
         /// <summary>

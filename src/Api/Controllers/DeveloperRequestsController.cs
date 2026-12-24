@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
-/// <summary>«Запит розробнику» від замовника й адміністраторів; обидва бачать усі запити компанії.</summary>
+/// <summary>«Запит розробнику» від власника компанії й адміністраторів; обидва бачать усі запити компанії.</summary>
 [ApiController]
 [Api.Security.NotInShowcase]
 [Route("developer-requests")]

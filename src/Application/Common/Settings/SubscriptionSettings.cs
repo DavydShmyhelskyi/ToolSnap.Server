@@ -29,7 +29,7 @@ public class SubscriptionSettings
     public decimal PriceQuarter { get; init; } = 800;
     public decimal PriceYear { get; init; } = 3000;
 
-    /// <summary>Адреса панелі адміністратора, яку показуємо замовнику після оплати.</summary>
+    /// <summary>Адреса панелі адміністратора, яку показуємо власнику компанії після оплати.</summary>
     public string AdminPanelUrl { get; init; } = string.Empty;
 
     /// <summary>

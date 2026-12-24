@@ -22,12 +22,12 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 - **Стиснення:** `Accept-Encoding: br` або `gzip`. Відповіді з токенами, кодами й паролями не стискаються.
 - **Довідники** мають `ETag`: із `If-None-Match` незмінений довідник відповідає `304` без тіла.
 - **Телефон** працює через `POST /sync` ([offline.md](offline.md)). Час — ISO 8601 в UTC, дробова частина — через крапку.
-- **Додаткові заголовки** — лише для розробника застосунку: `X-Developer-Company` (доступ, який дав замовник) і
+- **Додаткові заголовки** — лише для розробника застосунку: `X-Developer-Company` (доступ, який дав власник компанії) і
   `X-Showcase-User` ([showcase.md](showcase.md)).
 
 ## Хто що може викликати
 
-«Будь-хто» — будь-який працівник зі своєю сесією; чужі особисті дані він не бачить. «Адміністрація» — замовник і адміністратор.
+«Будь-хто» — будь-який працівник зі своєю сесією; чужі особисті дані він не бачить. «Адміністрація» — власник компанії і адміністратор.
 «Довідники» — вони ж і розробник: кожен змінює лише свої записи. Розробник без наданого доступу бачить тільки власні маршрути й довідники.
 Таблицю звіряє з сервером тест `RouteAccessTests`.
 
@@ -60,7 +60,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | POST | `/auth/admin-login/request` | без входу |
 | POST | `/auth/admin-login/{id}/approve` | адміністрація |
 | POST | `/auth/admin-login/{id}/deny` | адміністрація |
-| PUT | `/auth/company-language` | замовник |
+| PUT | `/auth/company-language` | власник компанії |
 | POST | `/auth/login` | без входу |
 | GET | `/auth/preferences` | будь-хто |
 | PUT | `/auth/preferences` | будь-хто |
@@ -139,10 +139,10 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 
 | Метод | Маршрут | Хто |
 |---|---|---|
-| GET | `/developer-access` | замовник |
-| POST | `/developer-access` | замовник |
-| GET | `/developer-access/tree` | замовник |
-| DELETE | `/developer-access/{id}` | замовник |
+| GET | `/developer-access` | власник компанії |
+| POST | `/developer-access` | власник компанії |
+| GET | `/developer-access/tree` | власник компанії |
+| DELETE | `/developer-access/{id}` | власник компанії |
 
 ### developer-requests
 
@@ -236,7 +236,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | Метод | Маршрут | Хто |
 |---|---|---|
 | GET | `/modules` | будь-хто |
-| PUT | `/modules/{module}` | замовник |
+| PUT | `/modules/{module}` | власник компанії |
 
 ### overdue-report
 
@@ -329,7 +329,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | Метод | Маршрут | Хто |
 |---|---|---|
 | GET | `/subscription` | будь-хто |
-| POST | `/subscription/pay` | замовник |
+| POST | `/subscription/pay` | власник компанії |
 
 ### sync
 

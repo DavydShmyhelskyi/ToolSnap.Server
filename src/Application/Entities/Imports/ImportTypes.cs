@@ -144,7 +144,7 @@ internal sealed class WorkersImport(
             new ImportColumn("username", "Логін", true, ColumnKinds.Text, "ivanenko.p",
                 "Унікальний у всій системі: латиниця, цифри, крапка, дефіс, підкреслення; від 3 до 32 символів."),
             new ImportColumn("role", "Роль", false, ColumnKinds.Choice, WorkerRole,
-                "«працівник» (якщо не вказано) або «адміністратор» (його призначає лише замовник).",
+                "«працівник» (якщо не вказано) або «адміністратор» (його призначає лише власник компанії).",
                 [WorkerRole, AdminRole]),
             new ImportColumn("phone", "Телефон", false, ColumnKinds.Text, "+380501234567", "У форматі +380… або 0…"),
             new ImportColumn("email", "Пошта", false, ColumnKinds.Text, "ivanenko@example.com", "Необов'язково."),

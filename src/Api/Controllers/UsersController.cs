@@ -214,7 +214,7 @@ namespace Api.Controllers
             [FromBody] ChangePasswordDto request,
             CancellationToken cancellationToken)
         {
-            // Чужий пароль скидають окремою дією; тут адміністратор міг би підбирати пароль замовника.
+            // Чужий пароль скидають окремою дією; тут адміністратор міг би підбирати пароль власника компанії.
             if (User.GetUserId() != id) return RequireSelfAttribute.Forbidden();
 
             var command = new ChangeUserPasswordCommand

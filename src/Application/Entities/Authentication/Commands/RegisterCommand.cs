@@ -43,7 +43,7 @@ namespace Application.Entities.Authentication.Commands
             if (existingUser.IsSome)
                 return new EmailAlreadyExistsException(request.Email);
 
-            // Роль не приймається від клієнта: той, хто реєструється, — замовник
+            // Роль не приймається від клієнта: той, хто реєструється, — власник компанії
             // (власник) нової компанії.
             var ownerRole = await rolesQueries.GetByTitleAsync(RoleNames.Owner, cancellationToken);
             if (ownerRole.IsNone)

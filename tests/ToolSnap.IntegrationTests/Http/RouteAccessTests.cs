@@ -16,7 +16,7 @@ namespace ToolSnap.IntegrationTests.Http;
 [Collection(ApiCollection.Name)]
 public partial class RouteAccessTests(ApiFactory factory)
 {
-    private const string Anonymous = "без входу", Anyone = "будь-хто", Admin = "адміністрація", Owner = "замовник",
+    private const string Anonymous = "без входу", Anyone = "будь-хто", Admin = "адміністрація", Owner = "власник компанії",
         Dictionary = "довідники", Developer = "розробник";
 
     private sealed record Route(string Method, string Path, string Access);
@@ -76,7 +76,7 @@ public partial class RouteAccessTests(ApiFactory factory)
             ("без токена", factory.CreateClient(), []),
             ("працівник", worker, [Anyone]),
             ("адміністратор", admin, [Anyone, Admin, Dictionary]),
-            ("замовник", company.Client, [Anyone, Admin, Dictionary, Owner]),
+            ("власник компанії", company.Client, [Anyone, Admin, Dictionary, Owner]),
             ("розробник", developer, [Developer, Dictionary])
         };
 
@@ -88,7 +88,7 @@ public partial class RouteAccessTests(ApiFactory factory)
                 if (allowed.Contains(route.Access) && route.Method != "GET") continue;
                 // Чого розробник не бачить серед відкритих кожному маршрутів, перевіряє DeveloperAccessTests.
                 if (name == "розробник" && route.Access == Anyone) continue;
-                // Чужу зміну пошти не бачить ніхто, навіть замовник; свою перевіряє EmailChangeTests.
+                // Чужу зміну пошти не бачить ніхто, навіть власник компанії; свою перевіряє EmailChangeTests.
                 if (route.Path == "users/{id}/email-change") continue;
 
                 var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(route.Method),

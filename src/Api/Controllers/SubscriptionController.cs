@@ -33,7 +33,7 @@ namespace Api.Controllers
                 settings,
                 await modules.EnabledAsync(tenant.CompanyId, cancellationToken)));
 
-        /// <summary>Оплата періоду. Лише замовник; суму визначає сервер.</summary>
+        /// <summary>Оплата періоду. Лише власник компанії; суму визначає сервер.</summary>
         [Api.Security.NotInShowcase]
         [HttpPost("pay")]
         [Authorize(Policy = Policies.CompanyOwner)]

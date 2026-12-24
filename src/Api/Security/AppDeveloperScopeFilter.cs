@@ -32,7 +32,7 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
         // Імпорт дозволяють за видом файлу, а він — значення маршруту, а не частина шаблону.
         if (template.StartsWith("import/{type}/", StringComparison.Ordinal))
             template = template.Replace("{type}", context.RouteData.Values["type"]?.ToString());
-        // У вибраній компанії — лише видане її замовником; власні маршрути розробника тоді не діють.
+        // У вибраній компанії — лише видане її власником компанії; власні маршрути розробника тоді не діють.
         if (context.HttpContext.DeveloperGrant() is { } access)
         {
             if (DeveloperPermissions.Allows(access.Permissions, context.HttpContext.Request.Method, template)) return;

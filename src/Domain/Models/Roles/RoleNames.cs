@@ -3,7 +3,7 @@ namespace Domain.Models.Roles
     /// <summary>Системні ролі, на які спирається код. Їх не можна перейменувати чи видалити.</summary>
     public static class RoleNames
     {
-        /// <summary>Замовник: той, хто зареєстрував компанію.</summary>
+        /// <summary>Власник компанії: той, хто зареєстрував компанію.</summary>
         public const string Owner = "owner";
         public const string Admin = "admin";
         public const string Worker = "worker";
