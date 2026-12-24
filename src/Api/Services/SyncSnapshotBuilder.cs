@@ -15,7 +15,9 @@ namespace Api.Services
         IRentalQueries rentals, IModuleAccess modules, ICurrentTenant tenant)
     {
         /// <param name="userId">Чий це телефон.</param>
-        /// <param name="seesPlaces">Чи показувати, де колеги: лише адміністрації, працівникові — ні.</param>
+        /// <param name="seesPlaces">
+        /// Адміністрація: бачить, де колеги, і повні дані оренди; працівникові — ні того, ні того.
+        /// </param>
         /// <param name="changes">Що змінилося; <c>null</c> — потрібен повний набір.</param>
         /// <param name="ct">Скасування.</param>
         public async Task<(SyncSectionsDto Changed, Dictionary<string, IReadOnlyList<Guid>> Deleted)> BuildAsync(
@@ -104,7 +106,7 @@ namespace Api.Services
                 Rentals = await Section(SyncSectionNames.Rentals,
                     // Вимкнений модуль для телефона порожній, як і його маршрути.
                     async ids => await modules.IsEnabledAsync(tenant.CompanyId, ModuleNames.ToolRental, ct)
-                        ? Map(await rentals.OpenAsync(ids, ct), r => RentalDto.FromDomain(r, withContacts: false))
+                        ? Map(await rentals.OpenAsync(ids, ct), r => SyncRentalDto.ForViewer(r, seesPlaces))
                         : [],
                     x => x.Id)
             };
