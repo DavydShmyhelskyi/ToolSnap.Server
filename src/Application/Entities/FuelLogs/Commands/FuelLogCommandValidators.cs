@@ -8,6 +8,7 @@ namespace Application.Entities.FuelLogs.Commands
         {
             RuleFor(x => x.VehicleId).NotEmpty();
             RuleFor(x => x.UserId).NotEmpty();
+            RuleFor(x => x.FuelKind).IsInEnum().WithMessage("Невідомий вид пального.");
             RuleFor(x => x.Liters).GreaterThan(0);
             RuleFor(x => x.Amount).GreaterThanOrEqualTo(0);
             RuleFor(x => x.OriginalName).NotEmpty().WithMessage("Потрібне фото чека.");

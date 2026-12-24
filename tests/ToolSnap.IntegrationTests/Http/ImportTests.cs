@@ -80,6 +80,20 @@ public class ImportTests(ApiFactory factory)
         Assert.Equal(("Петро Другий", phone), (user.FullName, user.Phone));
     }
 
+    [Fact]
+    public async Task Updating_workers_without_a_role_column_keeps_the_role()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (admin, _) = await company.AddUserAsync("admin");
+
+        var result = await ResultAsync(await PostAsync(company.Client, "workers", "commit", "update", Hash(),
+            Row(2, ("fullName", "Новий Адмін"), ("username", admin.Username))));
+
+        Assert.Equal((0, 1), (result.Errors.Count, result.Updated));
+        var user = (await (await company.Client.GetAsync("users")).ReadAsync<List<UserDto>>()).Single(u => u.Id == admin.Id);
+        Assert.Equal(("Новий Адмін", admin.RoleId), (user.FullName, user.RoleId));
+    }
+
     [Theory]
     [InlineData("skip")]
     [InlineData("update")]

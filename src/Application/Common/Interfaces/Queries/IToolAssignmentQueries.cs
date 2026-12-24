@@ -24,6 +24,8 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<ToolAssignment>> GetNotReturnedByUserAsync(UserId userId, CancellationToken cancellationToken);
         Task<IReadOnlyList<ToolAssignment>> GetAllByToolAsync(ToolId toolId, CancellationToken cancellationToken);
         Task<Option<ToolAssignment>> GetActiveByToolAsync(ToolId toolId, CancellationToken cancellationToken);
+        /// <summary>Коли інструмент повернули востаннє; скасовані видачі не рахуються.</summary>
+        Task<DateTime?> LastReturnedAtAsync(ToolId toolId, CancellationToken cancellationToken);
         Task<Option<ToolAssignment>> GetLastByToolAsync(ToolId toolId, CancellationToken cancellationToken);
         /// <summary>Останнє призначення кожного інструмента — з нього видно, де інструмент зараз.</summary>
         Task<IReadOnlyList<ToolAssignment>> GetLatestPerToolAsync(CancellationToken cancellationToken);

@@ -56,6 +56,11 @@ namespace Infrastructure.Persistence.Queries
         public async Task<Option<VehicleAssignment>> GetAssignmentByIdAsync(VehicleAssignmentId id, CancellationToken cancellationToken)
             => ToOption(await Assignments.FirstOrDefaultAsync(a => a.Id == id, cancellationToken));
 
+        public Task<DateTime?> LastReturnedAtAsync(VehicleId vehicleId, CancellationToken cancellationToken) =>
+            context.VehicleAssignments
+                .Where(a => a.VehicleId == vehicleId)
+                .MaxAsync(a => a.ReturnedAt, cancellationToken);
+
         public async Task<Option<VehicleAssignment>> GetActiveAssignmentAsync(VehicleId vehicleId, CancellationToken cancellationToken)
             => ToOption(await Assignments.FirstOrDefaultAsync(
                 a => a.VehicleId == vehicleId && a.ReturnedAt == null, cancellationToken));

@@ -42,6 +42,7 @@ namespace Application.Entities.ToolAssignments.Commands
         ILocationsQueries locationsQueries,
         IRentalQueries rentalQueries,
         IToolStatusQueries toolStatuses,
+        IToolAssignmentQueries assignments,
         IActionEvidence evidence)
         : IRequestHandler<CreateToolAssignmentCommand, Either<ToolAssignmentException, ToolAssignment>>
     {
@@ -97,6 +98,11 @@ namespace Application.Entities.ToolAssignments.Commands
             try
             {
                 var now = request.At ?? DateTime.UtcNow;
+                // Годинник телефона може відставати, але взяти раніше, ніж повернув попередній, не можна: за порядком
+                // видач визначають, хто відповідає за пошкодження.
+                if (await assignments.LastReturnedAtAsync(new ToolId(request.ToolId), cancellationToken) is { } freeSince
+                    && now < freeSince)
+                    now = freeSince;
 
                 var newAssignment = ToolAssignment.New(
                     new DetectedToolId(request.TakenDetectedToolId),
