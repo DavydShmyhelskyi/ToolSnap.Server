@@ -2,6 +2,13 @@
 
 Повний опис полів — Swagger UI (`/swagger`, лише в середовищі `Development`). Тут — домовленості й права.
 
+Машинний опис усіх маршрутів і форм даних — [openapi.json](openapi.json). З ним панель і застосунок звіряють свої
+підроблені відповіді в тестах. Після зміни маршруту чи DTO оновіть файл, інакше `ApiSchemaTests` не пройде:
+
+```bash
+UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
+```
+
 ## Домовленості
 
 - **Вхід.** `POST /auth/login` повертає токен доступу; далі `Authorization: Bearer …`. Токен оновлює `POST /auth/refresh`: застосунок
