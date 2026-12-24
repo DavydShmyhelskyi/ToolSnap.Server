@@ -67,6 +67,21 @@ public class PhotoUploadTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_photo_of_a_deleted_person_is_deleted_too()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var (worker, client) = await company.AddUserAsync("worker");
+        (await client.PostAsync("auth/profile/photo", Form(Png, "image/png", "a.png"))).EnsureSuccessStatusCode();
+        bool Kept() => Directory.EnumerateFiles("uploads", "*", SearchOption.AllDirectories)
+            .Any(f => f.Contains(worker.Id.ToString()));
+        Assert.True(Kept());
+
+        (await company.Client.DeleteAsync($"users/{worker.Id}")).EnsureSuccessStatusCode();
+
+        Assert.False(Kept());
+    }
+
+    [Fact]
     public async Task A_phone_action_with_a_fake_photo_is_refused()
     {
         var company = await TestCompany.RegisterAsync(factory);

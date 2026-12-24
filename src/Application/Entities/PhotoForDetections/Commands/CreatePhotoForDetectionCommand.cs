@@ -29,6 +29,9 @@ namespace Application.Entities.PhotoForDetections.Commands
     {
         public const int MaxPhotosPerSession = 20;
 
+        /// <summary>Телефон стискає фото до сотень кілобайтів, тож справжня сесія й близько стільки не займає.</summary>
+        public const long MaxBytesPerSession = 40 * 1024 * 1024;
+
         public async Task<Either<PhotoForDetectionException, PhotoForDetection>> Handle(
             CreatePhotoForDetectionCommand request,
             CancellationToken cancellationToken)
@@ -39,9 +42,14 @@ namespace Application.Entities.PhotoForDetections.Commands
             if (photoSession.IsNone)
                 return new PhotoSessionNotFoundForPhotoException(photoSessionId);
 
+            // За фото вже видано чи повернуто: докази після цього не доповнюють.
+            if (photoSession.Match(s => s.UsedAt is not null, () => false))
+                return new PhotosLockedException();
+
             // Усі фото сесії разом читаються в пам'ять і йдуть до ШІ.
-            if ((await photoQueries.GetByPhotoSessionIdAsync(photoSessionId, cancellationToken)).Count
-                >= MaxPhotosPerSession)
+            var photos = await photoQueries.GetByPhotoSessionIdAsync(photoSessionId, cancellationToken);
+            if (photos.Count >= MaxPhotosPerSession
+                || photos.Sum(p => p.File?.SizeBytes ?? 0) + request.FileStream.Length > MaxBytesPerSession)
                 return new TooManySessionPhotosException();
 
             return await CreateAndUpload(request, photoSessionId, cancellationToken);

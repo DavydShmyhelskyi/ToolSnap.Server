@@ -59,7 +59,10 @@ namespace Api.DTOs
                     ? "Підходять лише фото та PDF."
                     : ImageFiles.Check(head, content.Length));
 
-            return (new SyncFile(source.Kind ?? "", source.Name ?? "", type, content), null);
+            // Назва потрібна лише для показу: через неї дію працівника відхиляти не можна.
+            var name = string.IsNullOrWhiteSpace(source.Name) ? "photo" : source.Name;
+            if (name.Length > 200) name = name[^200..];
+            return (new SyncFile(source.Kind ?? "", name, type, content), null);
         }
     }
 

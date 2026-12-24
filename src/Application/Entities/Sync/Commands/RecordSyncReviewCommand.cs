@@ -4,6 +4,7 @@ using Application.Common.Interfaces.Repositories;
 using Application.Common;
 using Domain.Models.Sync;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Entities.Sync.Commands;
 
@@ -24,7 +25,9 @@ public class RecordSyncReviewCommandHandler(
     IStoredFileRepository fileRepository,
     IFileStorage fileStorage,
     ITenantControl tenant,
-    SyncActionExecutor executor)
+    SyncActionExecutor executor,
+    IApplicationDbContext dbContext,
+    ILogger<RecordSyncReviewCommandHandler> logger)
     : IRequestHandler<RecordSyncReviewCommand, bool>
 {
     /// <summary>Стільки ж, скільки діє позначка часу дії в синхронізації.</summary>
@@ -32,9 +35,6 @@ public class RecordSyncReviewCommandHandler(
 
     /// <summary>Більше від одного працівника на перегляд не приймаємо: справжня черга значно менша.</summary>
     private const int MaxPerUser = 1000;
-
-    /// <summary>Далі дія записується вже без фото: слід лишається, а диск не заповнити.</summary>
-    private const int MaxWithFiles = 200;
 
     public async Task<bool> Handle(RecordSyncReviewCommand request, CancellationToken cancellationToken)
     {
@@ -60,15 +60,32 @@ public class RecordSyncReviewCommandHandler(
             if (await actions.FindAsync(action.Id, cancellationToken) is not null)
                 continue;
 
-            var record = SyncAction.New(action.Id, user.Id, action.Type, action.OccurredAt.ToUniversalTime(),
-                SyncStatuses.Review, "Пристрій вимкнено до відправлення.",
-                await executor.DescribeAsync(action, cancellationToken));
-            record.CompanyId = user.CompanyId;
-            if (stored++ < MaxWithFiles)
-                await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
-            await actions.AddAsync(record, cancellationToken);
+            await using var uploads = fileStorage.Track();
+            try
+            {
+                await StoreAsync(action, user, stored++ < SyncFiles.MaxPerUser, cancellationToken);
+                uploads.Keep();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Зіпсована дія чи той самий запит двічі водночас: решту все одно записуємо.
+                dbContext.ClearTracked();
+                logger.LogWarning(ex, "Дію {ActionId} з вимкненого пристрою не записано.", action.Id);
+            }
         }
 
         return true;
+    }
+
+    private async Task StoreAsync(PhoneAction action, Domain.Models.Users.User user, bool withFile,
+        CancellationToken cancellationToken)
+    {
+        var record = SyncAction.New(action.Id, user.Id, action.Type, action.OccurredAt.ToUniversalTime(),
+            SyncStatuses.Review, "Пристрій вимкнено до відправлення.",
+            await executor.DescribeAsync(action, cancellationToken));
+        record.CompanyId = user.CompanyId;
+        if (withFile)
+            await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
+        await actions.AddAsync(record, cancellationToken);
     }
 }

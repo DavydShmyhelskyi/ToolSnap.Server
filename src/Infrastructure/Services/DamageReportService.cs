@@ -281,6 +281,9 @@ public class DamageReportService(
         return (own?.Id.Value, own?.UserId.Value);
     }
 
+    public Task<bool> IsDecidedAsync(Guid toolAssignmentId, CancellationToken cancellationToken) =>
+        context.DamageReports.AnyAsync(r => r.AssignmentId == toolAssignmentId && r.DecidedAt != null, cancellationToken);
+
     public async Task<bool> AcknowledgeAsync(Guid reportId, Guid userId, CancellationToken cancellationToken)
     {
         if (!await context.DamageReports.AnyAsync(r => r.Id == reportId, cancellationToken)) return false;

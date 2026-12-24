@@ -47,6 +47,9 @@ public interface IDamageReports
     Task<(DamageReport? Report, string? Refusal)> DecideAsync(
         Guid id, Guid adminId, DamageDecision decision, CancellationToken cancellationToken);
 
+    /// <summary>Чи ухвалено вже рішення за репортом про пошкодження цієї видачі.</summary>
+    Task<bool> IsDecidedAsync(Guid toolAssignmentId, CancellationToken cancellationToken);
+
     Task<bool> AcknowledgeAsync(Guid reportId, Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Адміністратор бачить усі; працівник — свої (подані ним чи на нього).</summary>

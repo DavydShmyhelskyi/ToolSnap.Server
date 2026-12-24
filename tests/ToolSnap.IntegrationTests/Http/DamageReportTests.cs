@@ -148,6 +148,29 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_worker_cannot_replace_the_evidence_after_the_decision()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+        async Task<HttpStatusCode> InvoiceAsync(HttpClient client)
+        {
+            var file = new ByteArrayContent(Convert.FromBase64String(Pixel));
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            return (await client.PostAsync($"damage-reports/{report.Id}/invoice",
+                new MultipartFormDataContent { { file, "File", "i.png" } })).StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await InvoiceAsync(site.WorkerClient));
+        Assert.Equal(HttpStatusCode.NoContent, await InvoiceAsync(site.WorkerClient));
+        (await DecideAsync(site, report.Id, new DamageDecision { Status = "closed", Payer = "worker", Amount = 500m })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Conflict, await InvoiceAsync(site.WorkerClient));
+        Assert.Equal(HttpStatusCode.NoContent, await InvoiceAsync(site.Company.Client));
+    }
+
+    [Fact]
     public async Task A_transfer_does_not_close_an_undecided_report_and_the_debt_stays_with_the_previous_holder()
     {
         var site = await SiteAsync();

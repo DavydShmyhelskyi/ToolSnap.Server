@@ -147,6 +147,31 @@ public class PhotoCheckTests(ApiFactory factory)
         Assert.Equal(paid, site.Gemini.Calls);
     }
 
+    [Fact]
+    public async Task Photos_cannot_be_added_once_they_were_used_or_weigh_too_much()
+    {
+        await using var site = await SiteAsync();
+        async Task<HttpStatusCode> AddAsync(Guid session, byte[] photo)
+        {
+            var file = new ByteArrayContent(photo);
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            return (await site.Phone.PostAsync("photos-for-detection", new MultipartFormDataContent
+            { { new StringContent(session.ToString()), "PhotoSessionId" }, { file, "File", "p.png" } })).StatusCode;
+        }
+
+        var take = await ActionAsync(site, SyncActionTypes.ToolTake, "ai");
+        await DoAsync(site, take);
+        Assert.Equal(HttpStatusCode.Conflict, await AddAsync(take.Data!.PhotoSessionId!.Value, Shot()));
+
+        var fresh = await CreatedIdAsync(site.Phone, "photo-sessions", new CreatePhotoSessionDto(
+            50, 30, await IdOfAsync(site.Phone, "action-types", "take")));
+        byte[] heavy = [.. Shot(), .. new byte[9 * 1024 * 1024]];
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(HttpStatusCode.Created, await AddAsync(fresh, heavy));
+        Assert.Equal(HttpStatusCode.BadRequest, await AddAsync(fresh, heavy));
+        Assert.Equal(HttpStatusCode.Created, await AddAsync(fresh, Shot()));
+    }
+
     /// <summary>Знімок, відмінний від інших: сервер дивиться лише на початок файлу.</summary>
     private static byte[] Shot(string? seed = null) =>
         [.. Png, .. seed is null ? Guid.NewGuid().ToByteArray() : System.Text.Encoding.UTF8.GetBytes(seed)];

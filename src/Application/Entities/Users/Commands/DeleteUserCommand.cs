@@ -18,7 +18,9 @@ namespace Application.Entities.Users.Commands
         IUsersQueries queries,
         IUsersRepository repository,
         IRolesQueries rolesQueries,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IStoredFileRepository fileRepository,
+        IFileStorage fileStorage)
         : IRequestHandler<DeleteUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -43,7 +45,15 @@ namespace Application.Entities.Users.Commands
 
             try
             {
-                return await repository.DeleteAsync(entity, cancellationToken);
+                var photo = entity.Photo;
+                var deleted = await repository.DeleteAsync(entity, cancellationToken);
+                if (photo is not null)
+                {
+                    await fileStorage.DeleteAsync(photo.StorageKey, cancellationToken);
+                    await fileRepository.DeleteAsync(photo, cancellationToken);
+                }
+
+                return deleted;
             }
             catch (Exception ex) when (ForeignKeyViolation.Is(ex))
             {
