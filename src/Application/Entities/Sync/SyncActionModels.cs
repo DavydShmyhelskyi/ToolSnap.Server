@@ -82,6 +82,15 @@ public record SyncActionData
     /// <summary>Інструмент вибрано вручну.</summary>
     public bool Manual { get; init; }
 
+    /// <summary>Інструмент визначено за QR-наліпкою.</summary>
+    public bool ViaQr { get; init; }
+
+    /// <summary>
+    /// Компанія вимкнула QR, а дія з ним ще прийшла з черги телефона: вона не губиться, але йде як вибір
+    /// вручну — з позначкою для адміністратора.
+    /// </summary>
+    public SyncActionData WithoutQr() => ViaQr ? this with { ViaQr = false, Manual = true } : this;
+
     /// <summary>Фото не пройшли перевірку якості після трьох спроб.</summary>
     public bool LowQuality { get; init; }
     public bool RedFlagged { get; init; }

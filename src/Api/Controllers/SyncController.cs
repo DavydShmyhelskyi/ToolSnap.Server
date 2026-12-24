@@ -8,6 +8,7 @@ using Application.Common.Interfaces.Services;
 using Application.Common.Settings;
 using Application.Entities.Sync;
 using Application.Entities.Sync.Commands;
+using Domain.Models.Modules;
 using Domain.Models.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -78,6 +79,9 @@ namespace Api.Controllers
                 .Select(r => DamageReportDto.ForViewer(r, me, User.IsPrivileged())).ToList();
             changed = changed with { DamageReports = reports };
             var contourSet = await ContoursController.SetAsync(context, cancellationToken);
+            // Вимкнені контури телефон не отримує; обов'язкові сторони фото діють і без рамки.
+            if (!await modules.IsEnabledAsync(tenant.CompanyId, ModuleNames.CameraContours, cancellationToken))
+                contourSet = contourSet with { Contours = [], Choices = [] };
 
             var company = tenant.CompanyId;
             var policy = await context.CompanyEditPolicies.AsNoTracking()
