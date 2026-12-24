@@ -102,7 +102,7 @@ public class ReviewAdminLoginCommandHandler(
     {
         if (currentUser.Id is not { } userId
             || currentUser.Role is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
-            return new AdminLoginForbiddenException("Підтверджувати вхід може лише замовник чи адміністратор.");
+            return new AdminLoginForbiddenException("Підтверджувати вхід може лише власник компанії чи адміністратор.");
 
         var now = DateTime.UtcNow;
         var request = await requests.FindAsync(command.RequestId, cancellationToken);
@@ -174,7 +174,7 @@ public class CompleteAdminLoginCommandHandler(
 
         var role = (await roles.GetByIdAsync(user.RoleId, cancellationToken)).MatchUnsafe(r => r.Title, () => null);
         if (role is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
-            return new AdminLoginForbiddenException("Панель лише для замовника, адміністратора й розробника застосунку.");
+            return new AdminLoginForbiddenException("Панель лише для власника компанії, адміністратора й розробника застосунку.");
 
         // Розробник застосунку — службова компанія без підписки (див. SubscriptionFilter).
         if (role != RoleNames.AppDeveloper

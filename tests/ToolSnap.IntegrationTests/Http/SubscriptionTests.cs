@@ -294,7 +294,7 @@ public class SubscriptionTests(ApiFactory factory)
                 x.Kind == "subscription" && x.UserId == new Domain.Models.Users.UserId(owner.Id));
         }
 
-        // У тестовій базі є й чужі компанії, тож рахуємо лише чергу цього замовника.
+        // У тестовій базі є й чужі компанії, тож рахуємо лише чергу цього власника компанії.
         await NewJob().RunAsync(CancellationToken.None, until.AddDays(-8));
         var tooEarly = await OwnersAsync();
         await NewJob().RunAsync(CancellationToken.None, until.AddDays(-6.5));
@@ -313,7 +313,7 @@ public class SubscriptionTests(ApiFactory factory)
         Assert.Equal(2, nextSlot);
         Assert.Equal(3, afterGrace);
 
-        // Сповіщення адресовані лише замовнику.
+        // Сповіщення адресовані лише власнику компанії.
         using var scope = host.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var items = await context.NotificationOutbox.AsNoTracking()

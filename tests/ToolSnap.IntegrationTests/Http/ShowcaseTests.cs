@@ -86,7 +86,7 @@ public class ShowcaseTests(ApiFactory factory)
                      ("rentals", 4), ("fuel-logs", 20)
                  })
             Assert.True(await CountAsync(showcase, list) >= least, list);
-        // У справжній компанії від цього нічого не з'явилося (замовник і розробник).
+        // У справжній компанії від цього нічого не з'явилося (власник компанії і розробник).
         Assert.Equal(0, await CountAsync(company.Client, "tools"));
         Assert.Equal(2, await CountAsync(company.Client, "users"));
         var profile = await (await showcase.GetAsync("auth/profile")).ReadAsync<JsonElement>();
@@ -195,7 +195,7 @@ public class ShowcaseTests(ApiFactory factory)
     [Fact]
     public async Task Access_to_a_company_and_the_showcase_do_not_mix()
     {
-        // Замовник дав розробнику доступ; у цій компанії теж є презентація (з попередньої версії).
+        // Власник компанії дав розробнику доступ; у цій компанії теж є презентація (з попередньої версії).
         var company = await TestCompany.RegisterAsync(factory);
         ShowcaseInfo old;
         using (var scope = factory.Services.CreateScope())
