@@ -62,6 +62,8 @@ public static class VehicleAssignmentErrorFactory
                 UserNotFoundForAssignmentException => StatusCodes.Status404NotFound,
                 LocationNotFoundForAssignmentException => StatusCodes.Status404NotFound,
                 VehicleAlreadyAssignedException => StatusCodes.Status409Conflict,
+                Application.Entities.VehicleAssignments.Exceptions.VehicleWrittenOffException
+                    => StatusCodes.Status409Conflict,
                 VehicleAssignmentAlreadyReturnedException => StatusCodes.Status409Conflict,
                 VehicleAssignmentEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleAssignmentException => StatusCodes.Status500InternalServerError,
@@ -83,6 +85,8 @@ public static class VehicleTransferErrorFactory
                 VehicleTransferNotPendingException => StatusCodes.Status409Conflict,
                 VehicleTransferAssignmentClosedException => StatusCodes.Status409Conflict,
                 VehicleTransferAlreadyPendingException => StatusCodes.Status409Conflict,
+                Application.Entities.VehicleTransfers.Exceptions.VehicleWrittenOffException
+                    => StatusCodes.Status409Conflict,
                 VehicleTransferUnauthorizedException => StatusCodes.Status403Forbidden,
                 VehicleTransferEvidenceException => StatusCodes.Status400BadRequest,
                 UnhandledVehicleTransferException => StatusCodes.Status500InternalServerError,

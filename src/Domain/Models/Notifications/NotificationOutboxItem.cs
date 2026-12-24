@@ -30,6 +30,9 @@ public static class OutboxKinds
     public const string TransferAnswer = "transfer_answer";
 
     public const string CriticalDamage = "critical_damage";
+
+    /// <summary>Адміністрації: узяли техніку, яка в ремонті чи на ТО.</summary>
+    public const string VehicleCondition = "vehicle_condition";
 }
 
 /// <summary>

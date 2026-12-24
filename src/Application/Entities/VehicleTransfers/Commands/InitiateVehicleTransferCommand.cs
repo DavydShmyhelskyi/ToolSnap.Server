@@ -23,6 +23,7 @@ namespace Application.Entities.VehicleTransfers.Commands
 
     public class InitiateVehicleTransferCommandHandler(
         IVehicleOperationQueries operationQueries,
+        IVehicleCondition conditions,
         IVehicleTransferRepository repository,
         IUsersQueries usersQueries,
         ITransferNotifications notifications)
@@ -46,6 +47,9 @@ namespace Application.Entities.VehicleTransfers.Commands
             var assignment = active.Match(a => a, () => throw new InvalidOperationException());
             if (assignment.UserId != fromUserId)
                 return new VehicleNotAssignedToUserException(vehicleId, fromUserId);
+
+            if (await conditions.OfAsync(request.VehicleId, cancellationToken) is { WrittenOff: true })
+                return new VehicleWrittenOffException();
 
             var pending = await operationQueries.GetPendingTransferAsync(assignment.Id, cancellationToken);
             if (pending.IsSome)

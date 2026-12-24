@@ -4335,6 +4335,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "mark": {
+            "nullable": true,
+            "type": "string"
+          },
           "photoId": {
             "format": "uuid",
             "nullable": true,
@@ -5679,6 +5683,10 @@
         "properties": {
           "id": {
             "format": "uuid",
+            "type": "string"
+          },
+          "mark": {
+            "nullable": true,
             "type": "string"
           },
           "photoId": {

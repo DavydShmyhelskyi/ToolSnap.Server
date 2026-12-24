@@ -42,6 +42,7 @@ namespace Application.Entities.VehicleTransfers.Commands
         IVehicleTransferRepository transferRepository,
         IVehicleAssignmentRepository assignmentRepository,
         IApplicationDbContext dbContext,
+        IVehicleCondition conditions,
         IActionEvidence evidence,
         ITransferNotifications notifications)
         : IRequestHandler<AcceptVehicleTransferCommand, Either<VehicleTransferException, VehicleTransfer>>
@@ -73,6 +74,9 @@ namespace Application.Entities.VehicleTransfers.Commands
                 return new VehicleTransferAssignmentClosedException(transferId);
 
             var vehicleId = assignment.Match(a => a.VehicleId.Value, () => Guid.Empty);
+            var condition = await conditions.OfAsync(vehicleId, cancellationToken);
+            if (condition is { WrittenOff: true })
+                return new VehicleWrittenOffException();
             if (request.Evidence is { } input)
             {
                 var kinds = await evidence.VehiclePhotoKindsAsync(vehicleId, cancellationToken);
@@ -93,6 +97,9 @@ namespace Application.Entities.VehicleTransfers.Commands
                 if (request.Evidence is { } proof)
                     await evidence.RecordAsync(new EvidenceRecord(proof, AttentionSubjects.VehicleTransfer,
                         entity.Id.Value, EvidenceActions.Accept, proof.PhotoSessionId), cancellationToken);
+                if (condition is not null)
+                    await conditions.ReportTakenAsync(vehicleId, condition, request.ResponderUserId,
+                        AttentionSubjects.VehicleTransfer, entity.Id.Value, EvidenceActions.Accept, cancellationToken);
 
                 transaction.Commit();
                 await notifications.VehicleAsync(entity.Id.Value, cancellationToken);

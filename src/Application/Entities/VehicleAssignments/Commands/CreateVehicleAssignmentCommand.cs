@@ -35,6 +35,7 @@ namespace Application.Entities.VehicleAssignments.Commands
         IVehicleQueries vehicleQueries,
         IUsersQueries usersQueries,
         ILocationsQueries locationsQueries,
+        IVehicleCondition conditions,
         IActionEvidence evidence)
         : IRequestHandler<CreateVehicleAssignmentCommand, Either<VehicleAssignmentException, VehicleAssignment>>
     {
@@ -58,6 +59,10 @@ namespace Application.Entities.VehicleAssignments.Commands
             if (active.IsSome)
                 return new VehicleAlreadyAssignedException(vehicleId);
 
+            var condition = await conditions.OfAsync(request.VehicleId, cancellationToken);
+            if (condition is { WrittenOff: true })
+                return new VehicleWrittenOffException();
+
             if (request.Evidence is { } input)
             {
                 var kinds = await evidence.VehiclePhotoKindsAsync(request.VehicleId, cancellationToken);
@@ -74,6 +79,11 @@ namespace Application.Entities.VehicleAssignments.Commands
                     await evidence.RecordAsync(new EvidenceRecord(proof, AttentionSubjects.VehicleAssignment,
                         added.Id.Value, EvidenceActions.Take, proof.PhotoSessionId, request.TakenLocationId),
                         cancellationToken);
+                // Попередження показує телефон. Дія могла чекати мережі, доки статус змінили, тож не відхиляємо:
+                // техніку вже взято, а адміністратор про це дізнається.
+                if (condition is not null)
+                    await conditions.ReportTakenAsync(request.VehicleId, condition, request.UserId,
+                        AttentionSubjects.VehicleAssignment, added.Id.Value, EvidenceActions.Take, cancellationToken);
                 return added;
             }
             catch (Exception ex)

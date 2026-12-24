@@ -296,8 +296,7 @@ public class EvidenceTests(ApiFactory factory)
         var client = site.Company.Client;
         var category = (await (await client.GetAsync("vehicle-categories")).ReadAsync<List<JsonElement>>())
             .First(c => c.GetProperty("usageUnit").GetString() == "Kilometers").GetProperty("id").GetGuid();
-        var status = (await (await client.GetAsync("vehicle-statuses")).ReadAsync<List<JsonElement>>())[0]
-            .GetProperty("id").GetGuid();
+        var status = await IdOfAsync(client, "vehicle-statuses", "в роботі");
         var vehicle = await CreatedIdAsync(client, "vehicles", new CreateVehicleDto(
             category, status, null, null, $"AA{Random.Shared.Next(1000, 9999)}EV", null, 2020, 100m));
         SyncActionData Data(int? usage) => new()

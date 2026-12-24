@@ -28,6 +28,10 @@ namespace Application.Entities.VehicleAssignments.Exceptions
     public class VehicleAlreadyAssignedException(VehicleId vehicleId)
         : VehicleAssignmentException(VehicleAssignmentId.Empty(), $"Vehicle '{vehicleId}' is already assigned.");
 
+    /// <summary>Списану техніку не бере ніхто, навіть адміністратор: спершу їй змінюють статус.</summary>
+    public class VehicleWrittenOffException()
+        : VehicleAssignmentException(VehicleAssignmentId.Empty(), "Техніку списано: взяти чи передати її не можна.");
+
     public class VehicleAssignmentAlreadyReturnedException(VehicleAssignmentId id)
         : VehicleAssignmentException(id, $"Vehicle assignment '{id}' is already closed.");
 

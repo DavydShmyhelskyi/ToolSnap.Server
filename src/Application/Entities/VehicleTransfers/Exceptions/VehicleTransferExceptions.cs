@@ -34,6 +34,9 @@ namespace Application.Entities.VehicleTransfers.Exceptions
     public class VehicleTransferAssignmentClosedException(VehicleTransferId id)
         : VehicleTransferException(id, "Техніку вже повернуто: прийняти передачу не можна.");
 
+    public class VehicleWrittenOffException()
+        : VehicleTransferException(VehicleTransferId.Empty(), "Техніку списано: взяти чи передати її не можна.");
+
     public class VehicleTransferEvidenceException(string reason)
         : VehicleTransferException(VehicleTransferId.Empty(), reason);
 

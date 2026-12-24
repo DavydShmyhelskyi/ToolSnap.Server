@@ -28,6 +28,13 @@ public static class NotificationTexts
         ? vehicle ? "Critical vehicle fault" : "A tool is out of order"
         : vehicle ? "Критична несправність техніки" : "Інструмент не працює";
 
+    public static (string Title, string Body) VehicleTakenOutOfService(
+        string? language, bool repair, string plate, string taker, string? reason) => IsEnglish(language)
+        ? (repair ? "A vehicle under repair was taken" : "A vehicle in maintenance was taken",
+            $"{plate}. Taken by: {taker}." + (reason is null ? "" : $" Reason: {reason}"))
+        : (repair ? "Узяли техніку, яка в ремонті" : "Узяли техніку, яка на ТО",
+            $"{plate}. Узяв(-ла): {taker}." + (reason is null ? "" : $" Причина: {reason}"));
+
     public static string DeadlineTitle(string? language) =>
         IsEnglish(language) ? "Time to return the tool" : "Час повертати інструмент";
 

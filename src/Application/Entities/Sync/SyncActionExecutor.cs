@@ -639,6 +639,7 @@ public class SyncActionExecutor(
             => "Це вже повернуто: прийняти передачу не можна.",
         "ToolAssignmentAlreadyReturnedException" => "Інструмент уже повернуто.",
         "VehicleAlreadyAssignedException" => "Техніку вже взято.",
+        "VehicleWrittenOffException" => "Техніку списано: взяти чи передати її не можна.",
         "ToolTransferNotPendingException" or "VehicleTransferNotPendingException"
             => "Передачу вже опрацьовано або скасовано.",
         "ToolTransferPendingAlreadyExistsException" or "VehicleTransferAlreadyPendingException"
