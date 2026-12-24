@@ -115,7 +115,7 @@ PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admi
 
 ## Швидкий старт
 
-1. Встановіть .NET SDK 10 і Docker.
+1. Встановіть .NET SDK 10 або новіший і Docker.
 2. Запустіть PostgreSQL:
 
 ```bash
@@ -135,6 +135,17 @@ dotnet run --project src/Api --launch-profile https
 ```
 
 Міграції застосовуються самі під час старту. Swagger UI: https://localhost:7062/swagger
+
+**Назви, на які спирається лаунчер.** Контейнер бази має зватися `toolsnap-db`, а теки поруч — `ToolSnap` (сервер),
+`ToolSnap.Admin` і `ToolSnap.Flutter`. Назви репозиторіїв інші, тому вказуйте теку під час клонування:
+
+```bash
+git clone https://github.com/DavydShmyhelskyi/ToolSnap.Server.git ToolSnap
+git clone https://github.com/DavydShmyhelskyi/ToolSnap.AdminReact.git ToolSnap.Admin
+git clone https://github.com/DavydShmyhelskyi/ToolSnap.Flutter.git ToolSnap.Flutter
+```
+
+Інші назви можна задати в `scripts/dev-launcher.local.json`. Самому API назви байдужі.
 
 ## Лаунчер для тестування (Windows)
 
@@ -191,15 +202,40 @@ DLL без залежностей, який працює у Windows PowerShell 5
 Задати їх (з кореня репозиторію, значення підставте свої):
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=REDACTED;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=<ваш пароль>;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
 dotnet user-secrets set "Jwt:Secret" "<випадковий рядок від 32 символів>" --project src/Api
 dotnet user-secrets set "GeminiSettings:ApiKey" "<ключ з Google AI Studio>" --project src/Api
 dotnet user-secrets set "Seed:AdminPassword" "<пароль першого адміністратора>" --project src/Api
 ```
 
-Потрібні ще два ключі шифрування, `Encryption:Key` та `Encryption:LookupKey` — без них API не
-запускається. Як їх створити, зберегти копію та що налаштувати на хостингу —
-[docs/security.md](docs/security.md).
+Потрібні ще два **різні** ключі шифрування, без них API не запускається. Створити їх для нової бази
+(PowerShell, значення на екран не виводяться):
+
+```powershell
+foreach ($name in "Encryption:Key", "Encryption:LookupKey") {
+  $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  dotnet user-secrets set $name ([Convert]::ToBase64String($b)) --project src/Api | Out-Null
+}
+```
+
+Наявну базу новими ключами не прочитати: API звіряє їх під час старту й з чужими не запускається. Копія ключів,
+заміна й хостинг — [docs/security.md](docs/security.md).
+
+| Ключ | Без нього |
+|---|---|
+| `ConnectionStrings:DefaultConnection`, `Jwt:Secret`, `Encryption:Key`, `Encryption:LookupKey` | API не стартує |
+| `Seed:AdminPassword` | у порожній базі не з'явиться перший адміністратор (`admin@toolsnap.local`) |
+| `GeminiSettings:ApiKey` | не працює розпізнавання, інструмент обирають вручну |
+| `Firebase:ServiceAccountPath` | немає push, решта працює |
+| `Seed:AppDeveloperEmail`, `Seed:AppDeveloperPassword` | немає розробника застосунку й режиму презентації |
+
+**Firebase (необов'язково).** Потрібні два файли з одного проєкту Firebase, обидва поза git: `google-services.json`
+у `ToolSnap.Flutter/android/app/` і ключ сервісного акаунта, шлях до якого вказує `Firebase:ServiceAccountPath`.
+Покроково — [docs/firebase.md](docs/firebase.md).
+
+**Демодані.** `Seed:DemoData=true` (так у `appsettings.Development.json`) готує вигадану компанію режиму презентації
+під час старту, якщо створено розробника застосунку. У справжні компанії він нічого не додає. Вимкнути:
+`dotnet user-secrets set "Seed:DemoData" "false" --project src/Api`.
 
 Перевірити, які ключі задано: `dotnet user-secrets list --project src/Api`.
 
@@ -277,8 +313,8 @@ Remove-Item Env:TOOLSNAP_TEST_CONNECTION
 наявної бази міняється всередині PostgreSQL:
 
 ```bash
-docker exec -it toolsnap-db psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'REDACTED пароль>';"
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=REDACTED пароль>;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
+docker exec -it toolsnap-db psql -U postgres -c "ALTER USER postgres WITH PASSWORD '<новий пароль>';"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=toolsnap-db;Username=postgres;Password=<новий пароль>;Gss Encryption Mode=Disable;TimeZone=UTC" --project src/Api
 ```
 
 Після цього перезапустіть API. Дані в базі лишаються на місці.
