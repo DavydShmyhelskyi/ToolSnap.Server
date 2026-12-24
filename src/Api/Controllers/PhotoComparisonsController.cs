@@ -84,6 +84,14 @@ public class PhotoComparisonsController(
         if (await FindAsync(id, request, cancellationToken) is { } known)
             return Ok(PhotoComparisonDto.FromDomain(known));
 
+        // Ці самі фото вже порівняла перевірка видачі чи повернення: ліміту вдруге не витрачаємо.
+        var check = await context.PhotoChecks.AsNoTracking().FirstOrDefaultAsync(
+            x => x.PreviousSessionId == request.BeforeSessionId && x.PhotoSessionId == request.AfterSessionId
+                 && x.Comparable != null, cancellationToken);
+        if (check is not null)
+            return Ok(new PhotoComparisonDto(request.BeforeSessionId, request.AfterSessionId,
+                check.ComparedAt ?? check.CreatedAt, check.Comparable!.Value, PhotoCheckJob.Findings(check.Findings)));
+
         var before = await PhotosAsync(request.BeforeSessionId, cancellationToken);
         var after = await PhotosAsync(request.AfterSessionId, cancellationToken);
         if (before.Count == 0 || after.Count == 0) return BadRequest("Виберіть два різні знімки з цього репорту.");

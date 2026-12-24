@@ -42,14 +42,13 @@ public class PhotoCheckTests(ApiFactory factory)
         public bool Down;
         public string Seen = "дриль";
         public string Findings = "[]";
-        public string? LastComparison;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var body = await request.Content!.ReadAsStringAsync(ct);
             if (Down) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             var compare = body.Contains("BEFORE:");
-            if (compare) (Comparisons, LastComparison) = (Comparisons + 1, body);
+            if (compare) Comparisons++;
             else Recognitions++;
             var text = compare
                 ? $$"""{"differences":"","comparable":true,"findings":{{Findings}}}"""
@@ -220,7 +219,6 @@ public class PhotoCheckTests(ApiFactory factory)
         // Фото повернення порівняно з видачею, а нова видача — з цим поверненням.
         Assert.Equal([checks[1].PhotoSessionId, checks[2].PhotoSessionId, null],
             checks.Select(c => c.PreviousSessionId));
-        Assert.Contains("дриль", site.Gemini.LastComparison!.Replace("\\u0434\\u0440\\u0438\\u043B\\u044C", "дриль"));
         Assert.Empty(await FlagsAsync(site));
         Assert.Empty(await ChecksAsync(site.Admin, open: true));
         Assert.Empty(await QueuedAsync(site.Company.Owner.Id));
@@ -347,6 +345,29 @@ public class PhotoCheckTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Several_tools_in_one_photo_cost_one_recognition_and_one_comparison()
+    {
+        await using var site = await SiteAsync();
+        var tools = new[] { site.Tool, await ToolAsync(site.Admin), await ToolAsync(site.Admin) };
+        async Task DoAllAsync(string type)
+        {
+            var first = await ActionAsync(site, type, "ai");
+            foreach (var tool in tools)
+                await DoAsync(site, first with { Id = Guid.NewGuid(), Data = first.Data with { ToolId = tool } });
+            await CheckAsync(site);
+        }
+
+        await DoAllAsync(SyncActionTypes.ToolTake);
+        Assert.Equal((1, 0), (site.Gemini.Recognitions, site.Gemini.Comparisons));
+        site.Gemini.Findings = """[{"uk":"Дриль: тріщина","en":"Drill: a crack","confidence":0.9}]""";
+        await DoAllAsync(SyncActionTypes.ToolReturn);
+
+        Assert.Equal((2, 1), (site.Gemini.Recognitions, site.Gemini.Comparisons));
+        Assert.Equal(3, (await ChecksAsync(site.Admin, open: true)).Count);
+        Assert.Single(await QueuedAsync(site.Company.Owner.Id));
+    }
+
+    [Fact]
     public async Task The_same_photos_are_never_sent_twice()
     {
         await using var site = await SiteAsync();
@@ -363,6 +384,15 @@ public class PhotoCheckTests(ApiFactory factory)
         await DoAsync(site, back);
         await CheckAsync(site, TimeSpan.FromHours(1));
         Assert.Equal(2, (await ChecksAsync(site.Admin)).Count);
+        Assert.Equal(3, site.Gemini.Calls);
+
+        // Кнопка «Порівняти» в репорті бере готову відповідь.
+        var report = await CreatedIdAsync(site.Admin, "damage-reports", new
+        { toolId = site.Tool, stage = "card", severity = "partial", description = "перевірити" });
+        var done = (await ChecksAsync(site.Admin)).Single(c => c.Action == "return");
+        var compared = await site.Admin.PostAsJsonAsync($"damage-reports/{report}/comparisons",
+            new ComparePhotosDto(done.PreviousSessionId!.Value, done.PhotoSessionId));
+        Assert.Equal(HttpStatusCode.OK, compared.StatusCode);
         Assert.Equal(3, site.Gemini.Calls);
 
         // Ті самі знімки в іншій дії: відповідь уже є.

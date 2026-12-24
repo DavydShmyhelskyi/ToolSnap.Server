@@ -163,15 +163,11 @@ public class GeminiService
     public virtual async Task<PhotoComparisonResult> CompareAsync(
         IReadOnlyList<(string FileName, byte[] Content)> before,
         IReadOnlyList<(string FileName, byte[] Content)> after,
-        CancellationToken cancellationToken = default,
-        string? item = null)
+        CancellationToken cancellationToken = default)
     {
         var request = new ChatWithImagesRequest
         {
-            // На знімку буває кілька інструментів: порівнюємо лише той, про який ідеться.
-            Prompt = item is null
-                ? PhotoComparisonResult.Prompt
-                : $"{PhotoComparisonResult.Prompt}\nThe item to compare is: {item}. Ignore other items in the images.",
+            Prompt = PhotoComparisonResult.Prompt,
             Schema = PhotoComparisonResult.Schema,
             Images = before.Select(p => (Label: "BEFORE:", Photo: p))
                 .Concat(after.Select(p => (Label: "AFTER:", Photo: p)))

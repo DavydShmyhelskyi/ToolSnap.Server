@@ -508,6 +508,23 @@ erDiagram
         uuid liability_id "порожнє"
         uuid invoice_file_id "порожнє"
     }
+    photo_checks {
+        uuid id PK
+        uuid company_id FK
+        varchar subject_type
+        uuid subject_id
+        varchar action
+        uuid tool_id
+        uuid user_id
+        uuid photo_session_id
+        uuid previous_session_id
+        varchar status
+        varchar wait_reason
+        boolean mismatch
+        boolean damaged
+        jsonb findings
+        varchar decision
+    }
     photo_comparisons {
         uuid id PK
         uuid company_id FK

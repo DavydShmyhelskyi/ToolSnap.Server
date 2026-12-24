@@ -61,7 +61,12 @@ public class PhotoCheckJob(
     {
         var now = at ?? DateTime.UtcNow;
         var claimed = await ClaimAsync(now, cancellationToken);
-        await Task.WhenAll(claimed.Select(check => ProcessAsync(check.Id, check.CompanyId, now, cancellationToken)));
+        // У межах компанії — по черзі: кілька інструментів з одного фото беруть одну відповідь.
+        await Task.WhenAll(claimed.GroupBy(check => check.CompanyId).Select(async company =>
+        {
+            foreach (var check in company)
+                await ProcessAsync(check.Id, check.CompanyId, now, cancellationToken);
+        }));
         return claimed.Count;
     }
 
@@ -143,18 +148,24 @@ public class PhotoCheckJob(
         if (identity.State != PhotoIdentityState.Other && check is { PreviousSessionId: not null, Comparable: null }
             && await CompareAsync(services, context, check, now, ct) is { } wait && !check.GaveUp(now))
         {
-            check.Wait(wait, now, wait == PhotoCheckWaits.Limit ? StartOfTomorrow(now) : null);
+            check.Wait(wait, now, wait switch
+            {
+                PhotoCheckWaits.Limit => StartOfTomorrow(now),
+                PhotoCheckWaits.Queue => now + Pause,
+                _ => null
+            });
             await context.SaveChangesAsync(ct);
-            await evidence.MarkNotVerifiedAsync(check, true, ct);
+            if (wait != PhotoCheckWaits.Queue) await evidence.MarkNotVerifiedAsync(check, true, ct);
             return;
         }
 
         var verified = identity.State is PhotoIdentityState.Same or PhotoIdentityState.Other
                        && (check.PreviousSessionId is null || check.Comparable is not null || check.Mismatch);
+        // Завершеною перевірка стає останньою: після збою посередині її повторять, а ключі сповіщень не дадуть дублів.
+        if (check.Mismatch || check.Damaged) await NotifyAsync(services, context, check, ct);
+        if (verified) await evidence.MarkNotVerifiedAsync(check, false, ct);
         check.Finish(verified, now);
         await context.SaveChangesAsync(ct);
-        if (verified) await evidence.MarkNotVerifiedAsync(check, false, ct);
-        if (check.Status == PhotoCheckStatuses.Attention) await NotifyAsync(services, context, check, ct);
     }
 
     /// <returns>Причина, чому порівняння відкладено; <c>null</c> — готово або порівнювати нічого.</returns>
@@ -163,8 +174,7 @@ public class PhotoCheckJob(
     {
         var before = await PhotosAsync(services, check.PreviousSessionId!.Value, ct);
         var after = await PhotosAsync(services, check.PhotoSessionId, ct);
-        var item = await ItemAsync(context, check.ToolId, ct);
-        var hash = Hash(before, after, item);
+        var hash = Hash(before, after);
         if (before.Count == 0 || after.Count == 0 || Same(before, after))
         {
             check.Compared(hash, false, "[]", false);
@@ -177,6 +187,11 @@ public class PhotoCheckJob(
             return null;
         }
 
+        // Інший екземпляр саме порівнює ці фото: дочекаємось його відповіді.
+        if (await context.PhotoChecks.AnyAsync(x => x.Id != check.Id && x.PhotosHash == hash && x.ComparedAt != null
+                && x.Comparable == null && x.LockedUntil > now, ct))
+            return PhotoCheckWaits.Queue;
+
         var limit = await services.GetRequiredService<IDetectionLimits>().EffectiveAsync(check.CompanyId, ct);
         if (!await services.GetRequiredService<IDetectionJobs>().ReserveComparisonAsync(
                 () => check.Reserve(hash, now), check.CompanyId, StartOfToday(now), limit, ct))
@@ -184,7 +199,7 @@ public class PhotoCheckJob(
 
         try
         {
-            var result = await services.GetRequiredService<GeminiService>().CompareAsync(before, after, ct, item);
+            var result = await services.GetRequiredService<GeminiService>().CompareAsync(before, after, ct);
             Save(services, check, hash, result.Comparable, JsonSerializer.Serialize(result.Findings, JsonSerializerOptions.Web));
             return null;
         }
@@ -225,23 +240,14 @@ public class PhotoCheckJob(
         (await services.GetRequiredService<ISender>().Send(new GetPhotoFilesBySessionCommand { PhotoSessionId = session }, ct))
         .Match(files => files, _ => (IReadOnlyList<(string FileName, byte[] Content)>)[]).Take(PhotosPerSide).ToList();
 
-    private static async Task<string> ItemAsync(ApplicationDbContext context, Guid toolId, CancellationToken ct)
-    {
-        var id = new ToolId(toolId);
-        var tool = await context.Tools.AsNoTracking().Where(t => t.Id == id)
-            .Select(t => new { Type = t.Model!.ToolType!.Title, Brand = t.Model.Brand!.Title, t.Model.Title, t.Model.IsGeneric })
-            .FirstOrDefaultAsync(ct);
-        return tool is null ? "tool" : tool.IsGeneric ? tool.Type : $"{tool.Type} {tool.Brand} {tool.Title}";
-    }
-
     private static bool Same(List<(string FileName, byte[] Content)> a, List<(string FileName, byte[] Content)> b) =>
         a.Count == b.Count && !a.Where((photo, i) => !photo.Content.AsSpan().SequenceEqual(b[i].Content)).Any();
 
     private static string Hash(List<(string FileName, byte[] Content)> before,
-        List<(string FileName, byte[] Content)> after, string item)
+        List<(string FileName, byte[] Content)> after)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        sha.AppendData(Encoding.UTF8.GetBytes($"{PhotoComparisonResult.Prompt}\n{item}\n"));
+        sha.AppendData(Encoding.UTF8.GetBytes(PhotoComparisonResult.Prompt));
         foreach (var photo in before) sha.AppendData(SHA256.HashData(photo.Content));
         sha.AppendData("|"u8);
         foreach (var photo in after) sha.AppendData(SHA256.HashData(photo.Content));
@@ -272,8 +278,11 @@ public class PhotoCheckJob(
                 : NotificationTexts.IsEnglish(language) ? finding?.En : finding?.Uk;
             var (title, body) = NotificationTexts.PhotoCheck(language, check.Mismatch, check.Action, tool, person,
                 detail is { Length: > 120 } ? detail[..120] : detail);
+            if (body.Length > 500) body = body[..500];
+            // Спільне фото кількох інструментів з одним пошкодженням — одне сповіщення.
+            var subject = check.Mismatch ? $"{check.Id:N}" : check.PhotosHash![..32];
             await services.GetRequiredService<INotificationOutbox>().EnqueueAsync(admin, OutboxKinds.PhotoCheck,
-                $"{OutboxKinds.PhotoCheck}:{check.Id:N}:{admin.Value:N}", check.Id, title, body, "/photo-checks", ct);
+                $"{OutboxKinds.PhotoCheck}:{subject}:{admin.Value:N}", check.Id, title, body, "/photo-checks", ct);
         }
     }
 
