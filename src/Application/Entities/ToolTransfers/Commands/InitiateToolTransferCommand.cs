@@ -46,7 +46,8 @@ namespace Application.Entities.ToolTransfers.Commands
                 return new UserNotFoundForToolTransferException(fromUserId);
 
             var toUser = await usersQueries.GetByIdAsync(toUserId, cancellationToken);
-            if (toUser.IsNone)
+            // Вимкнений працівник передачу не прийме, а прийнята за нього повісила б інструмент на того, хто не працює.
+            if (!toUser.Match(u => u.IsActive, () => false))
                 return new UserNotFoundForToolTransferException(toUserId);
 
             var tool = await toolsQueries.GetByIdAsync(toolId, cancellationToken);

@@ -174,6 +174,9 @@ public class HandOverRentalItemCommandHandler(
             return new RecordNotFoundException("Оренду не знайдено.");
         if (!rental.IsOpen || item.ReturnedAt is not null)
             return new RuleViolationException("Ця позиція оренди вже закрита.");
+        // Повторна видача переписала б час і фото, за якими звіряють стан під час повернення.
+        if (item.HandedOverAt is not null)
+            return new RuleViolationException("Інструмент уже видано клієнтові.");
 
         var photo = await RentalFiles.StoreAsync(rental.Id, request.Photo, files, storage, cancellationToken);
         item.HandOver(request.At, photo);
@@ -355,6 +358,9 @@ public class AddRentalPaymentCommandHandler(IRentalRepository rentals)
         var rental = await rentals.GetAsync(request.RentalId, cancellationToken);
         if (rental is null)
             return new RecordNotFoundException("Оренду не знайдено.");
+        if (request.Kind == RentalPaymentKinds.DepositOut
+            && request.Amount > rental.Paid(RentalPaymentKinds.DepositIn) - rental.Paid(RentalPaymentKinds.DepositOut))
+            return new RuleViolationException("Повернути можна не більше за внесену заставу.");
 
         await rentals.AddPaymentAsync(rental.AddPayment(request.Amount, request.Kind, DateTime.UtcNow,
             new UserId(request.RecordedBy), request.Note?.Trim()), cancellationToken);

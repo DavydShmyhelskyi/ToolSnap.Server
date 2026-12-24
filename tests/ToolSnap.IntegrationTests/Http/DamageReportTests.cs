@@ -384,6 +384,42 @@ public class DamageReportTests(ApiFactory factory)
         Assert.Empty(await ReportsAsync(stranger.Client));
     }
 
+    [Theory]
+    [InlineData("worker", 100, 1)]
+    [InlineData("company", 0, 0)]
+    public async Task Damage_confirmed_in_debts_and_then_in_the_report_is_one_debt(string payer, int owes, int debts)
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn, new SyncActionData
+        { ToolId = tool, LocationId = site.Location, Damaged = true, DamageNote = "погнутий патрон" }, Photo(), Photo("damage")));
+        var liability = Assert.Single(await LiabilitiesAsync(site.Worker.Id));
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{liability.Id.Value}/damaged",
+            new { compensationAmount = 100 })).EnsureSuccessStatusCode();
+        var report = Assert.Single(await ReportsAsync(site.Company.Client));
+
+        (await DecideAsync(site, report.Id, new DamageDecision
+        { Status = "closed", Payer = payer, Amount = payer == "worker" ? 100 : null })).EnsureSuccessStatusCode();
+
+        var open = (await LiabilitiesAsync(site.Worker.Id)).Where(l => l.ClosedAt == null).ToList();
+        Assert.Equal((debts, (decimal)owes), (open.Count, open.Sum(l => l.CompensationAmount ?? 0)));
+    }
+
+    [Fact]
+    public async Task Two_different_damages_of_one_tool_stay_two_debts()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()), Report(tool, "card", Photo()));
+
+        foreach (var report in await ReportsAsync(site.Company.Client))
+            (await DecideAsync(site, report.Id, new DamageDecision { Status = "closed", Payer = "worker", Amount = 100 }))
+                .EnsureSuccessStatusCode();
+
+        Assert.Equal(200, (await LiabilitiesAsync(site.Worker.Id)).Where(l => l.ClosedAt == null)
+            .Sum(l => l.CompensationAmount ?? 0));
+    }
+
     [Fact]
     public async Task A_damaged_return_lands_in_the_same_list_of_reports()
     {

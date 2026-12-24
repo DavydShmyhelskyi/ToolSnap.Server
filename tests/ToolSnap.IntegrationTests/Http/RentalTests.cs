@@ -177,6 +177,26 @@ public class RentalTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_deposit_is_not_overpaid_and_a_handover_is_not_repeated()
+    {
+        var (company, _, _, renter) = await SetupAsync();
+        var rental = await (await RentAsync(company.Client, renter, await ToolAsync(company.Client), deposit: 100))
+            .ReadAsync<RentalDto>();
+        var item = rental.Items.Single().Id;
+        Task<HttpResponseMessage> PayAsync(decimal amount) => company.Client.PostAsJsonAsync($"rentals/{rental.Id}/payments",
+            new AddRentalPaymentDto(amount, "deposit_out", null));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(100.01m)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PayAsync(40)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(61)).StatusCode);
+
+        var first = await SyncAsync(company.Client, Action(SyncActionTypes.RentalHandover, new SyncActionData { RentalItemId = item }, Photo()));
+        var again = await SyncAsync(company.Client, Action(SyncActionTypes.RentalHandover, new SyncActionData { RentalItemId = item }, Photo()));
+        Assert.Equal("applied", first.Results.Single().Status);
+        Assert.Equal(("rejected", "rental_item_handed_over"), (again.Results.Single().Status, again.Results.Single().Code));
+    }
+
+    [Fact]
     public async Task Only_the_administration_hands_over_and_takes_back()
     {
         var (company, worker, _, renter) = await SetupAsync();
