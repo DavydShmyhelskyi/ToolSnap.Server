@@ -19,6 +19,8 @@ namespace Application.Common.Interfaces.Queries
         Task<IReadOnlyList<FuelLog>> GetFuelLogsPageAsync(int skip, int take, CancellationToken cancellationToken);
         Task<int> CountFuelLogsAsync(CancellationToken cancellationToken);
         Task<Option<VehicleAssignment>> GetAssignmentByIdAsync(VehicleAssignmentId id, CancellationToken cancellationToken);
+        /// <summary>Коли техніку повернули востаннє.</summary>
+        Task<DateTime?> LastReturnedAtAsync(VehicleId vehicleId, CancellationToken cancellationToken);
         Task<Option<VehicleAssignment>> GetActiveAssignmentAsync(VehicleId vehicleId, CancellationToken cancellationToken);
         Task<IReadOnlyList<VehicleAssignment>> GetAssignmentsByUserAsync(UserId userId, CancellationToken cancellationToken);
 

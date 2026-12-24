@@ -102,6 +102,11 @@ namespace Infrastructure.Persistence.Queries
             return await context.ToolAssignments.Where(ta => ta.ToolId == toolId).ToListAsync(cancellationToken);
         }
 
+        public Task<DateTime?> LastReturnedAtAsync(ToolId toolId, CancellationToken cancellationToken) =>
+            context.ToolAssignments
+                .Where(ta => ta.ToolId == toolId && ta.CancelledAt == null)
+                .MaxAsync(ta => ta.ReturnedAt, cancellationToken);
+
         public async Task<Option<ToolAssignment>> GetLastByToolAsync(ToolId toolId, CancellationToken cancellationToken)
         {
             var toolAssignment = await context.ToolAssignments

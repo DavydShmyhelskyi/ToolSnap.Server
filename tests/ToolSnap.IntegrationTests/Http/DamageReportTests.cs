@@ -106,6 +106,47 @@ public class DamageReportTests(ApiFactory factory)
         Assert.Equal("applied", returned.Results[0].Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_phone_with_a_late_clock_does_not_shift_the_blame_to_the_earlier_holder(bool vehicle)
+    {
+        var site = await SiteAsync();
+        var (second, secondClient) = await site.Company.AddUserAsync("worker");
+        var (_, thirdClient) = await site.Company.AddUserAsync("worker");
+        var item = vehicle ? (await VehicleAsync(site)).Vehicle : await ToolAsync(site);
+        SyncActionDto Do(string tool, string car, double hours) => Action(vehicle ? car : tool,
+                new SyncActionData
+                {
+                    ToolId = vehicle ? null : item,
+                    VehicleId = vehicle ? item : null,
+                    LocationId = site.Location,
+                    Latitude = 50,
+                    Longitude = 30,
+                    Usage = vehicle ? 100 : null
+                },
+                vehicle ? [Photo("front"), Photo("back"), Photo("left"), Photo("right"), Photo("dashboard")] : [Photo()])
+            with
+        { OccurredAt = DateTime.UtcNow.AddHours(hours) };
+        SyncActionDto TakeAt(double hours) => Do(SyncActionTypes.ToolTake, SyncActionTypes.VehicleTake, hours);
+        SyncActionDto ReturnAt(double hours) => Do(SyncActionTypes.ToolReturn, SyncActionTypes.VehicleReturn, hours);
+
+        var first = await SyncAsync(site.WorkerClient, TakeAt(-2), ReturnAt(-1));
+        // Другий брав після першого, але його телефон відстає на добу.
+        var late = await SyncAsync(secondClient, TakeAt(-26), ReturnAt(-25));
+        var report = await SyncAsync(thirdClient, Action(SyncActionTypes.DamageReport, new SyncActionData
+        {
+            ToolId = vehicle ? null : item,
+            VehicleId = vehicle ? item : null,
+            Stage = "take",
+            Severity = "partial",
+            Description = "тріснув корпус"
+        }, Photo()));
+
+        Assert.All(first.Results.Concat(late.Results).Concat(report.Results), r => Assert.Equal("applied", r.Status));
+        Assert.Equal(second.Id, Assert.Single(await ReportsAsync(site.Company.Client)).ResponsibleUserId);
+    }
+
     [Fact]
     public async Task A_transfer_does_not_close_an_undecided_report_and_the_debt_stays_with_the_previous_holder()
     {

@@ -73,7 +73,13 @@ namespace Application.Entities.VehicleAssignments.Commands
 
             try
             {
-                var assignment = VehicleAssignment.New(vehicleId, userId, locationId, request.DueAt, request.At);
+                // Як і для інструмента: взяти раніше, ніж повернув попередній, не можна.
+                var at = request.At;
+                if (at is not null
+                    && await operationQueries.LastReturnedAtAsync(vehicleId, cancellationToken) is { } freeSince
+                    && at < freeSince)
+                    at = freeSince;
+                var assignment = VehicleAssignment.New(vehicleId, userId, locationId, request.DueAt, at);
                 var added = await repository.AddAsync(assignment, cancellationToken);
                 if (request.Evidence is { } proof)
                     await evidence.RecordAsync(new EvidenceRecord(proof, AttentionSubjects.VehicleAssignment,

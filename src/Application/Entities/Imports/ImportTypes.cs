@@ -200,7 +200,7 @@ internal sealed class WorkersImport(
             // Порожня клітинка чи відсутня колонка нічого не стирає.
             Email = email,
             Phone = phone,
-            RoleId = role.Id.Value
+            RoleId = ImportCells.Text(row, "role") is null ? null : role.Id.Value
         }, cancellationToken)).Unwrap();
         return RowOutcome.Updated();
     }

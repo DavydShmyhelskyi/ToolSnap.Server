@@ -321,6 +321,24 @@ public class SyncTests(ApiFactory factory)
         Assert.NotNull(Assert.Single(response.Changed.VehicleAssignments).ReturnedAt);
     }
 
+    [Theory]
+    [InlineData("99")]
+    [InlineData("-5")]
+    [InlineData("petrol,adblue")]
+    public async Task An_unknown_fuel_kind_is_refused(string kind)
+    {
+        var site = await NewSiteAsync();
+        var client = site.Company.Client;
+        var vehicle = await NewVehicleAsync(client);
+
+        var response = await SyncAsync(client, actions: Action(SyncActionTypes.FuelAdd,
+            new SyncActionData { VehicleId = vehicle, FuelKind = kind, Liters = 40, Amount = 2100 },
+            files: File(SyncFile.Receipt)));
+
+        Assert.Equal("rejected", Assert.Single(response.Results).Status);
+        Assert.Empty(response.Changed.FuelLogs);
+    }
+
     [Fact]
     public async Task Unsent_actions_of_a_disabled_device_go_to_review_and_are_not_done()
     {
