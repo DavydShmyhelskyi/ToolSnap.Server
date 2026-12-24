@@ -25,13 +25,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var connectionString = TestDatabase.ConnectionString;
-        if (new NpgsqlConnectionStringBuilder(connectionString).Database != TestDatabase.Name)
+        // Кожен тестовий сервер має власний пул. Вільні з'єднання типово живуть п'ять хвилин, і за повний прогін їх
+        // набиралося більше за сотню, яку дозволяє Postgres: падали випадкові тести.
+        var connection = new NpgsqlConnectionStringBuilder(TestDatabase.ConnectionString)
+        { ConnectionIdleLifetime = 5, ConnectionPruningInterval = 1 };
+        if (connection.Database != TestDatabase.Name)
             throw new InvalidOperationException("API-тести працюють лише з тестовою базою.");
 
         // Не Development: інакше підхопились би User Secrets із базою розробки.
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:DefaultConnection", connectionString);
+        builder.UseSetting("ConnectionStrings:DefaultConnection", connection.ConnectionString);
         builder.UseSetting("Jwt:Secret", "integration-tests-only-secret-0123456789-abcdefghij");
         builder.UseSetting("GeminiSettings:ApiKey", "no-real-key");
         builder.UseSetting("Encryption:Key", TestDatabase.EncryptionKey);
