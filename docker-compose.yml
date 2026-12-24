@@ -56,8 +56,8 @@ services:
       Login__MaxFailures: ${LOGIN_MAX_FAILURES:-5}
       Login__MaxFailuresPerLogin: ${LOGIN_MAX_FAILURES_PER_LOGIN:-50}
       Login__LockoutMinutes: ${LOGIN_LOCKOUT_MINUTES:-15}
-      # Доставку сповіщень і розпізнавання роблять окремі сервіси. Ключ Gemini тут — лише для
-      # порівняння фото в репортах: адміністратор чекає на відповідь одразу.
+      # Доставку сповіщень і розпізнавання роблять окремі сервіси. Ключ Gemini тут — для
+      # порівняння фото: у репортах (адміністратор чекає на відповідь) і в перевірках видач та повернень.
       BackgroundJobs__InProcess: "false"
       GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}
       FileStorage__Root: /data/uploads
