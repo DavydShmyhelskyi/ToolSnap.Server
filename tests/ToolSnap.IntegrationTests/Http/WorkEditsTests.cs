@@ -190,6 +190,28 @@ public class WorkEditsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_report_made_after_midnight_belongs_to_the_new_local_day()
+    {
+        var site = await SiteAsync();
+        // 22:46 за UTC — у Києві вже наступна доба.
+        var utcDay = DateTime.UtcNow.Date.AddDays(-3);
+        var sync = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null,
+        [
+            new SyncActionDto(Guid.NewGuid(), "report.create", utcDay.AddHours(22).AddMinutes(46), null,
+                new() { LocationId = site.Location, Note = "нічний" },
+                [new SyncFileDto("photo", "a.png", "image/png", Convert.ToBase64String(Pixel))])
+        ]))).ReadAsync<SyncResponseDto>();
+        Assert.Equal("applied", sync.Results[0].Status);
+        async Task<int> CountAsync(HttpClient client, string route, DateTime day) => (await (await client.GetAsync(
+            $"{route}?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}")).ReadAsync<List<WorkReportDto>>()).Count;
+
+        Assert.Equal((0, 1), (await CountAsync(site.Company.Client, "work-reports", utcDay),
+            await CountAsync(site.Company.Client, "work-reports", utcDay.AddDays(1))));
+        Assert.Equal((0, 1), (await CountAsync(site.WorkerClient, "work-reports/my", utcDay),
+            await CountAsync(site.WorkerClient, "work-reports/my", utcDay.AddDays(1))));
+    }
+
+    [Fact]
     public async Task A_report_is_edited_and_removed_photos_are_kept()
     {
         var site = await SiteAsync();

@@ -4,6 +4,7 @@ using Api.Security;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
+using Application.Common.Settings;
 using Application.Entities.WorkReports.Commands;
 using Domain.Models.Modules;
 using Domain.Models.WorkReports;
@@ -25,8 +26,12 @@ namespace Api.Controllers
     public class WorkReportsController(
         ISender sender,
         IWorkReportQueries queries,
-        IFileStorage fileStorage) : ControllerBase
+        IFileStorage fileStorage,
+        NotificationSettings settings) : ControllerBase
     {
+        // Доба — місцева, як у табелі: звіт о першій ночі належить новому дню.
+        private TimeZoneInfo Zone => NotificationTime.Resolve(settings.TimeZone);
+
         [HttpGet]
         [Authorize(Policy = Policies.CompanyAdmin)]
         [ProducesResponseType(typeof(IReadOnlyList<WorkReportDto>), StatusCodes.Status200OK)]
@@ -35,7 +40,7 @@ namespace Api.Controllers
             [FromQuery] Guid? userId, [FromQuery] Guid? locationId, [FromQuery] string? status,
             CancellationToken cancellationToken)
         {
-            if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
+            if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var reports = await queries.ListAsync(
                 new WorkReportFilter(period.From, period.To, userId, locationId, status), cancellationToken);
             return Ok(reports.Select(WorkReportDto.FromDomain).ToList());
@@ -46,7 +51,7 @@ namespace Api.Controllers
         public async Task<ActionResult<IReadOnlyList<WorkReportDto>>> My(
             [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
         {
-            if (StatisticsController.Period(from, to) is not { } period) return BadRequest("Некоректний період.");
+            if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var reports = await queries.ListAsync(
                 new WorkReportFilter(period.From, period.To, User.GetUserId()), cancellationToken);
             return Ok(reports.Select(WorkReportDto.FromDomain).ToList());
