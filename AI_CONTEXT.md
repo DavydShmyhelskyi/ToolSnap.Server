@@ -13,7 +13,10 @@ Short orientation for AI assistants. The documents below describe the real code;
 | Keys, sign-in, limits, hosting | `docs/security.md` |
 | Workers and queues | `docs/services.md` |
 | Presentation mode | `docs/showcase.md` |
-| Rules for changes | `CLAUDE.md`, `AI_RULES.md`, `CONTRIBUTING_AI.md` |
+| Decisions and their reasons | `docs/adr/` |
+| Update, rollback, incident | `docs/runbook.md`, `docs/templates/postmortem.md` |
+| Tests | `docs/testing.md` |
+| Rules for changes | `CLAUDE.md`, `AI_RULES.md`, `CONTRIBUTING_AI.md`, `CONTRIBUTING.md` |
 
 ## Things that are easy to break
 
@@ -30,33 +33,18 @@ Short orientation for AI assistants. The documents below describe the real code;
 
 ## Recipes
 
-### Adding a New Entity (Complete Workflow)
+### Adding a New Entity
 
-Follow this sequence exactly — all existing entities follow it:
+Use `Brand` as the sample dictionary and `WorkShift` as the sample with rules.
 
-1. **Domain** — `src/Domain/Models/{EntityGroup}/{Entity}.cs` + `{Entity}Id.cs`
-2. **Domain exceptions** — `src/Domain/Models/{EntityGroup}/{Entity}Exceptions.cs`
-3. **Application interfaces** — `src/Application/Common/Interfaces/Repositories/I{Entity}Repository.cs` + `Queries/I{Entity}Queries.cs`
-4. **Application commands** — `src/Application/Entities/{Entity}/Commands/Create{Entity}Command.cs` (+ handler + validator), repeat for Update/Delete
-5. **Infrastructure** — `src/Infrastructure/Persistence/Configurations/{Entity}Configurations.cs`
-6. **Infrastructure** — `src/Infrastructure/Persistence/Repositories/{Entity}Repository.cs` + `Queries/{Entity}Queries.cs`
-7. **Infrastructure** — Register in `ConfigurePersistenceServices.cs` → `AddRepositories()`
-8. **Api** — `src/Api/DTOs/{Entity}Dto.cs`
-9. **Api** — `src/Api/Modules/Validators/{Entity}Validators.cs`
-10. **Api** — `src/Api/Modules/Errors/{Entity}ErrorFactory.cs`
-11. **Api** — `src/Api/Controllers/{Entity}Controller.cs`
-12. **Api** — Register controller service in `SetupModule.cs`
-13. **Database** — Add new EF Core migration: `dotnet ef migrations add Add{Entity} --project Infrastructure --startup-project Api`
-
-### Where Business Logic Belongs
-
-| Type | Location |
-|------|----------|
-| Domain rules (invariants) | Entity methods in `Domain/Models/` |
-| Orchestration logic | Command handlers in `Application/Entities/*/Commands/` |
-| Cross-entity orchestration | Command handler + `IApplicationDbContext.BeginTransactionAsync()` |
-| Query logic | Query classes in `Infrastructure/Persistence/Queries/` |
-| HTTP mapping | Controllers in `Api/Controllers/` |
-| DTO construction | `XxxDto.FromDomain()` static methods |
-
-**Never put business logic in controllers.** Controllers only: call mediator → map result.
+1. **Domain:** `src/Domain/Models/{Group}/{Entity}.cs` and `{Entity}Id.cs`. A company's own data implements `ITenantOwned`.
+2. **Application:** interfaces in `Common/Interfaces/Repositories` and `Common/Interfaces/Queries`; commands with handlers and validators in
+   `Entities/{Entities}/Commands`; refusals in `Entities/{Entities}/Exceptions`.
+3. **Infrastructure:** `Persistence/Configurations`, `Repositories`, `Queries`; register them in
+   `ConfigurePersistenceServices.AddRepositories()`.
+4. **Api:** DTO in `DTOs`, DTO validator in `Modules/Validators`, error factory in `Modules/Errors`, controller. Dictionaries also have a
+   controller service (`Services/Abstract`, `Services/Implementation`), registered in `SetupModule.AddControllerServices()`.
+5. **Rights:** a policy on every action and a line in `RouteAccess.tsv`.
+6. **Migration:** the command is in `CLAUDE.md`. Add grants if a worker reads the table.
+7. **Phones:** add it to the sync snapshot if the app needs it offline.
+8. **Tests and documentation:** rights, tenant isolation, main refusals; `docs/er-diagram.md`, `docs/api.md`, `docs/site/`.
