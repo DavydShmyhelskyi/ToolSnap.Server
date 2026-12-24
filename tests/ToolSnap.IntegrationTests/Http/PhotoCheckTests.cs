@@ -80,7 +80,8 @@ public class PhotoCheckTests(ApiFactory factory)
         new CreateToolDto(await IdOfAsync(client, "tool-types", "дриль"), null, null,
             await IdOfAsync(client, "tool-statuses", "доступний"), $"sn-{Guid.NewGuid():N}"[..12], 1500m));
 
-    private async Task<Site> SiteAsync()
+    /// <param name="paid">Перевіряти підписку; компанія має її на добу.</param>
+    private async Task<Site> SiteAsync(bool paid = false)
     {
         // Чужі записи зі спільної тестової бази не повинні потрапити в наш прохід.
         using (var scope = factory.Services.CreateScope())
@@ -100,6 +101,7 @@ public class PhotoCheckTests(ApiFactory factory)
                 new Npgsql.NpgsqlConnectionStringBuilder(TestDatabase.ConnectionString)
                 { ConnectionIdleLifetime = 2, ConnectionPruningInterval = 1 }.ConnectionString);
             builder.UseSetting("Detection:WaitSeconds", "0");
+            builder.UseSetting("Subscription:Enforce", paid ? "true" : "false");
             builder.ConfigureTestServices(s => s.AddHttpClient<GeminiService>()
                 .ConfigurePrimaryHttpMessageHandler(() => gemini));
         });
@@ -111,12 +113,38 @@ public class PhotoCheckTests(ApiFactory factory)
         }
 
         var company = await TestCompany.RegisterAsync(factory);
+        if (paid) await SubscriptionAsync(company.Owner.CompanyId, DateTime.UtcNow.AddDays(1));
         var (user, phone) = await company.AddUserAsync("worker");
         var admin = Through(company.Client);
         await admin.PutAsJsonAsync("modules/tool_qr", new SetCompanyModuleDto(true));
         var location = await CreatedIdAsync(admin, "locations", new CreateLocationDto(
             "Склад", await IdOfAsync(admin, "location-types", "склад"), null, 50, 30));
         return new Site(company, admin, user, Through(phone), location, await ToolAsync(admin), app, gemini);
+    }
+
+    private async Task SubscriptionAsync(Guid companyId, DateTime until)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await context.Subscriptions.IgnoreQueryFilters().Where(s => s.CompanyId == companyId).ExecuteDeleteAsync();
+        context.Subscriptions.Add(Domain.Models.Subscriptions.Subscription.New(companyId, until));
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Without_a_subscription_a_return_is_accepted_but_does_not_call_ai()
+    {
+        await using var site = await SiteAsync(paid: true);
+        await DoAsync(site, await ActionAsync(site, SyncActionTypes.ToolTake));
+        await CheckAsync(site);
+        var paid = site.Gemini.Calls;
+        Assert.True(paid > 0);
+
+        await SubscriptionAsync(site.Company.Owner.CompanyId, DateTime.UtcNow.AddDays(-60));
+        await DoAsync(site, await ActionAsync(site, SyncActionTypes.ToolReturn));
+        await CheckAsync(site);
+
+        Assert.Equal(paid, site.Gemini.Calls);
     }
 
     /// <summary>Знімок, відмінний від інших: сервер дивиться лише на початок файлу.</summary>

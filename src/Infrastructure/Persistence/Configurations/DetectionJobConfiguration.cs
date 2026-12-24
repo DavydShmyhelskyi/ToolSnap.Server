@@ -44,6 +44,21 @@ public class DetectionJobConfiguration : IEntityTypeConfiguration<DetectionJob>
     }
 }
 
+public class AiCallConfiguration : IEntityTypeConfiguration<AiCall>
+{
+    public void Configure(EntityTypeBuilder<AiCall> builder)
+    {
+        builder.ToTable("ai_calls");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(x => x.CreatedAt).HasConversion(new DateTimeUtcConverter());
+
+        builder.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+        builder.HasIndex(x => x.SubjectId);
+    }
+}
+
 public class CompanyDetectionLimitConfiguration : IEntityTypeConfiguration<CompanyDetectionLimit>
 {
     public void Configure(EntityTypeBuilder<CompanyDetectionLimit> builder)

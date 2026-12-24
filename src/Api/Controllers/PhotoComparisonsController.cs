@@ -51,9 +51,6 @@ public class PhotoComparisonsController(
 
     private const int Attempts = 3;
 
-    /// <summary>Порівняння, які ще чекають на ШІ: у базі їх немає, але ліміт вони вже займають.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, int> Waiting = new();
-
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PhotoComparisonDto>>> Get(Guid id, CancellationToken cancellationToken)
     {
@@ -96,25 +93,9 @@ public class PhotoComparisonsController(
         var after = await PhotosAsync(request.AfterSessionId, cancellationToken);
         if (before.Count == 0 || after.Count == 0) return BadRequest("Виберіть два різні знімки з цього репорту.");
 
-        var company = details.Report.CompanyId;
-        var waiting = Waiting.AddOrUpdate(company, 1, (_, n) => n + 1);
-        try
-        {
-            return await CompareWithinLimitAsync(details.Report, request, before, after, waiting, cancellationToken);
-        }
-        finally
-        {
-            Waiting.AddOrUpdate(company, 0, (_, n) => n - 1);
-        }
-    }
-
-    private async Task<ActionResult<PhotoComparisonDto>> CompareWithinLimitAsync(
-        Domain.Models.Damage.DamageReport report, ComparePhotosDto request, List<(string, byte[])> before, List<(string, byte[])> after,
-        int waiting, CancellationToken cancellationToken)
-    {
-        var id = report.Id;
-        var (used, limit) = await usage.UsageAsync(cancellationToken);
-        if (used + waiting > limit)
+        // Місце займаємо до звернення: паралельні натискання, інші процеси й обірваний запит ліміту не обходять.
+        var call = Guid.NewGuid();
+        if (!await usage.ReserveCallAsync(call, cancellationToken))
             return Refusal("Денний ліміт перевірок ШІ вичерпано.", StatusCodes.Status429TooManyRequests);
 
         PhotoComparisonResult result;
@@ -127,13 +108,16 @@ public class PhotoComparisonsController(
                                    || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             logger.LogWarning(ex, "Порівняння фото репорту {ReportId} не вдалося.", id);
+            // Нечитабельна чи запізніла відповідь уже могла коштувати грошей; збій і відмова Google — ні.
+            if (ex is HttpRequestException or GeminiRateLimitedException)
+                await usage.RefundCallAsync(call, cancellationToken);
             return Refusal("Порівняти фото не вдалося. Спробуйте пізніше.", StatusCodes.Status502BadGateway);
         }
 
         var row = new PhotoComparison
         {
             ReportId = id,
-            CompanyId = report.CompanyId,
+            CompanyId = details.Report.CompanyId,
             BeforeSessionId = request.BeforeSessionId,
             AfterSessionId = request.AfterSessionId,
             RequestedByUserId = User.GetUserId()!.Value,

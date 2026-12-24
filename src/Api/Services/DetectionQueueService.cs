@@ -84,10 +84,14 @@ public class DetectionQueueService(
             { StatusCode = StatusCodes.Status500InternalServerError };
     }
 
-    /// <summary>Скільки звернень до ШІ компанія зробила сьогодні й скільки їй дозволено.</summary>
-    public async Task<(int Used, int Limit)> UsageAsync(CancellationToken cancellationToken) =>
-        (await jobs.CountCreatedSinceAsync(StartOfToday(), cancellationToken),
-            await limits.EffectiveAsync(tenant.CompanyId, cancellationToken));
+    /// <summary>Займає місце в денному ліміті для одного порівняння фото.</summary>
+    /// <returns><c>false</c> — ліміт вичерпано.</returns>
+    public async Task<bool> ReserveCallAsync(Guid subjectId, CancellationToken cancellationToken) =>
+        await jobs.ReserveCallAsync(() => { }, subjectId, tenant.CompanyId, DateTime.UtcNow, StartOfToday(),
+            await limits.EffectiveAsync(tenant.CompanyId, cancellationToken), cancellationToken);
+
+    public Task RefundCallAsync(Guid subjectId, CancellationToken cancellationToken) =>
+        jobs.RefundCallAsync(subjectId, cancellationToken);
 
     /// <summary>
     /// «Результат отримано» скасовує push, тому позначку ставить лише власник завдання:

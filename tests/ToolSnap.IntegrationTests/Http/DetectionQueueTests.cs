@@ -477,6 +477,34 @@ public class DetectionQueueTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Deleting_the_photos_does_not_give_the_calls_back()
+    {
+        await using var host = await HostAsync();
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.Client(company.Owner.AccessToken);
+        var dev = await company.LoginAsync(ApiFactory.AppDeveloperEmail);
+        (await dev.PutAsJsonAsync($"system/detection-limit/companies/{company.Owner.CompanyId}",
+            new DetectionLimitDto(2))).EnsureSuccessStatusCode();
+
+        var sessions = new List<Guid>();
+        for (var i = 0; i < 2; i++)
+        {
+            sessions.Add(await SessionWithPhotoAsync(client));
+            var started = await client.PostAsync($"photos-for-detection/detect/{sessions[i]}", null);
+            Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        }
+
+        await host.Processor().RunOnceAsync(CancellationToken.None);
+        foreach (var photo in await (await client.GetAsync("photos-for-detection")).ReadAsync<List<PhotoForDetectionDto>>())
+            (await client.DeleteAsync($"photos-for-detection/{photo.Id}")).EnsureSuccessStatusCode();
+        foreach (var session in sessions)
+            (await client.DeleteAsync($"photo-sessions/{session}")).EnsureSuccessStatusCode();
+
+        var again = await client.PostAsync($"photos-for-detection/detect/{await SessionWithPhotoAsync(client)}", null);
+        Assert.Equal((HttpStatusCode)429, again.StatusCode);
+    }
+
+    [Fact]
     public async Task Appdeveloper_changes_limits_but_sees_no_company_data()
     {
         var company = await TestCompany.RegisterAsync(factory);

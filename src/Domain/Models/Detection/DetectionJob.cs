@@ -161,6 +161,24 @@ public class DetectionJob : ITenantOwned
     private static string Trim(string error) => error.Length <= 500 ? error : error[..500];
 }
 
+/// <summary>
+/// Звернення до ШІ, яке витратило місце в денному ліміті. Окремий запис, а не підрахунок завдань: видалення сесії, фото
+/// чи працівника не повертає вже витраченого.
+/// </summary>
+public class AiCall : ITenantOwned
+{
+    public Guid Id { get; private set; }
+    public Guid CompanyId { get; set; }
+
+    /// <summary>Завдання чи порівняння, для якого зайнято місце. Без зовнішнього ключа: запис переживає його видалення.</summary>
+    public Guid SubjectId { get; private set; }
+
+    public DateTime CreatedAt { get; private set; }
+
+    public static AiCall New(Guid subjectId, DateTime now) =>
+        new() { Id = Guid.NewGuid(), SubjectId = subjectId, CreatedAt = now };
+}
+
 /// <summary>Окреме значення денного ліміту розпізнавань для компанії (рішення 2).</summary>
 public class CompanyDetectionLimit
 {
