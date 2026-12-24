@@ -1,4 +1,5 @@
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Common.Persistence;
 using Application.Common.Settings;
 using Domain.Models.Detection;
@@ -46,24 +47,32 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         await context.LockAsync($"ai-limit:{companyId}", cancellationToken);
         var added = await GetBySessionAsync(job.PhotoSessionId, cancellationToken);
         if (added is null && await CountCreatedSinceAsync(since, cancellationToken) < limit)
+        {
             added = await AddOrGetAsync(job, cancellationToken);
+            context.AiCalls.Add(AiCall.New(added.Id, added.CreatedAt));
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         transaction.Commit();
         return added;
     }
 
     public async Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken)
-        // Скасоване ще в черзі до ШІ не дійшло, тож ліміту не витрачає; скасоване під час обробки — витрачає.
-        => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since
-               && !(x.Status == DetectionJobStatuses.Cancelled && x.Attempts == 0), cancellationToken)
-           + await context.PhotoComparisons.CountAsync(x => x.CreatedAt >= since, cancellationToken)
-           + await context.PhotoChecks.CountAsync(x => x.ComparedAt >= since, cancellationToken);
+        => await context.AiCalls.CountAsync(x => x.CreatedAt >= since, cancellationToken);
 
     public async Task<bool> RequeueWithinLimitAsync(
         DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
-        => await ReserveComparisonAsync(() => job.Requeue(DateTime.UtcNow), companyId, since, limit, cancellationToken);
+    {
+        var now = DateTime.UtcNow;
+        return await ReserveCallAsync(() => job.Requeue(now), job.Id, companyId, now, since, limit, cancellationToken);
+    }
 
-    public async Task<bool> ReserveComparisonAsync(
-        Action reserve, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
+    public Task RefundCallAsync(Guid subjectId, CancellationToken cancellationToken)
+        => context.AiCalls.Where(x => x.SubjectId == subjectId)
+            .OrderByDescending(x => x.CreatedAt).Take(1).ExecuteDeleteAsync(cancellationToken);
+
+    public async Task<bool> ReserveCallAsync(Action reserve, Guid subjectId, Guid companyId, DateTime now, DateTime since,
+        int limit, CancellationToken cancellationToken)
     {
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
         await context.LockAsync($"ai-limit:{companyId}", cancellationToken);
@@ -71,6 +80,7 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         if (free)
         {
             reserve();
+            context.AiCalls.Add(AiCall.New(subjectId, now));
             await context.SaveChangesAsync(cancellationToken);
         }
 
@@ -175,6 +185,10 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
                 .SetProperty(x => x.FinishedAt, now)
                 .SetProperty(x => x.LockedUntil, (DateTime?)null), cancellationToken) > 0;
 
+        // Скасоване ще в черзі до ШІ не дійшло, тож місце в ліміті звільняється; скасоване під час обробки — ні.
+        if (cancelled && await context.DetectionJobs.AnyAsync(x => x.Id == id && x.Attempts == 0, cancellationToken))
+            await RefundCallAsync(id, cancellationToken);
+
         // Push «результат готовий» уже в черзі, але ще не пішов — більше не потрібен.
         var dedupKey = $"detection:{id}";
         if (await context.DetectionJobs.AnyAsync(x => x.Id == id, cancellationToken))
@@ -211,7 +225,8 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
     }
 }
 
-public class DetectionLimits(ApplicationDbContext context, DetectionSettings settings) : IDetectionLimits
+public class DetectionLimits(ApplicationDbContext context, DetectionSettings settings, ISubscriptionAccess access,
+    SubscriptionSettings subscription) : IDetectionLimits
 {
     public async Task<int> SystemDefaultAsync(CancellationToken cancellationToken)
     {
@@ -258,7 +273,14 @@ public class DetectionLimits(ApplicationDbContext context, DetectionSettings set
             .ExecuteDeleteAsync(cancellationToken) > 0;
 
     public async Task<int> EffectiveAsync(Guid companyId, CancellationToken cancellationToken)
-        => await CompanyOverrideAsync(companyId, cancellationToken) ?? await SystemDefaultAsync(cancellationToken);
+    {
+        // Без підписки повернення й дії з черги телефона ще приймаються, але платних звернень до ШІ вони не роблять.
+        if (subscription.Enforce && (await access.GetAsync(companyId, cancellationToken)).State
+            is not (SubscriptionState.Active or SubscriptionState.Grace))
+            return 0;
+
+        return await CompanyOverrideAsync(companyId, cancellationToken) ?? await SystemDefaultAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<CompanyLimitRow>> CompaniesAsync(CancellationToken cancellationToken)
         => await context.Companies.AsNoTracking()

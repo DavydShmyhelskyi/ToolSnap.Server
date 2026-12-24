@@ -193,8 +193,8 @@ public class PhotoCheckJob(
             return PhotoCheckWaits.Queue;
 
         var limit = await services.GetRequiredService<IDetectionLimits>().EffectiveAsync(check.CompanyId, ct);
-        if (!await services.GetRequiredService<IDetectionJobs>().ReserveComparisonAsync(
-                () => check.Reserve(hash, now), check.CompanyId, StartOfToday(now), limit, ct))
+        if (!await services.GetRequiredService<IDetectionJobs>().ReserveCallAsync(
+                () => check.Reserve(hash, now), check.Id, check.CompanyId, now, StartOfToday(now), limit, ct))
             return PhotoCheckWaits.Limit;
 
         try
@@ -209,6 +209,9 @@ public class PhotoCheckJob(
         {
             logger.LogWarning(ex, "Порівняння фото для перевірки {CheckId} відкладено.", check.Id);
             check.Release();
+            // Нечитабельна чи запізніла відповідь уже могла коштувати грошей; збій і відмова Google — ні.
+            if (ex is HttpRequestException or GeminiRateLimitedException)
+                await services.GetRequiredService<IDetectionJobs>().RefundCallAsync(check.Id, ct);
             return PhotoCheckWaits.Unavailable;
         }
     }

@@ -439,6 +439,12 @@ erDiagram
         timestamptz result_seen_at "порожнє"
         bool is_verification
     }
+    ai_calls {
+        uuid id PK
+        uuid company_id FK
+        uuid subject_id
+        timestamptz created_at
+    }
     action_evidence {
         uuid id PK
         uuid company_id FK

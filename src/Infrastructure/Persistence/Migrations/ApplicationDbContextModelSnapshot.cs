@@ -1035,6 +1035,39 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("detected_tools", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.Detection.AiCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_calls");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_ai_calls_company_id");
+
+                    b.HasIndex("SubjectId")
+                        .HasDatabaseName("ix_ai_calls_subject_id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_ai_calls_company_id_created_at");
+
+                    b.ToTable("ai_calls", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>
                 {
                     b.Property<Guid>("CompanyId")
@@ -4606,6 +4639,16 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Model");
 
                     b.Navigation("PhotoSession");
+                });
+
+            modelBuilder.Entity("Domain.Models.Detection.AiCall", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_calls_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.Detection.CompanyDetectionLimit", b =>

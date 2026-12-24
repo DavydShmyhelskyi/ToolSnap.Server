@@ -38,12 +38,15 @@ public interface IDetectionJobs
         DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Займає місце в денному ліміті для порівняння фото: виконує <paramref name="reserve"/> і зберігає зміни під тим
+    /// Займає місце в денному ліміті: виконує <paramref name="reserve"/>, записує виклик і зберігає зміни під тим
     /// самим блокуванням, що й постановка розпізнавань.
     /// </summary>
     /// <returns><c>false</c> — ліміт вичерпано.</returns>
-    Task<bool> ReserveComparisonAsync(
-        Action reserve, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
+    Task<bool> ReserveCallAsync(Action reserve, Guid subjectId, Guid companyId, DateTime now, DateTime since, int limit,
+        CancellationToken cancellationToken);
+
+    /// <summary>Повертає останнє зайняте місце: до ШІ не звернулися або він відповів збоєм.</summary>
+    Task RefundCallAsync(Guid subjectId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Скільки разів поточна компанія зверталася до ШІ з <paramref name="since"/>: завдання
