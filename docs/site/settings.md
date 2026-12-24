@@ -57,6 +57,7 @@
 | `AdminLogin:AllowPassword` | `true` | `false` — у панель лише за кодом із застосунку |
 | `Login:MaxFailures` | 5 | невдалих спроб поспіль з однієї адреси до блокування логіна |
 | `Login:MaxFailuresPerLogin` | 50 | те саме з усіх адрес разом |
+| `Login:MaxTakenLogins` | 30 | скільки разів за цей час людина може дізнатися, що пошта, телефон чи логін уже зайняті |
 | `Login:LockoutMinutes` | 15 | на скільки хвилин |
 | `RateLimits:LoginPerMinute` | 10 | спроб входу за хвилину з однієї адреси |
 | `RateLimits:RegisterPerHour` | 5 | реєстрацій за годину з однієї адреси |
