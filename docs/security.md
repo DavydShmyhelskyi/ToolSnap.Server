@@ -41,7 +41,9 @@ dotnet user-secrets list --project src/Api | Select-String '^Encryption:' | Set-
 1. Зупиніть API і зробіть копію бази (`pg_dump -Fc`). Спершу відпрацюйте все на копії.
 2. Згенеруйте нові `Encryption:Key` і `Encryption:LookupKey` (по 32 випадкові байти, base64).
 3. В одній транзакції розшифруйте старими ключами й зашифруйте новими всі зашифровані поля
-   (`users.email`, `users.phone`, `users.fcm_token`, `user_devices.fcm_token`), а також
+   (`users.email`, `users.phone`, `users.fcm_token`, `user_devices.fcm_token`,
+   `email_change_requests.new_email`, `renters.phone`, `renters.document_note`; повний перелік —
+   `HasConversion(encrypted)` в `ApplicationDbContext`), а також
    перерахуйте пошукові індекси `users.email_lookup`, `users.phone_lookup` і
    `user_devices.fcm_lookup` новим `LookupKey`. Після цього перевірте, що кожне значення
    читається новими ключами й індекс збігається; інакше відкотіть транзакцію.
@@ -80,7 +82,8 @@ dotnet user-secrets list --project src/Api | Select-String '^Encryption:' | Set-
 
 ## Що зашифровано, а що ні
 
-Зашифровано: `users.email`, `users.phone`, `users.fcm_token`, `user_devices.fcm_token`. Ім'я користувача (логін) не шифрується.
+Зашифровано: `users.email`, `users.phone`, `users.fcm_token`, `user_devices.fcm_token`, `email_change_requests.new_email`,
+`renters.phone`, `renters.document_note`. Ім'я користувача (логін) не шифрується.
 Токени оновлення не зберігаються зовсім — лише їхні SHA-256. Паролі — BCrypt.
 ПІБ, GPS-координати й фото на рівні полів не шифруються: їх захищає шифрування на хостингу.
 

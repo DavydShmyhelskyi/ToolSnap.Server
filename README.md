@@ -345,8 +345,8 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Po
 - `src/Detection/` — розпізнавання (Gemini, промпт, обробка черги `detection_jobs`);
 - `src/Workers/` — окремі процеси: `ToolSnap.Notifications.Worker`, `ToolSnap.Detection.Worker`
   і спільна бібліотека `ToolSnap.Workers.Common` (health-checks, JSON-логи);
-- `deploy/` — ініціалізація ролей бази й права для docker compose, тека ключа Firebase;
-- `tests/` — інтеграційні тести;
+- `deploy/` — ролі бази й права для docker compose, проксі, скрипти копій, тека ключа Firebase;
+- `tests/` — модульні та інтеграційні тести;
 - `docs/` — архітектура, база, API, сценарії, безпека, офлайн-режим, Firebase, iOS, модулі,
   фонові сервіси, перевірка UI/UX.
 
