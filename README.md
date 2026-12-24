@@ -5,6 +5,8 @@ ToolSnap — система обліку інструментів і техні�
 облік автопарку (техніка, причепи, пальне, обслуговування), кілька компаній в одній системі,
 синхронізація для роботи без зв'язку.
 
+**▶ Спробувати: [демо в браузері](https://davydshmyhelskyi.github.io/ToolSnap.Demo/)** — панель і застосунок з вигаданими даними, без встановлення й входу.
+
 **📖 Документація: [davydshmyhelskyi.github.io/ToolSnap.Server](https://davydshmyhelskyi.github.io/ToolSnap.Server/)** —
 встановлення з нуля, ролі, схеми, API, безпека, резервні копії. Окремо:
 [панель](https://davydshmyhelskyi.github.io/ToolSnap.AdminReact/) і
