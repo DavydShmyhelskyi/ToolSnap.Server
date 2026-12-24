@@ -271,6 +271,8 @@ docker compose ps                # api — healthy; notifications і detection �
   одноразовий сервіс `db-grants` (`deploy/db/grants.sql`) після міграцій API.
 - Перевірка стану: `GET /health/live` і `GET /health/ready` у кожного процесу.
 - Зупинити, не видаляючи дані: `docker compose stop`.
+- Сервер в інтернеті — HTTPS, панель на тому самому домені, щоденні перевірені копії: `docker-compose.hosting.yml`,
+  покроково в [docs/site/hosting.md](docs/site/hosting.md).
 
 ### Фонові сервіси окремо від API (локально)
 
