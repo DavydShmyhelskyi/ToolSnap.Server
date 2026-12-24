@@ -39,7 +39,10 @@ namespace Application.Entities.ToolLiabilities.Commands
 
             try
             {
-                entity.RejectDamage(request.Note);
+                if (await ToolOnHands.NeedsOpenRecordAsync(queries, entity, cancellationToken))
+                    entity.RevertToOpen();
+                else
+                    entity.RejectDamage(request.Note);
                 return await repository.UpdateAsync(entity, cancellationToken);
             }
             catch (Exception ex)
@@ -167,7 +170,7 @@ namespace Application.Entities.ToolLiabilities.Commands
                 if (claims.Count > 0)
                     await repository.DeleteClaimsAsync(claims, cancellationToken);
 
-                var onHands = entity.IsOpen && entity.ToolAssignment is { ReturnedAt: null };
+                var onHands = entity.IsOpen && await ToolOnHands.NeedsOpenRecordAsync(queries, entity, cancellationToken);
                 ToolLiability result;
                 if (onHands)
                 {

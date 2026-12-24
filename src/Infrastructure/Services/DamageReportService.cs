@@ -158,6 +158,15 @@ public class DamageReportService(
         var amount = decision.Amount ?? (decision.Payer is null && confirmed ? liability!.CompensationAmount : null);
         if (report.DecidedAt is not null && newPayer is not null && newPayer != report.Payer)
             return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
+        if (rejected && report.DecidedAt is not null && report.LiabilityId is { } liabilityId)
+        {
+            var debtId = new ToolLiabilityId(liabilityId);
+            // «Відхилено» обіцяє працівникові, що боргу немає, а він лишився б.
+            if (report.Payer == DamagePayers.Worker && await context.ToolLiabilities.AnyAsync(
+                    l => l.Id == debtId && l.ClosedAt == null && l.Status == ToolLiabilityStatus.Damaged, cancellationToken))
+                return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
+        }
+
         var decidesNow = report.DecidedAt is null && (newPayer is not null || rejected);
         if (decidesNow && newPayer == DamagePayers.Worker)
         {
@@ -248,12 +257,15 @@ public class DamageReportService(
         // Працівник уже надіслав квитанцію: спершу її розглядають у «Боргах».
         if (liability.PendingClaim is not null) return;
         var others = await context.DamageReports.AnyAsync(r => r.Id != report.Id && r.AssignmentId == aid
-            && r.DecidedAt == null, cancellationToken);
+            && r.ResponsibleUserId == user && r.DecidedAt == null, cancellationToken);
         if (others) return;
 
         var assignment = await context.ToolAssignments
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
-        if (assignment is { ReturnedAt: null } && assignment.UserId == userId)
+        // Інструмент сходив до іншого й повернувся: відкритий запис уже є, другого база не прийме.
+        var hasOpen = await context.ToolLiabilities.AnyAsync(l => l.ToolAssignmentId == assignmentId
+            && l.ClosedAt == null && l.Status == ToolLiabilityStatus.Open, cancellationToken);
+        if (assignment is { ReturnedAt: null } && assignment.UserId == userId && !hasOpen)
             liability.RevertToOpen();
         else
             liability.RejectDamage(report.DecisionNote);
