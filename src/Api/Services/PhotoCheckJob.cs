@@ -260,11 +260,17 @@ public class PhotoCheckJob(
     private static async Task NotifyAsync(IServiceProvider services, ApplicationDbContext context, PhotoCheck check,
         CancellationToken ct)
     {
-        var toolId = new ToolId(check.ToolId);
+        // Порівняння одне на все фото, тож пошкодженим може бути будь-який з інструментів на ньому: називаємо всі.
+        var toolIds = check.Mismatch ? [new ToolId(check.ToolId)]
+            : (await context.PhotoChecks.AsNoTracking()
+                .Where(x => x.PhotoSessionId == check.PhotoSessionId && x.PreviousSessionId == check.PreviousSessionId)
+                .Select(x => x.ToolId).Distinct().ToListAsync(ct)).Select(x => new ToolId(x)).ToList();
         var userId = new UserId(check.UserId);
-        var tool = await context.Tools.AsNoTracking().Where(t => t.Id == toolId)
+        var names = (await context.Tools.AsNoTracking().Where(t => toolIds.Contains(t.Id))
             .Select(t => t.Nickname ?? t.Model!.Title + (t.SerialNumber == null ? "" : " " + t.SerialNumber))
-            .FirstOrDefaultAsync(ct) ?? "—";
+            .ToListAsync(ct)).Order(StringComparer.CurrentCulture).ToList();
+        var tool = names.Count == 0 ? "—"
+            : string.Join(", ", names.Take(4)) + (names.Count > 4 ? $" +{names.Count - 4}" : "");
         var person = await context.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName)
             .FirstOrDefaultAsync(ct) ?? "—";
         var finding = Findings(check.Findings).FirstOrDefault();

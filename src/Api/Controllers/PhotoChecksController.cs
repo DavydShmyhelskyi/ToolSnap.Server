@@ -1,5 +1,6 @@
 using Api.Security;
 using Api.Services;
+using Domain.Models.Evidence;
 using Domain.Models.PhotoChecks;
 using Domain.Models.Tools;
 using Domain.Models.Users;
@@ -61,7 +62,15 @@ public class PhotoChecksController(ApplicationDbContext context) : ControllerBas
         if (check.Status != PhotoCheckStatuses.Attention) return Conflict("Ця перевірка не потребує рішення.");
         if (check.Decision is not null) return Conflict("Рішення щодо цього фото вже є.");
 
-        check.Decide(request.Confirmed, User.GetUserId()!.Value, request.Note);
+        var userId = User.GetUserId()!.Value;
+        check.Decide(request.Confirmed, userId, request.Note);
+        // Невідповідність має ще й позначку на самій дії: питання те саме, тож удруге не питаємо.
+        if (check.Mismatch)
+            foreach (var flag in await context.AttentionFlags.Where(f => f.SubjectType == check.SubjectType
+                         && f.SubjectId == check.SubjectId && f.Action == check.Action && f.ReviewedAt == null
+                         && (f.Code == AttentionCodes.WrongTool || f.Code == AttentionCodes.WrongModel))
+                         .ToListAsync(cancellationToken))
+                flag.Review(userId, check.DecisionNote);
         await context.SaveChangesAsync(cancellationToken);
         return Ok((await ToDtoAsync([check], cancellationToken))[0]);
     }

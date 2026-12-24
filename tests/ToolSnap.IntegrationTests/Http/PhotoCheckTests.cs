@@ -267,6 +267,8 @@ public class PhotoCheckTests(ApiFactory factory)
             (await site.Admin.PatchAsJsonAsync(url, new DecidePhotoCheckDto(false, null))).StatusCode);
 
         Assert.Empty(await ChecksAsync(site.Admin, open: true));
+        // Та сама невідповідність не лишається ще й позначкою, яку треба переглянути окремо.
+        Assert.DoesNotContain(AttentionCodes.WrongTool, await FlagsAsync(site));
         Assert.Equal(tool, await (await site.Admin.GetAsync($"tools/{site.Tool}")).Content.ReadAsStringAsync());
         Assert.Equal(debts, await (await site.Admin.GetAsync("tool-valuations/liabilities")).Content.ReadAsStringAsync());
     }
@@ -364,7 +366,14 @@ public class PhotoCheckTests(ApiFactory factory)
 
         Assert.Equal((2, 1), (site.Gemini.Recognitions, site.Gemini.Comparisons));
         Assert.Equal(3, (await ChecksAsync(site.Admin, open: true)).Count);
-        Assert.Single(await QueuedAsync(site.Company.Owner.Id));
+        // Чий саме корпус тріснув, за одним порівнянням не сказати: сповіщення одне й називає всі три.
+        var push = Assert.Single(await QueuedAsync(site.Company.Owner.Id));
+        foreach (var tool in tools)
+        {
+            var serial = (await (await site.Admin.GetAsync($"tools/{tool}")).ReadAsync<JsonElement>())
+                .GetProperty("serialNumber").GetString()!;
+            Assert.Contains(serial, push.Body);
+        }
     }
 
     [Fact]
