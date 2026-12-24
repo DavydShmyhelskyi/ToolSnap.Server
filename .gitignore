@@ -406,3 +406,6 @@ mail-outbox/
 
 # Звіти mutation testing
 StrykerOutput/
+
+# Зібраний сайт документації (mkdocs build)
+/site/
