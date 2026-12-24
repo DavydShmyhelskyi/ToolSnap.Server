@@ -95,6 +95,63 @@ namespace Api.DTOs
         }
     }
 
+    /// <summary>Позиція оренди в синхронізації. Поля після <c>ReturnedAt</c> — лише адміністрації.</summary>
+    public record SyncRentalItemDto(
+        Guid Id,
+        Guid ToolId,
+        DateTime? HandedOverAt,
+        DateTime? ReturnedAt,
+        string? SerialNumber = null,
+        string? ToolTitle = null,
+        decimal? DailyPrice = null,
+        bool? HasHandoverPhoto = null,
+        bool? HasReturnPhoto = null,
+        bool? IsDamaged = null,
+        string? DamageNote = null,
+        int? Days = null,
+        decimal? Charge = null);
+
+    /// <summary>
+    /// Відкрита оренда в синхронізації телефона. Працівникові — лише те, з чого «Де інструмент» знає, що він
+    /// в оренді й до якого часу: без клієнта, грошей і приміток. Поля після <c>Items</c> — лише адміністрації.
+    /// Номери оренди й позиції потрібні старим версіям застосунку: без них вони не читають запис.
+    /// </summary>
+    public record SyncRentalDto(
+        Guid Id,
+        DateTime DueAt,
+        bool IsOverdue,
+        IReadOnlyList<SyncRentalItemDto> Items,
+        Guid? RenterId = null,
+        string? RenterName = null,
+        string? CreatedByName = null,
+        DateTime? StartsAt = null,
+        DateTime? ClosedAt = null,
+        string? Status = null,
+        decimal? Deposit = null,
+        string? Note = null,
+        decimal? Charge = null,
+        decimal? Paid = null,
+        decimal? Balance = null,
+        decimal? DepositHeld = null,
+        IReadOnlyList<RentalPaymentDto>? Payments = null)
+    {
+        public static SyncRentalDto ForViewer(Rental rental, bool privileged)
+        {
+            // Телефону клієнта в застосунку немає ні в кого: він лише в панелі.
+            var full = RentalDto.FromDomain(rental, withContacts: false);
+            if (!privileged)
+                return new SyncRentalDto(full.Id, full.DueAt, full.IsOverdue, full.Items
+                    .Select(i => new SyncRentalItemDto(i.Id, i.ToolId, i.HandedOverAt, i.ReturnedAt)).ToList());
+
+            return new SyncRentalDto(full.Id, full.DueAt, full.IsOverdue,
+                full.Items.Select(i => new SyncRentalItemDto(i.Id, i.ToolId, i.HandedOverAt, i.ReturnedAt,
+                    i.SerialNumber, i.ToolTitle, i.DailyPrice, i.HasHandoverPhoto, i.HasReturnPhoto, i.IsDamaged,
+                    i.DamageNote, i.Days, i.Charge)).ToList(),
+                full.RenterId, full.RenterName, full.CreatedByName, full.StartsAt, full.ClosedAt, full.Status,
+                full.Deposit, full.Note, full.Charge, full.Paid, full.Balance, full.DepositHeld, full.Payments);
+        }
+    }
+
     public record CreateRentalItemDto(Guid ToolId, decimal DailyPrice);
 
     public record CreateRentalDto(
