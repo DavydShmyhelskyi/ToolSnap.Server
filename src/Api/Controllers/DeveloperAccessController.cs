@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
-/// <summary>Доступи розробника очима замовника: дерево дозволів, код, відкликання, журнал.</summary>
+/// <summary>Доступи розробника очима власника компанії: дерево дозволів, код, відкликання, журнал.</summary>
 [ApiController]
 [Api.Security.NotInShowcase]
 [Route("developer-access")]

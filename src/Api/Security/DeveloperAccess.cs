@@ -60,7 +60,7 @@ public static class DeveloperAccess
         }
     }
 
-    /// <summary>Кожна зміна розробника потрапляє в журнал, який бачить замовник.</summary>
+    /// <summary>Кожна зміна розробника потрапляє в журнал, який бачить власник компанії.</summary>
     public class Audit(ApplicationDbContext db) : IAsyncResourceFilter
     {
         public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)

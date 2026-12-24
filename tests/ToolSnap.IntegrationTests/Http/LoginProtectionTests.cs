@@ -98,7 +98,7 @@ public class LoginProtectionTests(ApiFactory factory)
         owner.DefaultRequestHeaders.Authorization = company.Client.DefaultRequestHeaders.Authorization;
         var route = $"users/{company.Owner.Id}/change-password";
 
-        // Навіть із правильним паролем замовника адміністратор його не змінить і телефон свій не підставить.
+        // Навіть із правильним паролем власника компанії адміністратор його не змінить і телефон свій не підставить.
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.PatchAsJsonAsync(route,
             new ChangePasswordDto(TestCompany.Password, "Passw0rd-new"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.PatchAsJsonAsync($"users/{company.Owner.Id}/fcm-token",

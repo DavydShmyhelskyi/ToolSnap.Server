@@ -13,7 +13,7 @@ GET	auth/admin-login/methods	без входу
 POST	auth/admin-login/request	без входу
 POST	auth/admin-login/{id}/approve	адміністрація
 POST	auth/admin-login/{id}/deny	адміністрація
-PUT	auth/company-language	замовник
+PUT	auth/company-language	власник компанії
 POST	auth/login	без входу
 GET	auth/preferences	будь-хто
 PUT	auth/preferences	будь-хто
@@ -51,10 +51,10 @@ DELETE	detected-tools/{id}	адміністрація
 GET	detected-tools/{id}	адміністрація
 GET	detection-jobs/{id}	будь-хто
 PATCH	detection-jobs/{id}/cancel	будь-хто
-GET	developer-access	замовник
-POST	developer-access	замовник
-GET	developer-access/tree	замовник
-DELETE	developer-access/{id}	замовник
+GET	developer-access	власник компанії
+POST	developer-access	власник компанії
+GET	developer-access/tree	власник компанії
+DELETE	developer-access/{id}	власник компанії
 GET	developer-requests	адміністрація
 POST	developer-requests	адміністрація
 GET	developer-requests/{id}/file	адміністрація
@@ -99,7 +99,7 @@ DELETE	models/{id}	довідники
 GET	models/{id}	будь-хто
 PUT	models/{id}	довідники
 GET	modules	будь-хто
-PUT	modules/{module}	замовник
+PUT	modules/{module}	власник компанії
 GET	overdue-report	адміністрація
 GET	photo-sessions	адміністрація
 POST	photo-sessions	будь-хто
@@ -142,7 +142,7 @@ GET	statistics/work-time	адміністрація
 GET	statistics/workers	адміністрація
 GET	statistics/workers/{userId}	адміністрація
 GET	subscription	будь-хто
-POST	subscription/pay	замовник
+POST	subscription/pay	власник компанії
 POST	sync	будь-хто
 GET	sync/problems	адміністрація
 GET	sync/problems/{id}/file	адміністрація

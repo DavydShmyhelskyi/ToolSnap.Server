@@ -214,7 +214,7 @@ public class WorkerBoundariesTests(ApiFactory factory)
         var shortOne = await factory.CreateClient().PostAsJsonAsync("auth/register",
             new
             {
-                fullName = "Новий Замовник",
+                fullName = "Новий Власник компанії",
                 companyName = "Нова",
                 email = $"{Guid.NewGuid():N}@itest.local",
                 password = "Aa12345"

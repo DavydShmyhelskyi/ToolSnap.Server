@@ -10,8 +10,8 @@ namespace Application.Entities.Users
         public static bool IsSelf(this ICurrentUser actor, User target) => actor.Id == target.Id;
 
         /// <summary>
-        /// Замовник керує адміністраторами й працівниками, адміністратор — лише
-        /// працівниками. Замовника не може змінити ніхто, крім нього самого.
+        /// Власник компанії керує адміністраторами й працівниками, адміністратор — лише
+        /// працівниками. Власника компанії не може змінити ніхто, крім нього самого.
         /// </summary>
         public static async Task<bool> CanManageAsync(
             this ICurrentUser actor,

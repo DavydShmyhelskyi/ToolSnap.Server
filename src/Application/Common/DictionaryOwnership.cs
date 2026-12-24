@@ -7,7 +7,7 @@ namespace Application.Common
     {
         /// <summary>
         /// Чий новий запис довідника: розробник застосунку додає системні
-        /// (<c>null</c>), замовник і адміністратор — власні записи компанії.
+        /// (<c>null</c>), власник компанії і адміністратор — власні записи компанії.
         /// </summary>
         public static Guid? DictionaryOwner(this ICurrentUser user, ICurrentTenant tenant) =>
             user.Role == RoleNames.AppDeveloper ? null : tenant.CompanyId;

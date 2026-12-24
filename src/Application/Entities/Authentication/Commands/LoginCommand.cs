@@ -87,13 +87,13 @@ namespace Application.Entities.Authentication.Commands
 
             var roleName = roleOption.Match(r => r.Title, () => "User");
 
-            // Адмін-панель — для замовника й адміністратора; розробник застосунку бачить у ній
+            // Адмін-панель — для власника компанії й адміністратора; розробник застосунку бачить у ній
             // лише системні налаштування (ліміт розпізнавань), даних компаній — ні.
             if (request.Client == SessionClients.Admin
                 && roleName is not (RoleNames.Owner or RoleNames.Admin or RoleNames.AppDeveloper))
                 return new AdminPanelForbiddenException();
 
-            // До першої оплати панель закрита: замовник лише в демо на телефоні. Розробник
+            // До першої оплати панель закрита: власник компанії лише в демо на телефоні. Розробник
             // застосунку належить службовій компанії без підписки й даних компаній не бачить.
             if (request.Client == SessionClients.Admin
                 && roleName != RoleNames.AppDeveloper

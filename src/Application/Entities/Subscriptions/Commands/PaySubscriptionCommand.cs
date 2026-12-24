@@ -17,7 +17,7 @@ public class PaymentUnavailableException()
 public class PaymentFailedException()
     : SubscriptionException("Оплата не пройшла. Гроші не списано.");
 
-/// <summary>Оплата періоду замовником. Суму бере сервер із конфігурації, а не з запиту.</summary>
+/// <summary>Оплата періоду власником компанії. Суму бере сервер із конфігурації, а не з запиту.</summary>
 public record PaySubscriptionCommand : ICompanyOperation, IRequest<Either<SubscriptionException, SubscriptionStatus>>
 {
     public required SubscriptionPeriod Period { get; init; }

@@ -9,7 +9,7 @@ using MediatR;
 
 namespace Application.Entities.Users.Commands
 {
-    /// <summary>Працівника створює замовник або адміністратор; пароль генерує сервер.</summary>
+    /// <summary>Працівника створює власник компанії або адміністратор; пароль генерує сервер.</summary>
     public record CreateUserCommand : IRequest<Either<UserException, CreatedUser>>
     {
         public required string FullName { get; init; }

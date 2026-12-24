@@ -71,7 +71,7 @@ public static class DeveloperRequestStatuses
     public static readonly IReadOnlyList<string> All = [New, "in_progress", "done"];
 }
 
-/// <summary>«Запит розробнику» від замовника чи адміністратора.</summary>
+/// <summary>«Запит розробнику» від власника компанії чи адміністратора.</summary>
 public class DeveloperRequest : ITenantOwned
 {
     public Guid Id { get; init; } = Guid.NewGuid();

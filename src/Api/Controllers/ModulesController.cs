@@ -34,7 +34,7 @@ namespace Api.Controllers
                 .ToList());
         }
 
-        /// <summary>Увімкнути або вимкнути модуль. Лише замовник; вимкнення нічого не видаляє.</summary>
+        /// <summary>Увімкнути або вимкнути модуль. Лише власник компанії; вимкнення нічого не видаляє.</summary>
         [HttpPut("{module}")]
         [Authorize(Policy = Policies.CompanyOwner)]
         [ProducesResponseType(typeof(IReadOnlyList<CompanyModuleDto>), StatusCodes.Status200OK)]
