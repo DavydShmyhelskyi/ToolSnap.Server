@@ -181,8 +181,8 @@ public class CompleteAdminLoginCommandHandler(
             && (await subscription.GetAsync(user.CompanyId, cancellationToken)).State == SubscriptionState.Demo)
             return new AdminLoginSubscriptionException();
 
-        request.Consume();
-        await requests.SaveAsync(cancellationToken);
+        if (!await requests.TryConsumeAsync(request.Id, cancellationToken))
+            return new AdminLoginNotFoundException();
 
         return await sessions.StartAsync(user, role, SessionClients.Admin, command.DeviceName ?? request.Browser,
             cancellationToken);

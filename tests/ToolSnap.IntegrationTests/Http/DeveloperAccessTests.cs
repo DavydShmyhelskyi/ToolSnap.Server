@@ -53,9 +53,12 @@ public partial class DeveloperAccessTests(ApiFactory factory)
         }
 
         var after = await developer.GetAsync("tools");
+        // Без доступу запис для цієї компанії став би спільним для всіх.
+        var shared = await developer.PostAsJsonAsync("tool-types", new CreateToolTypeDto($"Чужий {Guid.NewGuid():N}"));
 
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, after.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, shared.StatusCode);
     }
 
     [Fact]

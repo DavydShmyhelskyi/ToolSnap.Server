@@ -169,6 +169,24 @@ public class SessionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_replaced_token_shown_again_later_closes_the_session()
+    {
+        await using var host = factory.WithWebHostBuilder(b => b.UseSetting("Sessions:RotationGraceSeconds", "0"));
+        var company = await TestCompany.RegisterAsync(factory);
+        var stolen = (await SignInAsync(company.Owner.Email!)).RefreshToken;
+        Task<HttpResponseMessage> Refresh(string? token) =>
+            host.CreateClient().PostAsJsonAsync("auth/refresh", new RefreshTokenDto(token));
+
+        var current = await (await Refresh(stolen)).ReadAsync<AuthenticationResponseDto>();
+        var replay = await Refresh(stolen);
+        var after = await Refresh(current.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await ProfileAsync(current.AccessToken));
+    }
+
+    [Fact]
     public async Task Login_attempts_are_limited()
     {
         var limited = factory.WithWebHostBuilder(b => b.UseSetting("RateLimits:LoginPerMinute", "2")).CreateClient();

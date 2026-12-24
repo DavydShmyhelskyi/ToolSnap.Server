@@ -22,6 +22,7 @@ public class EmailChangeService(
     IEmailSender sender,
     IUserLanguage languages,
     ITenantControl tenant,
+    Application.Common.Security.LoginAttempts attempts,
     ILogger<EmailChangeService> logger) : IEmailChange
 {
     public async Task<PendingEmail?> PendingAsync(UserId userId, CancellationToken cancellationToken)
@@ -40,8 +41,13 @@ public class EmailChangeService(
         var user = await UserAsync(userId, cancellationToken);
         if (user is null)
             return new EmailChangeResult(null, "Ви не можете змінювати цього користувача.", 403);
+        // Спільний рахунок зі зміною пароля: інакше пароль можна було б підбирати тут.
+        var key = $"password@{user.Id.Value}";
+        if (!attempts.TryBegin(key, null))
+            return new EmailChangeResult(null, "Забагато спроб. Спробуйте трохи пізніше.", 429);
         if (!user.VerifyPassword(currentPassword ?? ""))
             return new EmailChangeResult(null, "Неправильний чинний пароль.", 400);
+        attempts.Succeeded(key, null);
 
         var email = newEmail?.Trim() ?? "";
         if (email.Length > 254 || !MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)

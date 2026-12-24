@@ -37,7 +37,13 @@ public partial class AppDeveloperScopeFilter : IAuthorizationFilter
         {
             if (DeveloperPermissions.Allows(access.Permissions, context.HttpContext.Request.Method, template)) return;
         }
-        else if (AllowedRoutes().IsMatch(template)) return;
+        // Заголовок компанії є, а доступу вже немає (строк минув чи його відкликали): без відмови запис для однієї компанії
+        // потрапив би у спільні довідники всіх.
+        else if (AllowedRoutes().IsMatch(template)
+                 && (!context.HttpContext.Request.Headers.ContainsKey(DeveloperAccess.Header)
+                     || context.HttpContext.Request.Method is "GET" or "HEAD"
+                     || template.StartsWith("auth/", StringComparison.Ordinal)
+                     || template.StartsWith("developer/", StringComparison.Ordinal))) return;
 
         context.Result = new ObjectResult("Розробнику застосунку дані компаній недоступні.")
         {

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Security;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.Users.Exceptions;
@@ -25,7 +26,8 @@ namespace Application.Entities.Users.Commands
         IUsersQueries queries,
         IUsersRepository repository,
         IRolesQueries rolesQueries,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        LoginAttempts attempts)
         : IRequestHandler<UpdateUserCommand, Either<UserException, User>>
     {
         public async Task<Either<UserException, User>> Handle(
@@ -76,9 +78,13 @@ namespace Application.Entities.Users.Commands
             if (email is null && phone is null && username is null)
                 return new LoginRequiredException();
 
+            var askedBy = currentUser.Id?.Value ?? Guid.Empty;
+            if (!attempts.TryAskIfTaken(askedBy))
+                return new TooManyPasswordAttemptsException(entity.Id);
             var taken = await queries.FindTakenLoginAsync(email, phone, username, entity.Id, cancellationToken);
             if (taken is not null)
                 return new LoginTakenException(taken.Value);
+            attempts.WasFree(askedBy);
 
             try
             {

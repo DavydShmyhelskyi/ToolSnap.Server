@@ -11,6 +11,9 @@ public interface IAdminLoginRepository
 
     Task<AdminLoginRequest?> FindAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Підтверджений запит використовують один раз, навіть якщо завершують його одночасно.</summary>
+    Task<bool> TryConsumeAsync(Guid id, CancellationToken cancellationToken);
+
     Task SaveAsync(CancellationToken cancellationToken);
 
     /// <summary>Прибирає запити, що давно втратили сенс.</summary>

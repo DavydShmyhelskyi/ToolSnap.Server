@@ -31,6 +31,10 @@ namespace Infrastructure.Persistence.Repositories
         public Task<AdminLoginRequest?> FindAsync(Guid id, CancellationToken cancellationToken) =>
             context.AdminLoginRequests.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+        public async Task<bool> TryConsumeAsync(Guid id, CancellationToken cancellationToken) =>
+            await context.AdminLoginRequests.Where(x => x.Id == id && x.Status == AdminLoginStatuses.Approved)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, AdminLoginStatuses.Consumed), cancellationToken) > 0;
+
         public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 
         public async Task PurgeOldAsync(DateTime before, CancellationToken cancellationToken) =>

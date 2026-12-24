@@ -97,6 +97,27 @@ public class WorkerLoginTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Taken_logins_cannot_be_looked_up_without_end()
+    {
+        await using var host = factory.WithWebHostBuilder(b => b.UseSetting("Login:MaxTakenLogins", "3"));
+        var company = await TestCompany.RegisterAsync(factory);
+        var (stranger, _) = await (await TestCompany.RegisterAsync(factory)).AddUserAsync("worker");
+        var (worker, signedIn) = await company.AddUserAsync("worker");
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = signedIn.DefaultRequestHeaders.Authorization;
+        async Task<HttpStatusCode> RenameAsync(string username) => (await client.PutAsJsonAsync($"users/{worker.Id}",
+            new UpdateUserDto(worker.FullName, null, null, username, null))).StatusCode;
+
+        // Вільні імена спроб не витрачають.
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.OK, await RenameAsync($"free{Guid.NewGuid():N}"[..20]));
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.Conflict, await RenameAsync(stranger.Username!));
+
+        Assert.Equal((HttpStatusCode)429, await RenameAsync(stranger.Username!));
+    }
+
+    [Fact]
     public async Task Two_workers_may_share_a_name_and_a_bad_username_is_refused()
     {
         var company = await TestCompany.RegisterAsync(factory);
