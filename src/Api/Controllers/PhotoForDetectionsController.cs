@@ -57,11 +57,13 @@ namespace Api.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetFilesBySession(
             Guid sessionId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] bool thumb = false)
         {
             var command = new GetPhotoFilesBySessionCommand
             {
-                PhotoSessionId = sessionId
+                PhotoSessionId = sessionId,
+                Thumb = thumb
             };
 
             var result = await sender.Send(command, cancellationToken);

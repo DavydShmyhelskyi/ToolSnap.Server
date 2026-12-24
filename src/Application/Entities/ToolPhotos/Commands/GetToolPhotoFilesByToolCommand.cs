@@ -12,11 +12,14 @@ namespace Application.Entities.ToolPhotos.Commands
         : IRequest<Either<ToolPhotoException, IReadOnlyList<(string FileName, byte[] Content)>>>
     {
         public required Guid ToolId { get; init; }
+
+        /// <summary>Зменшені копії для списків замість оригіналів.</summary>
+        public bool Thumb { get; init; }
     }
 
     public class GetToolPhotoFilesByToolCommandHandler(
         IToolPhotosQueries toolPhotosQueries,
-        IFileStorage fileStorage)
+        IPhotoReader photoFiles)
         : IRequestHandler<GetToolPhotoFilesByToolCommand,
             Either<ToolPhotoException, IReadOnlyList<(string FileName, byte[] Content)>>>
     {
@@ -42,7 +45,7 @@ namespace Application.Entities.ToolPhotos.Commands
                     if (photo.File is null)
                         continue;
 
-                    var content = await fileStorage.ReadAsync(photo.File.StorageKey, cancellationToken);
+                    var (content, _) = await photoFiles.ReadAsync(photo.File, request.Thumb, cancellationToken);
 
                     files.Add((photo.File.OriginalName, content));
                 }
