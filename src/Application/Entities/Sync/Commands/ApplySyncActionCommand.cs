@@ -1,3 +1,4 @@
+using Application.Common.Localization;
 using Application.Common.Behaviours;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
@@ -105,7 +106,11 @@ public class ApplySyncActionCommandHandler(
             catch (ValidationException ex)
             {
                 transaction.Rollback();
-                outcome = SyncOutcome.Rejected(ex.Errors.FirstOrDefault()?.ErrorMessage ?? "Некоректні дані.");
+                // Типові тексти валідатора англійські й без коду: працівникові потрібен зрозумілий, а подробиці — у журналі.
+                logger.LogInformation("Дію {ActionId} типу {Type} не прийнято: {Fields}", action.Id, action.Type,
+                    string.Join(", ", ex.Errors.Select(e => $"{e.PropertyName} {e.ErrorCode}")));
+                outcome = SyncOutcome.Rejected(ex.Errors.Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => ErrorCodes.OfMessage(m) is not null) ?? "Некоректні дані.");
             }
             catch (Exception ex) when (UniqueViolation.Is(ex))
             {
@@ -139,6 +144,11 @@ public class ApplySyncActionCommandHandler(
         try
         {
             await RecordAsync(action, occurredAt, userId, outcome.Error, cancellationToken);
+        }
+        catch (Exception ex) when (UniqueViolation.Is(ex))
+        {
+            // Та сама дія прийшла двічі водночас, і відмову вже записано з першого запиту.
+            dbContext.ClearTracked();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

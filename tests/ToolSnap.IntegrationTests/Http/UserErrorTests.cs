@@ -85,4 +85,24 @@ public class UserErrorTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await company.Client.DeleteAsync($"users/{worker.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await company.Client.GetAsync($"users/{worker.Id}")).StatusCode);
     }
+
+    [Fact]
+    public async Task A_refused_field_is_named_so_that_the_client_can_explain_it()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        async Task<string> RefusalAsync(string route, object body)
+        {
+            var response = await company.Client.PostAsJsonAsync(route, body);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var fields = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("fields");
+            return string.Join("; ", fields.EnumerateArray().Select(f => $"{f.GetProperty("field")} {f.GetProperty("rule")} {f.GetProperty("params")}"));
+        }
+
+        Assert.Equal("title too_long {\"max\":\"100\"}", await RefusalAsync("tool-types", new { title = new string('я', 101) }));
+        Assert.Contains("title too_short {\"min\":\"2\"}", await RefusalAsync("tool-types", new { title = "я" }));
+        Assert.Contains("latitude range {\"min\":\"-90\",\"max\":\"90\"}", await RefusalAsync("locations",
+            new { name = "Склад", locationTypeId = Guid.NewGuid(), latitude = 100, longitude = 0 }));
+        Assert.Contains("name required {}", await RefusalAsync("locations",
+            new { name = "", locationTypeId = Guid.NewGuid(), latitude = 1, longitude = 1 }));
+    }
 }
