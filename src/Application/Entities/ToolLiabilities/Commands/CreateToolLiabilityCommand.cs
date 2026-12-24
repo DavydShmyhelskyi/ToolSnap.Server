@@ -38,7 +38,8 @@ namespace Application.Entities.ToolLiabilities.Commands
             var assignment = found.Match(a => a, () => throw new InvalidOperationException());
 
             var open = await queries.GetOpenByToolAssignmentIdAsync(assignmentId, cancellationToken);
-            if (open.IsSome)
+            // Борг попереднього власника за цією ж видачею не заважає записати борг нинішньому.
+            if (open.Exists(l => l.UserId == assignment.UserId))
                 return new ToolLiabilityAlreadyOpenException(assignmentId);
 
             var tool = await toolsQueries.GetByIdAsync(assignment.ToolId, cancellationToken);

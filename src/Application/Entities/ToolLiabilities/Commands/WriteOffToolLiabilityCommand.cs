@@ -38,8 +38,13 @@ namespace Application.Entities.ToolLiabilities.Commands
 
             try
             {
+                var stays = await ToolOnHands.StaysAfterSettlingAsync(queries, entity, cancellationToken);
                 entity.WriteOff(request.Note);
-                return await repository.UpdateAsync(entity, cancellationToken);
+                var closed = await repository.UpdateAsync(entity, cancellationToken);
+                if (stays)
+                    await repository.AddAsync(
+                        ToolLiability.New(entity.ToolAssignmentId, entity.UserId, entity.PriceAtAssignment), cancellationToken);
+                return closed;
             }
             catch (Exception ex)
             {
