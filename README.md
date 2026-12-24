@@ -5,10 +5,36 @@ ToolSnap — система обліку інструментів і техні�
 облік автопарку (техніка, причепи, пальне, обслуговування), кілька компаній в одній системі,
 синхронізація для роботи без зв'язку.
 
-Це серверний репозиторій. Клієнти:
+## Уся система
 
-- веб-панель адміністратора — репозиторій `ToolSnap.AdminReact`;
-- мобільний застосунок на Flutter — репозиторій `ToolSnap.Flutter`.
+| Частина | Репозиторій | Хто користується | Стек |
+|---|---|---|---|
+| Сервер (тут) | [ToolSnap.Server](https://github.com/DavydShmyhelskyi/ToolSnap.Server) | панель і застосунок через REST API | ASP.NET Core 10, EF Core, PostgreSQL |
+| Панель | [ToolSnap.AdminReact](https://github.com/DavydShmyhelskyi/ToolSnap.AdminReact) | власник, адміністратор, розробник застосунку | React 19, react-admin 5, MUI 7 |
+| Застосунок | [ToolSnap.Flutter](https://github.com/DavydShmyhelskyi/ToolSnap.Flutter) | працівники й адміністрація на об'єкті | Flutter, Android |
+
+```mermaid
+flowchart LR
+  app["Застосунок (Flutter)<br/>черга дій без мережі"] -- "REST, JWT" --> api
+  panel["Панель (React)"] -- "REST, JWT, cookie" --> api
+  api["API (ASP.NET Core)"] --> db[("PostgreSQL<br/>дані й черги")]
+  api --> files[("Фото на диску")]
+  detection["Сервіс розпізнавання"] --> db
+  notifications["Сервіс сповіщень"] --> db
+  detection --> gemini["Google Gemini"]
+  notifications --> fcm["Firebase"] -. push .-> app
+```
+
+**Запустити все разом локально.** Склонуйте три репозиторії в одну теку: сервер як `ToolSnap`, панель як
+`ToolSnap.Admin`, застосунок як `ToolSnap.Flutter` (так їх шукає лаунчер).
+
+1. База, секрети й API: розділ [«Швидкий старт»](#швидкий-старт). API відповідає на `https://localhost:7062` і
+   `http://localhost:5029`.
+2. Панель, у теці `ToolSnap.Admin`: `npm install`, `npm run dev`.
+3. Застосунок на емуляторі Android, у теці `ToolSnap.Flutter`: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5029`.
+
+У Windows, коли секрети вже задано, це саме одним кроком робить [лаунчер](#лаунчер-для-тестування-windows). Оновлювати починайте із сервера:
+нові панель і застосунок розраховані на нього.
 
 ## Скріншоти
 
