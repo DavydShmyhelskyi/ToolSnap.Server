@@ -134,6 +134,61 @@ public class WorkEditsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, tooLate.StatusCode);
     }
 
+    private static async Task<WorkReportDto> ReportAsync(Site site, int photos)
+    {
+        var note = $"було {Guid.NewGuid()}";
+        var file = new SyncFileDto("photo", "a.png", "image/png", Convert.ToBase64String(Pixel));
+        var sync = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null,
+        [
+            new SyncActionDto(Guid.NewGuid(), "report.create", DateTime.UtcNow.AddMinutes(-5), null,
+                new() { LocationId = site.Location, Note = note }, Enumerable.Repeat(file, photos).ToList())
+        ]))).ReadAsync<SyncResponseDto>();
+        Assert.Equal("applied", sync.Results[0].Status);
+        return sync.Changed.WorkReports.Single(r => r.Note == note);
+    }
+
+    [Fact]
+    public async Task Simultaneous_changes_of_a_report_keep_the_photo_limits()
+    {
+        var site = await SiteAsync();
+        for (var round = 0; round < 4; round++)
+        {
+            var two = await ReportAsync(site, 2);
+            await Task.WhenAll(two.Photos.Select(p =>
+                site.WorkerClient.DeleteAsync($"work-reports/{two.Id}/photos/{p.Id}")));
+            var left = await (await site.Company.Client.GetAsync($"work-reports/{two.Id}")).ReadAsync<WorkReportDto>();
+            Assert.Single(left.Photos);
+        }
+
+        var nine = await ReportAsync(site, 9);
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
+        {
+            var file = new ByteArrayContent(Pixel);
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            return site.WorkerClient.PostAsync($"work-reports/{nine.Id}/photos",
+                new MultipartFormDataContent { { file, "File", "b.png" } });
+        }));
+        var full = await (await site.Company.Client.GetAsync($"work-reports/{nine.Id}")).ReadAsync<WorkReportDto>();
+        Assert.Equal(10, full.Photos.Count);
+    }
+
+    [Fact]
+    public async Task A_report_changed_after_the_decision_is_not_left_accepted()
+    {
+        var site = await SiteAsync();
+        for (var round = 0; round < 12; round++)
+        {
+            var report = await ReportAsync(site, 1);
+            await Task.WhenAll(
+                site.WorkerClient.PatchAsJsonAsync($"work-reports/{report.Id}", new EditWorkReportDto("стало")),
+                site.Company.Client.PatchAsJsonAsync($"work-reports/{report.Id}/review", new ReviewWorkReportDto("accepted", null)));
+
+            var after = await (await site.Company.Client.GetAsync($"work-reports/{report.Id}")).ReadAsync<WorkReportDto>();
+            Assert.Equal("стало", after.Note);
+            Assert.Equal(after.ReviewedAt > after.EditedAt ? "accepted" : "submitted", after.Status);
+        }
+    }
+
     [Fact]
     public async Task A_report_made_after_midnight_belongs_to_the_new_local_day()
     {

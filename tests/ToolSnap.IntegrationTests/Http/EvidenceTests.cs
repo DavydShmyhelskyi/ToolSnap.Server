@@ -85,6 +85,26 @@ public class EvidenceTests(ApiFactory factory)
         return session;
     }
 
+    [Fact]
+    public async Task Simultaneous_uploads_do_not_pass_the_session_limit()
+    {
+        var site = await SiteAsync();
+        var session = await SessionAsync(site.WorkerClient);
+        async Task<HttpStatusCode> UploadAsync()
+        {
+            using var form = new MultipartFormDataContent { { new StringContent(session.ToString()), "PhotoSessionId" } };
+            var file = new ByteArrayContent(Convert.FromBase64String(Pixel));
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            form.Add(file, "File", "photo.png");
+            return (await site.WorkerClient.PostAsync("photos-for-detection", form)).StatusCode;
+        }
+
+        // Одне фото вже є, межа — двадцять.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => UploadAsync()));
+
+        Assert.Equal(19, answers.Count(a => a is HttpStatusCode.OK or HttpStatusCode.Created));
+    }
+
     private static async Task<HttpResponseMessage> TakeDirectAsync(HttpClient client, Site site, Guid tool,
         Guid session, Guid userId) =>
         await client.PostAsJsonAsync("tool-assignments", new CreateToolAssignmentDto(

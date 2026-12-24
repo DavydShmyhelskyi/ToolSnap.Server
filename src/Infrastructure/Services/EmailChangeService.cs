@@ -54,8 +54,13 @@ public class EmailChangeService(
             return new EmailChangeResult(null, "Вкажіть коректну пошту.", 400);
         if (string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
             return new EmailChangeResult(null, "Це вже ваша пошта.", 400);
+        // Межі — до перевірки адреси: інакше після них зайняту адресу й далі було б видно за відповіддю.
+        if (await LimitReachedAsync(user, DateTime.UtcNow, cancellationToken)) return TooManyRequests;
+        if (!attempts.TryAskIfTaken(user.Id.Value))
+            return new EmailChangeResult(null, "Забагато спроб. Спробуйте трохи пізніше.", 429);
         if (await TakenAsync(email, userId, cancellationToken))
             return new EmailChangeResult(null, "Такий email уже зайнятий.", 409);
+        attempts.WasFree(user.Id.Value);
 
         return await IssueAsync(user, email, linkBase, notifyOld: true, cancellationToken);
     }
@@ -115,6 +120,13 @@ public class EmailChangeService(
         return (true, language);
     }
 
+    private static EmailChangeResult TooManyRequests =>
+        new(null, "Забагато запитів на зміну пошти. Спробуйте за годину.", 429);
+
+    private async Task<bool> LimitReachedAsync(User user, DateTime now, CancellationToken cancellationToken) =>
+        await context.EmailChangeRequests.CountAsync(
+            r => r.UserId == user.Id && r.CreatedAt > now.AddHours(-1), cancellationToken) >= settings.ChangeRequestsPerHour;
+
     private async Task<EmailChangeResult> IssueAsync(User user, string email, string linkBase, bool notifyOld,
         CancellationToken cancellationToken)
     {
@@ -122,10 +134,7 @@ public class EmailChangeService(
         // Паралельні запити рахуються по черзі, інакше ліміт листів вони обійшли б.
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
         await context.LockAsync($"email-change:{user.Id.Value}", cancellationToken);
-        var recent = await context.EmailChangeRequests
-            .CountAsync(r => r.UserId == user.Id && r.CreatedAt > now.AddHours(-1), cancellationToken);
-        if (recent >= settings.ChangeRequestsPerHour)
-            return new EmailChangeResult(null, "Забагато запитів на зміну пошти. Спробуйте за годину.", 429);
+        if (await LimitReachedAsync(user, now, cancellationToken)) return TooManyRequests;
 
         // Коли лист справді кудись іде, посилання не складаємо із заголовків запиту.
         var baseUrl = !string.IsNullOrWhiteSpace(settings.PublicBaseUrl) ? settings.PublicBaseUrl
