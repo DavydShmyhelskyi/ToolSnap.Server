@@ -175,11 +175,11 @@ dotnet user-secrets list --project src/Api | Select-String '^Encryption:' | Set-
 ## Резервна копія перед міграцією
 
 Перед **кожною** міграцією на робочу базу робимо свіжу копію поза репозиторієм
-(`D:\Study\ToolSnap\backups\`), а саму міграцію спершу перевіряємо на копії бази:
+(наприклад, `../backups/`), а саму міграцію спершу перевіряємо на копії бази:
 
 ```powershell
 docker exec toolsnap-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc -f /tmp/b.dump toolsnap-db'
-docker cp toolsnap-db:/tmp/b.dump D:\Study\ToolSnap\backups\toolsnap-before-<назва>.dump
+docker cp toolsnap-db:/tmp/b.dump ../backups/toolsnap-before-<назва>.dump
 ```
 
 Копії містять дані клієнтів: не комітимо й нікому не передаємо. Відновлюйте
