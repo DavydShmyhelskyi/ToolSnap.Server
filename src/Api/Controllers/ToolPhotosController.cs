@@ -136,7 +136,7 @@ namespace Api.Controllers
         }
 
         /// <summary>Одне фото для мініатюри в списках; 204, якщо фото немає.</summary>
-        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 480 пікселів) замість оригіналу.</param>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("tool/{toolId:guid}/cover")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]

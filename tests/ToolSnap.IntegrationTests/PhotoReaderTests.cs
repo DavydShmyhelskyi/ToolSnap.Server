@@ -28,9 +28,9 @@ public class PhotoReaderTests
     private static bool IsRed(SKBitmap bitmap, int x, int y) => bitmap.GetPixel(x, y) is { Red: > 150, Blue: < 100 };
 
     [Theory]
-    [InlineData(1600, 1200, 480, 360)]
-    [InlineData(900, 1600, 270, 480)]
-    [InlineData(5000, 4, 480, 1)]
+    [InlineData(1600, 1200, 400, 300)]
+    [InlineData(900, 1600, 225, 400)]
+    [InlineData(5000, 4, 400, 1)]
     public void A_thumbnail_keeps_the_proportions(int width, int height, int thumbWidth, int thumbHeight)
     {
         var original = Photo(width, height);
@@ -54,7 +54,7 @@ public class PhotoReaderTests
     {
         using var thumb = SKBitmap.Decode(PhotoReader.Shrink(Oriented(Photo(1600, 1200), orientation)));
 
-        Assert.Equal(orientation >= 5 ? (360, 480) : (480, 360), (thumb.Width, thumb.Height));
+        Assert.Equal(orientation >= 5 ? (300, 400) : (400, 300), (thumb.Width, thumb.Height));
         var (x, y) = (thumb.Width / 2, thumb.Height / 2);
         Assert.Equal(red == "left", IsRed(thumb, 5, y) && !IsRed(thumb, thumb.Width - 5, y));
         Assert.Equal(red == "right", !IsRed(thumb, 5, y) && IsRed(thumb, thumb.Width - 5, y));

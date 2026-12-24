@@ -8,9 +8,11 @@ COPY src/Application/Application.csproj src/Application/
 COPY src/Infrastructure/Infrastructure.csproj src/Infrastructure/
 COPY src/Detection/ToolSnap.Detection.csproj src/Detection/
 COPY src/Api/Api.csproj src/Api/
-RUN dotnet restore src/Api/Api.csproj
+# Лише архітектура образу: інакше рідні бібліотеки всіх систем додають 650 МБ.
+ARG TARGETARCH
+RUN dotnet restore src/Api/Api.csproj -a $TARGETARCH
 COPY src/ src/
-RUN dotnet publish src/Api/Api.csproj -c Release -o /app --no-restore
+RUN dotnet publish src/Api/Api.csproj -c Release -o /app -a $TARGETARCH --no-restore
 # Тека спільного тому фото: власник — непривілейований користувач app образу.
 RUN mkdir -p /data/uploads
 

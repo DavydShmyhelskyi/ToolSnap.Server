@@ -40,7 +40,7 @@ namespace Api.Controllers
         }
 
         /// <summary>Одне фото для мініатюри в списках; 204, якщо фото немає.</summary>
-        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 480 пікселів) замість оригіналу.</param>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("vehicle/{vehicleId:guid}/cover")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -56,7 +56,7 @@ namespace Api.Controllers
         }
 
         /// <summary>Сам файл фото - для карток у пошуку за номером.</summary>
-        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 480 пікселів) замість оригіналу.</param>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("{id:guid}/file")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]

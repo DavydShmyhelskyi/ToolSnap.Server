@@ -389,6 +389,9 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | DELETE | `/tool-photos/{id}` | адміністрація |
 | GET | `/tool-photos/{id}` | будь-хто |
 
+`cover` і `files` інструмента, `cover` і `file` техніки та `files` зйомки приймають `?thumb=true`: замість оригіналу — JPEG до 400
+пікселів. Права ті самі ([ADR 0004](adr/0004-server-thumbnails.md)).
+
 ### tool-statuses
 
 | Метод | Маршрут | Хто |

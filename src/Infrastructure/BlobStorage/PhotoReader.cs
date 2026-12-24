@@ -10,7 +10,7 @@ namespace Infrastructure.BlobStorage;
 /// </summary>
 public class PhotoReader(IFileStorage storage, ILogger<PhotoReader> logger) : IPhotoReader
 {
-    private const int Side = 480;
+    private const int Side = 400;
 
     /// <summary>Стільки пікселів дозволено розгорнути в пам'яті (4 байти на піксель). Малий файл може описувати величезне зображення.</summary>
     private const long MaxPixels = 25_000_000;
@@ -97,7 +97,7 @@ public class PhotoReader(IFileStorage storage, ILogger<PhotoReader> logger) : IP
         surface.Canvas.DrawImage(image, SKRect.Create(width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
 
         using var result = surface.Snapshot();
-        using var encoded = result.Encode(SKEncodedImageFormat.Jpeg, 78);
+        using var encoded = result.Encode(SKEncodedImageFormat.Jpeg, 72);
         return encoded.ToArray();
     }
 
