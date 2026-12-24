@@ -113,6 +113,23 @@ public class AdminLoginTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task One_approval_gives_one_session_even_when_completed_in_parallel()
+    {
+        await using var host = Host();
+        var (phone, _) = await OwnerAsync(host);
+        var browser = Browser(host);
+        var started = await RequestAsync(browser);
+        // Прогрів: без нього перший запит випереджає решту, і одночасності немає.
+        await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => CompleteAsync(browser, started)));
+        (await phone.PostAsync($"auth/admin-login/{started.RequestId}/approve", null)).EnsureSuccessStatusCode();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 16)
+            .Select(_ => Task.Run(() => CompleteAsync(browser, started))));
+
+        Assert.Single(answers, a => a.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Knowing_the_code_is_not_enough_to_get_the_session()
     {
         await using var host = Host();

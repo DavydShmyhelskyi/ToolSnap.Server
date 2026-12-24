@@ -79,7 +79,4 @@ public class AdminLoginRequest
         if (!matches) Attempts++;
         return matches;
     }
-
-    /// <summary>Токен видається лише раз.</summary>
-    public void Consume() => Status = AdminLoginStatuses.Consumed;
 }

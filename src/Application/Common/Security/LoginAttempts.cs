@@ -12,6 +12,9 @@ public class LoginAttemptSettings
     /// <summary>Те саме для логіна з усіх адрес разом: захист від перебору з багатьох машин.</summary>
     public int MaxFailuresPerLogin { get; init; } = 50;
 
+    /// <summary>Скільки разів за вікно людина може дізнатися, що пошта, телефон чи логін уже зайняті.</summary>
+    public int MaxTakenLogins { get; init; } = 30;
+
     /// <summary>Вікно, у якому рахуються невдачі, і тривалість блокування.</summary>
     public int LockoutMinutes { get; init; } = 15;
 }
@@ -42,6 +45,26 @@ public class LoginAttempts(LoginAttemptSettings settings, TimeProvider? time = n
         return Take($"{key}|{address}", settings.MaxFailures, now)
                && Take(key, settings.MaxFailuresPerLogin, now);
     }
+
+    /// <summary>
+    /// Займає спробу перед перевіркою, чи вільний логін. Логіни унікальні в усій системі, тож відповідь «зайнято» видає,
+    /// що людина є в якійсь компанії: перебирати номери так не можна. <c>false</c> — спроби вичерпано.
+    /// </summary>
+    public bool TryAskIfTaken(Guid askedBy)
+    {
+        var now = _time.GetUtcNow();
+        if (_counters.Count > PruneAbove) Prune(now);
+        return Take(TakenKey(askedBy), settings.MaxTakenLogins, now);
+    }
+
+    /// <summary>Логін виявився вільним: така відповідь нічого не видає, і спроба повертається.</summary>
+    public void WasFree(Guid askedBy)
+    {
+        if (_counters.TryGetValue(TakenKey(askedBy), out var counter))
+            _counters.TryUpdate(TakenKey(askedBy), counter with { Count = counter.Count - 1 }, counter);
+    }
+
+    private static string TakenKey(Guid askedBy) => $"taken@{askedBy}";
 
     /// <summary>Пароль правильний: рахунок починається спочатку.</summary>
     public void Succeeded(string login, string? address)

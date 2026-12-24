@@ -205,6 +205,22 @@ public partial class EmailChangeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Guessing_the_password_here_is_limited_like_everywhere()
+    {
+        await using var host = factory.WithWebHostBuilder(b => b.UseSetting("Login:MaxFailuresPerLogin", "3"));
+        var company = await TestCompany.RegisterAsync(factory);
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = company.Client.DefaultRequestHeaders.Authorization;
+        Task<HttpResponseMessage> Ask(string password) => client.PostAsJsonAsync(
+            $"users/{company.Owner.Id}/email-change", new EmailChangeDto($"{Guid.NewGuid():N}@itest.local", password));
+
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Ask("Wrong-1234")).StatusCode);
+
+        Assert.Equal((HttpStatusCode)429, (await Ask(TestCompany.Password)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_taken_address_is_refused_both_at_request_and_at_confirmation()
     {
         var s = await NewAsync();

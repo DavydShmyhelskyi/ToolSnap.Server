@@ -36,8 +36,16 @@ namespace Application.Entities.Authentication.Commands
                 var now = DateTime.UtcNow;
                 var session = await sessions.FindByTokenHashAsync(presented, cancellationToken);
 
-                if (session is null || !session.Accepts(presented, now, grace))
+                if (session is null)
                     return new InvalidRefreshTokenException();
+
+                if (!session.Accepts(presented, now, grace))
+                {
+                    // Токен уже замінено, а його пред'явили знову: одна з двох копій у чужих руках, і невідомо яка.
+                    session.Revoke(now);
+                    await sessions.TrySaveAsync(cancellationToken);
+                    return new InvalidRefreshTokenException();
+                }
 
                 var user = await usersQueries.GetForSessionAsync(session.UserId, cancellationToken);
 
