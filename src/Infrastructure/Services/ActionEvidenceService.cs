@@ -9,6 +9,7 @@ using Domain.Models.DetectedTools;
 using Domain.Models.Detection;
 using Domain.Models.Evidence;
 using Domain.Models.Locations;
+using Domain.Models.PhotoChecks;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Tools;
 using Domain.Models.Users;
@@ -196,6 +197,19 @@ public class ActionEvidenceService(
                 flags.Add(found);
         }
 
+        if (tool is not null && hasPhotos && !await context.PhotoChecks.AnyAsync(x => x.SubjectType == record.SubjectType
+                && x.SubjectId == record.SubjectId && x.Action == record.Action, cancellationToken))
+            await context.PhotoChecks.AddAsync(new PhotoCheck
+            {
+                SubjectType = record.SubjectType,
+                SubjectId = record.SubjectId,
+                Action = record.Action,
+                ToolId = tool.Id.Value,
+                UserId = input.ActorId,
+                PhotoSessionId = session!.Id.Value,
+                PreviousSessionId = await PreviousPhotosAsync(tool.Id, session.Id, cancellationToken)
+            }, cancellationToken);
+
         foreach (var (code, details) in flags)
             await context.AttentionFlags.AddAsync(new AttentionFlag
             {
@@ -261,7 +275,154 @@ public class ActionEvidenceService(
         return unit is not null and not VehicleUsageUnit.None;
     }
 
+    /// <summary>
+    /// Останні фото цього інструмента до теперішньої дії: видача, повернення або прийнята передача. Фото
+    /// повернення порівнюється з видачею, фото видачі — з попереднім поверненням.
+    /// </summary>
+    private async Task<Guid?> PreviousPhotosAsync(ToolId toolId, PhotoSessionId current, CancellationToken cancellationToken)
+    {
+        var assignments = await context.ToolAssignments.AsNoTracking()
+            .Where(a => a.ToolId == toolId && a.CancelledAt == null)
+            .OrderByDescending(a => a.TakenAt).Take(5)
+            .Select(a => new
+            {
+                a.TakenAt,
+                Taken = a.TakenDetectedTool!.PhotoSessionId,
+                a.ReturnedAt,
+                Returned = a.ReturnedDetectedTool == null ? null : a.ReturnedDetectedTool.PhotoSessionId
+            }).ToListAsync(cancellationToken);
+        var transfers = (await context.ToolTransfers.AsNoTracking()
+                .Where(t => t.ToolAssignment!.ToolId == toolId)
+                .OrderByDescending(t => t.InitiatedAt).Take(5).Select(t => t.Id).ToListAsync(cancellationToken))
+            .Select(t => t.Value).ToList();
+        var accepted = await context.ActionEvidence.AsNoTracking()
+            .Where(e => e.SubjectType == AttentionSubjects.ToolTransfer && transfers.Contains(e.SubjectId)
+                        && e.PhotoSessionId != null)
+            .Select(e => new { e.ReceivedAt, e.PhotoSessionId }).ToListAsync(cancellationToken);
+
+        var sessions = assignments.Select(a => (At: a.TakenAt, Session: (Guid?)a.Taken.Value))
+            .Concat(assignments.Where(a => a.ReturnedAt is not null)
+                .Select(a => (At: a.ReturnedAt!.Value, Session: a.Returned?.Value)))
+            .Concat(accepted.Select(a => (At: a.ReceivedAt, Session: a.PhotoSessionId)))
+            .Where(x => x.Session is not null && x.Session != current.Value)
+            .OrderByDescending(x => x.At).Select(x => x.Session!.Value).Distinct();
+        foreach (var candidate in sessions)
+        {
+            var id = new PhotoSessionId(candidate);
+            if (await context.PhotosForDetection.AnyAsync(p => p.PhotoSessionId == id, cancellationToken))
+                return candidate;
+        }
+
+        return null;
+    }
+
     // ---------------------------------------------------------------- звірка з Gemini
+
+    public async Task<PhotoIdentity> IdentifyAsync(PhotoCheck check, CancellationToken cancellationToken)
+    {
+        var session = new PhotoSessionId(check.PhotoSessionId);
+        var job = await jobs.GetBySessionAsync(session, cancellationToken);
+        if (job is null || (job.CanRetryLater && check.WaitReason == PhotoCheckWaits.Unavailable))
+        {
+            var limit = await limits.EffectiveAsync(tenant.CompanyId, cancellationToken);
+            var queued = job is null
+                ? await jobs.AddWithinLimitAsync(
+                    DetectionJob.NewVerification(new UserId(check.UserId), session, DateTime.UtcNow),
+                    tenant.CompanyId, StartOfToday(), limit, cancellationToken) is not null
+                : await jobs.RequeueWithinLimitAsync(job, tenant.CompanyId, StartOfToday(), limit, cancellationToken);
+            await SetPendingFlagAsync(check, queued ? AttentionCodes.VerifyPending : AttentionCodes.NotVerified,
+                cancellationToken);
+            return new PhotoIdentity(queued ? PhotoIdentityState.Pending : PhotoIdentityState.Limit);
+        }
+
+        if (!job.IsFinished)
+            return new PhotoIdentity(PhotoIdentityState.Pending);
+        if (job.CanRetryLater)
+        {
+            await SetPendingFlagAsync(check, AttentionCodes.NotVerified, cancellationToken);
+            return new PhotoIdentity(PhotoIdentityState.Unavailable);
+        }
+
+        var evidence = await context.ActionEvidence.AsNoTracking().FirstOrDefaultAsync(
+            e => e.SubjectType == check.SubjectType && e.SubjectId == check.SubjectId && e.Action == check.Action
+                 && e.ChosenModelId != null, cancellationToken);
+        if (evidence is null)
+            return new PhotoIdentity(PhotoIdentityState.Unknown);
+        var verdict = await VerdictAsync(job, evidence, cancellationToken);
+        foreach (var flag in await PendingFlagsAsync(check, cancellationToken))
+            Apply(flag, verdict);
+        await context.SaveChangesAsync(cancellationToken);
+        return verdict switch
+        {
+            { Code: AttentionCodes.WrongTool or AttentionCodes.WrongModel } other
+                => new PhotoIdentity(PhotoIdentityState.Other, other.Details),
+            { Code: AttentionCodes.NotVerified } => new PhotoIdentity(PhotoIdentityState.Unknown),
+            _ => new PhotoIdentity(PhotoIdentityState.Same)
+        };
+    }
+
+    public async Task MarkNotVerifiedAsync(PhotoCheck check, bool notVerified, CancellationToken cancellationToken)
+    {
+        if (notVerified)
+        {
+            await SetPendingFlagAsync(check, AttentionCodes.NotVerified, cancellationToken);
+            return;
+        }
+
+        context.AttentionFlags.RemoveRange(await PendingFlagsAsync(check, cancellationToken));
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Непереглянуті «звіряється» й «не перевірено» цієї дії.</summary>
+    private async Task<List<AttentionFlag>> PendingFlagsAsync(PhotoCheck check, CancellationToken cancellationToken) =>
+        await context.AttentionFlags.Where(f => f.SubjectType == check.SubjectType && f.SubjectId == check.SubjectId
+            && f.Action == check.Action && f.ReviewedAt == null
+            && (f.Code == AttentionCodes.VerifyPending || f.Code == AttentionCodes.NotVerified))
+            .ToListAsync(cancellationToken);
+
+    private async Task SetPendingFlagAsync(PhotoCheck check, string code, CancellationToken cancellationToken)
+    {
+        var flag = (await PendingFlagsAsync(check, cancellationToken)).FirstOrDefault();
+        // Переглянуту позначку вдруге не ставимо: адміністратор про неї вже знає.
+        if (flag is null && await context.AttentionFlags.AnyAsync(f => f.SubjectType == check.SubjectType
+                && f.SubjectId == check.SubjectId && f.Action == check.Action && f.Code == code, cancellationToken))
+            return;
+        if (flag is null)
+        {
+            flag = new AttentionFlag
+            {
+                SubjectType = check.SubjectType,
+                SubjectId = check.SubjectId,
+                Action = check.Action,
+                Code = code,
+                Severity = AttentionSeverities.Of(code)
+            };
+            context.AttentionFlags.Add(flag);
+        }
+
+        flag.Code = code;
+        flag.Severity = AttentionSeverities.Of(code);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<(string Code, string? Details)?> VerdictAsync(DetectionJob job, ActionEvidence evidence,
+        CancellationToken cancellationToken) => job.Status == DetectionJobStatuses.Succeeded
+        ? await CompareAsync(job.Result, evidence.ChosenModelId!.Value, evidence.ChosenNickname,
+            evidence.DetectedToolId, cancellationToken)
+        : (AttentionCodes.NotVerified, null);
+
+    private void Apply(AttentionFlag flag, (string Code, string? Details)? verdict)
+    {
+        if (verdict is not { } found)
+        {
+            context.AttentionFlags.Remove(flag);
+            return;
+        }
+
+        flag.Code = found.Code;
+        flag.Severity = AttentionSeverities.Of(found.Code);
+        flag.Details = found.Details;
+    }
 
     private record Candidate(string? ToolType, string? Brand, string? Model, float Confidence, string? Nickname = null);
 
@@ -302,20 +463,7 @@ public class ActionEvidenceService(
             if (job is null || !job.IsFinished)
                 continue;
 
-            (string Code, string? Details)? verdict = job.Status == DetectionJobStatuses.Succeeded
-                ? await CompareAsync(job.Result, evidence.ChosenModelId!.Value, evidence.ChosenNickname,
-                    evidence.DetectedToolId, cancellationToken)
-                : (AttentionCodes.NotVerified, null);
-            if (verdict is { } found)
-            {
-                flag.Code = found.Code;
-                flag.Severity = AttentionSeverities.Of(found.Code);
-                flag.Details = found.Details;
-            }
-            else
-            {
-                context.AttentionFlags.Remove(flag);
-            }
+            Apply(flag, await VerdictAsync(job, evidence, cancellationToken));
         }
 
         if (pending.Count > 0)

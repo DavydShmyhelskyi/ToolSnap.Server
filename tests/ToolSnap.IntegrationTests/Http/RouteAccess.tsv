@@ -102,6 +102,8 @@ GET	modules	будь-хто
 PUT	modules/{module}	власник компанії
 GET	overdue-report	адміністрація
 GET	photo-sessions	адміністрація
+GET	photo-checks	адміністрація
+PATCH	photo-checks/{id}/decide	адміністрація
 POST	photo-sessions	будь-хто
 DELETE	photo-sessions/{id}	адміністрація
 GET	photo-sessions/{id}	адміністрація

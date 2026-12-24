@@ -22,7 +22,7 @@ public static partial class DeveloperPermissions
     [
         new("overview", "overview", "^(statistics/company|statistics/locations|fleet-stats)$", null),
         new("tools.catalog", "tools", "^tools(/|$)", "^tools(/|$)"),
-        new("tools.assignments", "tools", "^(tool-assignments|attention-flags)(/|$)", "^(tool-assignments|attention-flags)(/|$)"),
+        new("tools.assignments", "tools", "^(tool-assignments|attention-flags|photo-checks)(/|$)", "^(tool-assignments|attention-flags|photo-checks)(/|$)"),
         new("tools.transfers", "tools", "^tool-transfers(/|$)", "^tool-transfers(/|$)"),
         new("tools.photos", "tools", "^(tool-photos|photo-sessions|photos-for-detection)(/|$)", "^tool-photos(/|$)"),
         new("tools.detected", "tools", "^detected-tools(/|$)", "^detected-tools(/|$)"),

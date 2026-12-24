@@ -32,9 +32,22 @@ public interface IDetectionJobs
     Task<DetectionJob?> AddWithinLimitAsync(
         DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
 
+    /// <summary>Повторює завершене без результату завдання в межах того самого ліміту.</summary>
+    /// <returns><c>false</c> — ліміт вичерпано.</returns>
+    Task<bool> RequeueWithinLimitAsync(
+        DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Займає місце в денному ліміті для порівняння фото: виконує <paramref name="reserve"/> і зберігає зміни під тим
+    /// самим блокуванням, що й постановка розпізнавань.
+    /// </summary>
+    /// <returns><c>false</c> — ліміт вичерпано.</returns>
+    Task<bool> ReserveComparisonAsync(
+        Action reserve, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken);
+
     /// <summary>
     /// Скільки разів поточна компанія зверталася до ШІ з <paramref name="since"/>: завдання
-    /// розпізнавання й порівняння фото.
+    /// розпізнавання, порівняння фото в репортах і в перевірках видач та повернень.
     /// </summary>
     Task<int> CountCreatedSinceAsync(DateTime since, CancellationToken cancellationToken);
 

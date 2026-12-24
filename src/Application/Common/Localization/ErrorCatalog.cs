@@ -72,6 +72,8 @@ public static class ErrorCatalog
         ("vehicle_coupling_holder_only", "Зчіпку змінює лише той, за ким тягач, або адміністратор."),
         ("showcase_action_unavailable", "У режимі презентації ця дія недоступна."),
         ("showcase_ended", "Режим презентації завершено. Увімкніть його знову."),
+        ("photo_check_not_open", "Ця перевірка не потребує рішення."),
+        ("photo_check_decided", "Рішення щодо цього фото вже є."),
         ("comparison_limit_reached", "Денний ліміт перевірок ШІ вичерпано."),
         ("comparison_photos_invalid", "Виберіть два різні знімки з цього репорту."),
         ("comparison_failed", "Порівняти фото не вдалося. Спробуйте пізніше."),

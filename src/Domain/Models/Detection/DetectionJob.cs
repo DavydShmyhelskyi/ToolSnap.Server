@@ -85,6 +85,28 @@ public class DetectionJob : ITenantOwned
         return job;
     }
 
+    public const string NoPhotosError = "У сесії немає фото.";
+
+    /// <summary>
+    /// Результату немає, але не через самі фото: Gemini не відповідав, не налаштований чи запит скасували. Таку
+    /// звірку можна повторити пізніше.
+    /// </summary>
+    public bool CanRetryLater => Status is DetectionJobStatuses.Dead or DetectionJobStatuses.Cancelled
+        || (Status == DetectionJobStatuses.Failed && Error != NoPhotosError && Error?.Contains("(400)") != true);
+
+    /// <summary>Повторити як звірку. День повтору стає днем завдання: саме його ліміт витрачає новий запит.</summary>
+    public void Requeue(DateTime now)
+    {
+        Status = DetectionJobStatuses.Queued;
+        IsVerification = true;
+        Attempts = 0;
+        Error = null;
+        FinishedAt = null;
+        LockedUntil = null;
+        NextAttemptAt = now;
+        CreatedAt = now;
+    }
+
     public bool IsFinished => Status is DetectionJobStatuses.Succeeded
         or DetectionJobStatuses.Failed or DetectionJobStatuses.Dead or DetectionJobStatuses.Cancelled;
 

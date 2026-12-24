@@ -169,6 +169,8 @@
  "phone_format",
  "phone_taken",
  "photo_add_required",
+ "photo_check_decided",
+ "photo_check_not_open",
  "photo_for_detection_not_found",
  "photo_foreign",
  "photo_missing_sides",

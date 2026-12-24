@@ -28,6 +28,24 @@ public static class NotificationTexts
         ? vehicle ? "Critical vehicle fault" : "A tool is out of order"
         : vehicle ? "Критична несправність техніки" : "Інструмент не працює";
 
+    /// <param name="action"><c>take</c>, <c>return</c> або <c>accept</c>.</param>
+    /// <param name="detail">Що розпізнано замість інструмента або яке пошкодження видно.</param>
+    public static (string Title, string Body) PhotoCheck(
+        string? language, bool mismatch, string action, string tool, string person, string? detail)
+    {
+        var english = IsEnglish(language);
+        var title = mismatch
+            ? english ? "The photo shows a different tool" : "На фото інший інструмент"
+            : english ? "Possible new damage in the photo" : "На фото можливе нове пошкодження";
+        var what = action switch
+        {
+            "take" => english ? "Taken by" : "Узяв(-ла)",
+            "return" => english ? "Returned by" : "Повернув(-ла)",
+            _ => english ? "Accepted by" : "Прийняв(-ла)"
+        };
+        return (title, $"{tool}. {what}: {person}." + (detail is null ? "" : $" {detail}"));
+    }
+
     public static (string Title, string Body) VehicleTakenOutOfService(
         string? language, bool repair, string plate, string taker, string? reason) => IsEnglish(language)
         ? (repair ? "A vehicle under repair was taken" : "A vehicle in maintenance was taken",

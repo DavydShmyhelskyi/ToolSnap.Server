@@ -55,7 +55,28 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         // Скасоване ще в черзі до ШІ не дійшло, тож ліміту не витрачає; скасоване під час обробки — витрачає.
         => await context.DetectionJobs.CountAsync(x => x.CreatedAt >= since
                && !(x.Status == DetectionJobStatuses.Cancelled && x.Attempts == 0), cancellationToken)
-           + await context.PhotoComparisons.CountAsync(x => x.CreatedAt >= since, cancellationToken);
+           + await context.PhotoComparisons.CountAsync(x => x.CreatedAt >= since, cancellationToken)
+           + await context.PhotoChecks.CountAsync(x => x.ComparedAt >= since, cancellationToken);
+
+    public async Task<bool> RequeueWithinLimitAsync(
+        DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
+        => await ReserveComparisonAsync(() => job.Requeue(DateTime.UtcNow), companyId, since, limit, cancellationToken);
+
+    public async Task<bool> ReserveComparisonAsync(
+        Action reserve, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
+    {
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync($"ai-limit:{companyId}", cancellationToken);
+        var free = await CountCreatedSinceAsync(since, cancellationToken) < limit;
+        if (free)
+        {
+            reserve();
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        transaction.Commit();
+        return free;
+    }
 
     /// <summary>Ключ advisory-блокування захоплення: усі процеси захоплюють по черзі.</summary>
     private const long ClaimLockKey = 5_284_201_142;

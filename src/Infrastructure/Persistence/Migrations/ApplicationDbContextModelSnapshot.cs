@@ -1925,6 +1925,143 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("notification_outbox", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Models.PhotoChecks.PhotoCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<bool?>("Comparable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("comparable");
+
+                    b.Property<DateTime?>("ComparedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("compared_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Damaged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("damaged");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
+
+                    b.Property<string>("Findings")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("findings");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<bool>("Mismatch")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mismatch");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("PhotoSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_session_id");
+
+                    b.Property<string>("PhotosHash")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("photos_hash");
+
+                    b.Property<Guid?>("PreviousSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_session_id");
+
+                    b.Property<string>("SeenTool")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("seen_tool");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(12)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<string>("SubjectType")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("subject_type");
+
+                    b.Property<Guid>("ToolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tool_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("WaitReason")
+                        .HasColumnType("varchar(12)")
+                        .HasColumnName("wait_reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_photo_checks");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_photo_checks_company_id");
+
+                    b.HasIndex("CompanyId", "ComparedAt")
+                        .HasDatabaseName("ix_photo_checks_company_id_compared_at");
+
+                    b.HasIndex("CompanyId", "PhotosHash")
+                        .HasDatabaseName("ix_photo_checks_company_id_photos_hash");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_photo_checks_status_next_attempt_at");
+
+                    b.HasIndex("SubjectType", "SubjectId", "Action")
+                        .IsUnique()
+                        .HasDatabaseName("ix_photo_checks_subject_type_subject_id_action");
+
+                    b.ToTable("photo_checks", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Models.PhotoSessions.ActionType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4609,6 +4746,16 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notification_outbox_users_user_id");
+                });
+
+            modelBuilder.Entity("Domain.Models.PhotoChecks.PhotoCheck", b =>
+                {
+                    b.HasOne("Domain.Models.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_photo_checks_companies_company_id");
                 });
 
             modelBuilder.Entity("Domain.Models.PhotoSessions.PhotoForDetection", b =>

@@ -181,8 +181,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
         "POST showcase", "POST showcase/reset",
         // Без входу й без ідентифікатора: компанію визначає токен із листа.
         "POST email-change/confirm",
-        // Чужі позначки й докази перевіряє EvidenceTests.
-        "PATCH attention-flags/{}/review", "GET attention-flags/evidence/{}/{}",
+        // Чужі позначки й докази перевіряє EvidenceTests, чужу перевірку фото — PhotoCheckTests.
+        "PATCH photo-checks/{}/decide", "PATCH attention-flags/{}/review", "GET attention-flags/evidence/{}/{}",
         // Переклади спільні, мова й вигляд — власного профілю (LocalizationTests).
         "GET translations/{}", "PUT translations/{}", "DELETE translations/{}", "PUT auth/preferences",
         "PUT auth/company-language",
