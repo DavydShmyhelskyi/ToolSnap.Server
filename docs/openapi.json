@@ -3854,6 +3854,156 @@
         },
         "type": "object"
       },
+      "SyncRentalDto": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "charge": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "closedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdByName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "deposit": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "depositHeld": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncRentalItemDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paid": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/RentalPaymentDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "renterId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "renterName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SyncRentalItemDto": {
+        "additionalProperties": false,
+        "properties": {
+          "charge": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "dailyPrice": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "damageNote": {
+            "nullable": true,
+            "type": "string"
+          },
+          "days": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "hasHandoverPhoto": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "hasReturnPhoto": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isDamaged": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "returnedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "serialNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "toolId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "toolTitle": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SyncRequestDto": {
         "additionalProperties": false,
         "properties": {
@@ -3986,7 +4136,7 @@
           },
           "rentals": {
             "items": {
-              "$ref": "#/components/schemas/RentalDto"
+              "$ref": "#/components/schemas/SyncRentalDto"
             },
             "nullable": true,
             "type": "array"

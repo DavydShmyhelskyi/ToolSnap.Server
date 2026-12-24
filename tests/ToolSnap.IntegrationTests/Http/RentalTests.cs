@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Api.DTOs;
 using Application.Entities.Sync;
 using Domain.Models.Modules;
@@ -127,12 +128,11 @@ public class RentalTests(ApiFactory factory)
         Assert.Equal("Інструмент в оренді в клієнта.", take.Results.Single().Error);
         Assert.Equal(HttpStatusCode.BadRequest, (await RentAsync(company.Client, renter, tool)).StatusCode);
 
-        // Телефон бачить оренду без контактів клієнта, видає й приймає з фото.
-        var phone = await SyncAsync(worker, Action(SyncActionTypes.RentalHandover,
+        // Адміністрація видає й приймає з телефона, з фото.
+        var phone = await SyncAsync(company.Client, Action(SyncActionTypes.RentalHandover,
             new SyncActionData { RentalItemId = item.Id }, Photo()));
         Assert.Equal("applied", phone.Results.Single().Status);
         var seen = Assert.Single(phone.Changed.Rentals, r => r.Id == created.Id);
-        Assert.Null(seen.RenterPhone);
         Assert.True(seen.Items.Single().HasHandoverPhoto);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await company.Client.PostAsJsonAsync($"rentals/{created.Id}/close",
@@ -141,10 +141,10 @@ public class RentalTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest,
             (await company.Client.PostAsync($"rentals/{created.Id}/cancel", null)).StatusCode);
 
-        var noNote = await SyncAsync(worker, Action(SyncActionTypes.RentalReturn,
+        var noNote = await SyncAsync(company.Client, Action(SyncActionTypes.RentalReturn,
             new SyncActionData { RentalItemId = item.Id, Damaged = true }));
         Assert.Equal("Опишіть пошкодження.", noNote.Results.Single().Error);
-        var returned = await SyncAsync(worker, Action(SyncActionTypes.RentalReturn,
+        var returned = await SyncAsync(company.Client, Action(SyncActionTypes.RentalReturn,
             new SyncActionData { RentalItemId = item.Id, Damaged = true, DamageNote = "Тріснув корпус" }, Photo()));
         Assert.Equal("applied", returned.Results.Single().Status);
         // Закрита позиція зникає з телефона разом з орендою, коли та закриється.
@@ -174,6 +174,86 @@ public class RentalTests(ApiFactory factory)
 
         // Після повернення інструмент знову можна здати.
         Assert.Equal(HttpStatusCode.Created, (await RentAsync(company.Client, renter, tool)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_the_administration_hands_over_and_takes_back()
+    {
+        var (company, worker, _, renter) = await SetupAsync();
+        var (_, admin) = await company.AddUserAsync("admin");
+        var tool = await ToolAsync(company.Client);
+        var rental = await (await RentAsync(company.Client, renter, tool)).ReadAsync<RentalDto>();
+        var data = new SyncActionData { RentalItemId = rental.Items.Single().Id };
+        async Task<RentalItemDto> ItemAsync() => (await (await company.Client.GetAsync($"rentals/{rental.Id}"))
+            .ReadAsync<RentalDto>()).Items.Single();
+        async Task RefusedAsync(string type)
+        {
+            var answer = (await SyncAsync(worker, Action(type, data, Photo()))).Results.Single();
+            Assert.Equal(("rejected", "sync_rental_admin_only"), (answer.Status, answer.Code));
+            Assert.Contains("лише власник компанії чи адміністратор", answer.Error);
+        }
+
+        await RefusedAsync(SyncActionTypes.RentalHandover);
+        var untouched = await ItemAsync();
+        Assert.Null(untouched.HandedOverAt);
+        Assert.False(untouched.HasHandoverPhoto);
+
+        var handed = await SyncAsync(admin, Action(SyncActionTypes.RentalHandover, data, Photo()));
+        Assert.Equal("applied", handed.Results.Single().Status);
+        Assert.NotNull((await ItemAsync()).HandedOverAt);
+
+        await RefusedAsync(SyncActionTypes.RentalReturn);
+        Assert.Null((await ItemAsync()).ReturnedAt);
+
+        var returned = await SyncAsync(admin, Action(SyncActionTypes.RentalReturn, data, Photo()));
+        Assert.Equal("applied", returned.Results.Single().Status);
+        Assert.NotNull((await ItemAsync()).ReturnedAt);
+    }
+
+    [Fact]
+    public async Task A_workers_phone_knows_the_tool_is_rented_but_not_to_whom_or_for_how_much()
+    {
+        var (company, worker, _, renter) = await SetupAsync();
+        var (_, admin) = await company.AddUserAsync("admin");
+        var tool = await ToolAsync(company.Client);
+        var rental = await (await company.Client.PostAsJsonAsync("rentals", new CreateRentalDto(renter, null,
+            DateTime.UtcNow.AddDays(1), 1234.5m, 321.25m, "Дзвонити після шостої",
+            [new CreateRentalItemDto(tool, 157.75m)]))).ReadAsync<RentalDto>();
+        await SyncAsync(admin, Action(SyncActionTypes.RentalHandover,
+            new SyncActionData { RentalItemId = rental.Items.Single().Id }));
+
+        async Task<JsonElement> RentalAsync(HttpClient client)
+        {
+            var response = await client.PostAsJsonAsync("sync", new SyncRequestDto(null, []));
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.GetProperty("changed").GetProperty("rentals").EnumerateArray()
+                .Single(r => r.GetProperty("id").GetGuid() == rental.Id).Clone();
+        }
+        // Поле, якого працівник не має бачити, приходить порожнім: перелічуємо заповнені.
+        static string[] Filled(JsonElement json) => json.EnumerateObject()
+            .Where(p => p.Value.ValueKind != JsonValueKind.Null).Select(p => p.Name).Order().ToArray();
+
+        var seen = await RentalAsync(worker);
+        Assert.Equal(["dueAt", "id", "isOverdue", "items"], Filled(seen));
+        var item = seen.GetProperty("items").EnumerateArray().Single();
+        // Позицію ще не повернули, тож returnedAt порожнє.
+        Assert.Equal(["handedOverAt", "id", "toolId"], Filled(item));
+        Assert.Equal(tool, item.GetProperty("toolId").GetGuid());
+        Assert.Equal(rental.DueAt, seen.GetProperty("dueAt").GetDateTime(), TimeSpan.FromSeconds(1));
+        foreach (var secret in new[] { "Будмайстер", "1234.5", "321.25", "157.75", "шостої" })
+            Assert.DoesNotContain(secret, seen.GetRawText());
+
+        foreach (var client in new[] { company.Client, admin })
+        {
+            var full = await RentalAsync(client);
+            Assert.Equal("ТОВ «Будмайстер»", full.GetProperty("renterName").GetString());
+            Assert.Equal(1234.5m, full.GetProperty("deposit").GetDecimal());
+            Assert.Equal("Дзвонити після шостої", full.GetProperty("note").GetString());
+            Assert.NotEmpty(full.GetProperty("payments").EnumerateArray());
+            Assert.Equal(157.75m, full.GetProperty("items")[0].GetProperty("dailyPrice").GetDecimal());
+            // Телефон клієнта — лише в панелі.
+            Assert.DoesNotContain("380671112233", full.GetRawText());
+        }
     }
 
     [Fact]

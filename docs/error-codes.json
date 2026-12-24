@@ -265,6 +265,7 @@
  "sync_file_broken",
  "sync_key_reused",
  "sync_module_disabled",
+ "sync_rental_admin_only",
  "sync_subscription_expired",
  "sync_subscription_required",
  "sync_too_many_actions",

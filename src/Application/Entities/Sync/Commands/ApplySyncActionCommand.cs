@@ -4,7 +4,11 @@ using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Application.Common.Settings;
 using Application.Common.Persistence;
+<<<<<<< HEAD
 using Domain.Models.Modules;
+=======
+using Domain.Models.Roles;
+>>>>>>> origin/master
 using Domain.Models.Sync;
 using Domain.Models.Users;
 using FluentValidation;
@@ -58,7 +62,8 @@ public class ApplySyncActionCommandHandler(
         SyncOutcome outcome;
         SyncAction? dependency = null;
         var blocked = await BlockedBySubscriptionAsync(action, occurredAt, now, cancellationToken)
-                      ?? await BlockedByModuleAsync(action, cancellationToken);
+                      ?? await BlockedByModuleAsync(action, cancellationToken)
+                      ?? BlockedByRole(action);
         if (action.DependsOn is { } dependsOn)
         {
             dependency = await actions.FindAsync(dependsOn, cancellationToken);
@@ -180,6 +185,16 @@ public class ApplySyncActionCommandHandler(
             ? null
             : "Цей модуль у компанії вимкнено.";
     }
+
+    /// <summary>
+    /// Оренда — це розрахунки компанії з клієнтом: видає й приймає лише адміністрація, як і в панелі
+    /// (політика CompanyAdmin). Старі версії застосунку показували ці дії кожному працівникові.
+    /// </summary>
+    private string? BlockedByRole(PhoneAction action) =>
+        action.Type is SyncActionTypes.RentalHandover or SyncActionTypes.RentalReturn
+        && currentUser.Role is not (RoleNames.Owner or RoleNames.Admin)
+            ? "Видавати інструмент клієнту й приймати його може лише власник компанії чи адміністратор."
+            : null;
 
     private static readonly HashSet<string> Allowed =
     [
