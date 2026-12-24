@@ -1,0 +1,97 @@
+/* Шрифт і кольори ті самі, що в панелі й застосунку. Шрифт лежить поруч: сайт не звертається до Google Fonts. */
+@font-face {
+  font-family: "Manrope";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-cyrillic-400-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Manrope";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-cyrillic-700-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Manrope";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "Manrope", system-ui, sans-serif;
+}
+
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #b93c08;
+  --md-primary-fg-color--light: #d9622f;
+  --md-primary-fg-color--dark: #8f2d05;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #a63405;
+  --md-accent-fg-color: #8f2d05;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 225;
+  --md-typeset-a-color: #ff9a66;
+  --md-accent-fg-color: #ffb48d;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Знімки екранів: тонка рамка, щоб білий екран не зливався з білою сторінкою. */
+.md-typeset img:not(.twemoji):not([src$="logo.png"]) {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+}
+
+/* Кілька знімків телефона в ряд; на вузькому екрані — менше в ряду. */
+.md-typeset .phones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+  margin: 1em 0;
+}
+.md-typeset .phones figure {
+  margin: 0;
+  width: auto;
+}
+.md-typeset .phones figcaption {
+  margin: 6px 0 0;
+  max-width: none;
+  font-size: 0.65rem;
+}
+.md-typeset .phones p {
+  margin: 0;
+}
+
+/* Широкі таблиці прокручуються самі, а не разом зі сторінкою. */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
+}
+.md-typeset table:not([class]) code {
+  word-break: break-word;
+}
+
+/* Схеми не вилазять за край на телефоні. */
+.md-typeset .mermaid {
+  overflow-x: auto;
+}
