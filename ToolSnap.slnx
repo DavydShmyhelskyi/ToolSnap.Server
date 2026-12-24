@@ -13,5 +13,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ToolSnap.IntegrationTests/ToolSnap.IntegrationTests.csproj" />
+    <Project Path="tests/ToolSnap.UnitTests/ToolSnap.UnitTests.csproj" />
   </Folder>
 </Solution>
