@@ -38,6 +38,22 @@ docker compose logs --tail 200 api
    ```
 5. Переконайтеся, що обидва файли не порожні, а копія ключів шифрування є.
 
+## Оновлення
+
+Прочитайте «Перед оновленням» у [CHANGELOG](../CHANGELOG.md) для кожної версії між старою й новою.
+
+```bash
+git fetch --tags && git switch --detach v<версія>
+docker compose up -d --build
+```
+
+**Готові образи релізу** замість збірки: у `.env` задайте `TOOLSNAP_VERSION=<версія>`, далі
+`docker compose pull api notifications detection` і `docker compose up -d --no-build`. Нові пакунки GitHub типово
+приватні: спершу `docker login ghcr.io` (токен із правом `read:packages`) або зробіть пакунок публічним у його
+налаштуваннях.
+
+Після оновлення: `/health/ready`, вхід, видача й повернення одного інструмента. Потім — панель і застосунок.
+
 ## Відкат релізу
 
 **Чи були міграції?** Порівняйте теку `src/Infrastructure/Persistence/Migrations` між тегами:
@@ -46,8 +62,8 @@ docker compose logs --tail 200 api
 **Міграцій немає.** Поверніть код і перезапустіть: дані не змінюються.
 
 ```bash
-git switch --detach <старий тег>
-docker compose up -d --build
+git switch --detach v<стара версія>
+docker compose up -d --build       # або TOOLSNAP_VERSION=<стара версія> у .env і --no-build
 ```
 
 **Міграції були.** Старий код може не працювати з новою схемою, тому потрібна база з копії. Усе, що записано після

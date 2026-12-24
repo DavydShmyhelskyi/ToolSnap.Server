@@ -1,0 +1,50 @@
+# Реліз за тегом vX.Y.Z: образи в GitHub Container Registry і сторінка релізу з розділом CHANGELOG.
+# Секретів не потрібно: пише токен самого GitHub Actions.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      REGISTRY: ghcr.io
+      IMAGE_PREFIX: ghcr.io/davydshmyhelskyi/toolsnap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # У master потрапляє лише те, що пройшло обов'язкові перевірки PR.
+      - name: Тег стоїть на master
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+      - name: Розділ CHANGELOG
+        run: |
+          version="${TAG#v}"
+          echo "TOOLSNAP_VERSION=$version" >> "$GITHUB_ENV"
+          awk -v head="## [$version]" 'index($0, head) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::У CHANGELOG немає розділу $version"; exit 1; }
+      - name: Зібрати образи
+        run: |
+          docker build --pull -f src/Api/Dockerfile -t "$IMAGE_PREFIX-api:$TOOLSNAP_VERSION" .
+          docker build -f src/Workers/ToolSnap.Notifications.Worker/Dockerfile -t "$IMAGE_PREFIX-notifications:$TOOLSNAP_VERSION" .
+          docker build -f src/Workers/ToolSnap.Detection.Worker/Dockerfile -t "$IMAGE_PREFIX-detection:$TOOLSNAP_VERSION" .
+      - name: Опублікувати образи
+        run: |
+          echo "$GH_TOKEN" | docker login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+          for name in api notifications detection; do docker push "$IMAGE_PREFIX-$name:$TOOLSNAP_VERSION"; done
+      - name: Сторінка релізу
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
