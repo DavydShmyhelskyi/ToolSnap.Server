@@ -2,7 +2,8 @@
 # Секрети — лише зі змінних середовища (файл .env поруч, поза git; зразок — .env.example).
 #
 #   cp .env.example .env      # заповнити значення
-#   docker compose up -d --build
+#   docker compose up -d --build            # зібрати з цієї теки
+#   docker compose up -d --no-build         # образи релізу: TOOLSNAP_VERSION=1.0.0 у .env
 #   docker compose ps         # api, notifications і detection мають стати healthy
 #
 # Міграції й початкові дані робить лише API; сервіси чекають, поки схема стане актуальною.
@@ -30,6 +31,7 @@ services:
       retries: 20
 
   api:
+    image: ghcr.io/davydshmyhelskyi/toolsnap-api:${TOOLSNAP_VERSION:-local}
     build:
       context: .
       dockerfile: src/Api/Dockerfile
@@ -54,8 +56,8 @@ services:
       Login__MaxFailures: ${LOGIN_MAX_FAILURES:-5}
       Login__MaxFailuresPerLogin: ${LOGIN_MAX_FAILURES_PER_LOGIN:-50}
       Login__LockoutMinutes: ${LOGIN_LOCKOUT_MINUTES:-15}
-      # Доставку сповіщень і розпізнавання роблять окремі сервіси. Ключ Gemini тут — лише для
-      # порівняння фото в репортах: адміністратор чекає на відповідь одразу.
+      # Доставку сповіщень і розпізнавання роблять окремі сервіси. Ключ Gemini тут — для
+      # порівняння фото: у репортах (адміністратор чекає на відповідь) і в перевірках видач та повернень.
       BackgroundJobs__InProcess: "false"
       GeminiSettings__ApiKey: ${GEMINI_API_KEY:-}
       FileStorage__Root: /data/uploads
@@ -93,6 +95,7 @@ services:
     restart: "no"
 
   notifications:
+    image: ghcr.io/davydshmyhelskyi/toolsnap-notifications:${TOOLSNAP_VERSION:-local}
     build:
       context: .
       dockerfile: src/Workers/ToolSnap.Notifications.Worker/Dockerfile
@@ -115,6 +118,7 @@ services:
       start_period: 20s
 
   detection:
+    image: ghcr.io/davydshmyhelskyi/toolsnap-detection:${TOOLSNAP_VERSION:-local}
     build:
       context: .
       dockerfile: src/Workers/ToolSnap.Detection.Worker/Dockerfile
