@@ -58,7 +58,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             foreach (var job in services.Where(d => d.ServiceType == typeof(IHostedService)
                          && (d.ImplementationType == typeof(DeadlineCheckerJob)
                              || d.ImplementationType == typeof(NotificationDispatcherJob)
-                             || d.ImplementationType == typeof(DetectionJobProcessor))).ToList())
+                             || d.ImplementationType == typeof(DetectionJobProcessor)
+                             || d.ImplementationType == typeof(Api.Services.PhotoCheckJob))).ToList())
                 services.Remove(job);
 
             services.AddHttpClient<GeminiService>()

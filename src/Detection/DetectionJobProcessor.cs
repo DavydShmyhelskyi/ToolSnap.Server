@@ -160,7 +160,7 @@ public class DetectionJobProcessor : BackgroundService
 
             if (photos.Count == 0)
             {
-                job.Fail("У сесії немає фото.", clock());
+                job.Fail(DetectionJob.NoPhotosError, clock());
             }
             else
             {

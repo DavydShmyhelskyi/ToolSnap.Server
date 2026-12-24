@@ -1,5 +1,6 @@
 using Application.Common.Evidence;
 using Domain.Models.Evidence;
+using Domain.Models.PhotoChecks;
 
 namespace Application.Common.Interfaces.Services;
 
@@ -18,6 +19,27 @@ public record EvidenceRecord(
 /// фотосесією: це та сама дія, якщо збігаються вид і час, а інструмент інший.
 /// </summary>
 public record PhotoReuse(string Action, Guid ToolId);
+
+/// <param name="Seen">Що розпізнано замість вибраного.</param>
+public record PhotoIdentity(PhotoIdentityState State, string? Seen = null);
+
+public enum PhotoIdentityState
+{
+    /// <summary>Розпізнавання ще триває.</summary>
+    Pending,
+
+    /// <summary>Денний ліміт вичерпано.</summary>
+    Limit,
+
+    /// <summary>Gemini недоступний.</summary>
+    Unavailable,
+
+    /// <summary>Розпізнати не вдасться: фото непридатні або на них нічого не знайдено.</summary>
+    Unknown,
+
+    Same,
+    Other
+}
 
 public record AttentionItem(AttentionFlag Flag, string? ReviewerName);
 
@@ -42,6 +64,18 @@ public interface IActionEvidence
 
     /// <summary>Позначки компанії; відкладені звірки з розпізнаванням довершуються тут.</summary>
     Task<IReadOnlyList<AttentionItem>> FlagsAsync(bool onlyOpen, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Чи на фото дії вибраний інструмент: бере результат розпізнавання, а якщо його немає чи воно не вдалося —
+    /// ставить у чергу в межах денного ліміту.
+    /// </summary>
+    Task<PhotoIdentity> IdentifyAsync(PhotoCheck check, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Позначка «не перевірено» на дії: <c>true</c> — поставити, якщо її немає; <c>false</c> — прибрати, доки
+    /// адміністратор її не переглянув.
+    /// </summary>
+    Task MarkNotVerifiedAsync(PhotoCheck check, bool notVerified, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ActionEvidence>> EvidenceAsync(string subjectType, Guid subjectId,
         CancellationToken cancellationToken);

@@ -68,6 +68,7 @@ builder.Services.AddDetection(builder.Configuration);
 // Як і розсилка: черга розпізнавання обробляється в API, якщо немає окремого сервісу.
 if (ConfigureInfrastructureServices.BackgroundJobsInProcess(builder.Configuration))
     builder.Services.AddDetectionProcessor();
+builder.Services.AddHostedService<Api.Services.PhotoCheckJob>();
 builder.Services.AddApiHealthChecks();
 
 var app = builder.Build();

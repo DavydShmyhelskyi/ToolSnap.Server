@@ -244,6 +244,13 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 |---|---|---|
 | GET | `/overdue-report` | адміністрація |
 
+### photo-checks
+
+| Метод | Маршрут | Хто |
+|---|---|---|
+| GET | `/photo-checks` | адміністрація |
+| PATCH | `/photo-checks/{id}/decide` | адміністрація |
+
 ### photo-sessions
 
 | Метод | Маршрут | Хто |
