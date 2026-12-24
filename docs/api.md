@@ -375,7 +375,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | Метод | Маршрут | Хто |
 |---|---|---|
 | GET | `/tool-photos` | адміністрація |
-| POST | `/tool-photos` | будь-хто |
+| POST | `/tool-photos` | адміністрація |
 | GET | `/tool-photos/file` | будь-хто |
 | GET | `/tool-photos/tool/{toolId}/cover` | будь-хто |
 | GET | `/tool-photos/tool/{toolId}/files` | будь-хто |
@@ -462,7 +462,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | GET | `/tools/placements` | будь-хто |
 | GET | `/tools/search-any` | будь-хто |
 | GET | `/tools/search-available` | будь-хто |
-| POST | `/tools/with-assignment` | будь-хто |
+| POST | `/tools/with-assignment` | адміністрація |
 | DELETE | `/tools/{id}` | адміністрація |
 | GET | `/tools/{id}` | будь-хто |
 | PUT | `/tools/{id}` | адміністрація |
@@ -589,7 +589,7 @@ UPDATE_OPENAPI=1 dotnet test --filter ApiSchemaTests
 | Метод | Маршрут | Хто |
 |---|---|---|
 | GET | `/vehicle-photos` | будь-хто |
-| POST | `/vehicle-photos` | будь-хто |
+| POST | `/vehicle-photos` | адміністрація |
 | GET | `/vehicle-photos/vehicle/{vehicleId}` | будь-хто |
 | GET | `/vehicle-photos/vehicle/{vehicleId}/cover` | будь-хто |
 | DELETE | `/vehicle-photos/{id}` | адміністрація |

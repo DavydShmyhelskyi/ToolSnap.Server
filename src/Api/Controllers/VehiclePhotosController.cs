@@ -75,7 +75,7 @@ namespace Api.Controllers
 
         [HttpPost]
         [ImageUpload]
-        [Authorize]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(VehiclePhotoDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<VehiclePhotoDto>> Create(
