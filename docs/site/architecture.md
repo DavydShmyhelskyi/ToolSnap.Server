@@ -6,33 +6,30 @@
 ## Процеси
 
 ```mermaid
-flowchart LR
+flowchart TB
   phone["Застосунок<br/>своя база + черга дій"]
-  panel["Панель<br/>React"]
-  subgraph host["Одна машина, docker compose"]
-    api["API<br/>ASP.NET Core"]
-    notifications["Сервіс<br/>сповіщень"]
-    detection["Сервіс<br/>розпізнавання"]
-    db[("PostgreSQL")]
-    files[["Том uploads:<br/>фото, чеки"]]
-  end
-  fcm["Firebase"]
+  panel["Панель"]
+  api["API"]
+  db[("PostgreSQL<br/>дані й черги")]
+  files[["Фото й чеки"]]
+  detection["Сервіс<br/>розпізнавання"]
+  notifications["Сервіс<br/>сповіщень"]
   gemini["Google Gemini"]
-  mail["Пошта SMTP"]
+  fcm["Firebase"]
 
-  phone -- "POST /sync, REST" --> api
-  panel -- "REST" --> api
+  phone --> api
+  panel --> api
   api --> db
   api --> files
-  api -- "зміна пошти" --> mail
-  api -- "порівняння фото" --> gemini
-  notifications -- "черга notification_outbox" --> db
-  notifications --> fcm
-  fcm -- "push" --> phone
-  detection -- "черга detection_jobs" --> db
-  detection -- "лише читання" --> files
+  db <-- "черга фото" --> detection
+  db <-- "черга push" --> notifications
   detection --> gemini
+  notifications --> fcm
+  fcm -. "push" .-> phone
 ```
+
+Крім показаного, API сам звертається до Gemini, щоб порівняти фото, і до пошти, коли людина змінює адресу. Сервіс
+розпізнавання читає фото з того самого тому, але змінити їх не може.
 
 | Процес | Що робить | Чи обов'язковий |
 |---|---|---|
