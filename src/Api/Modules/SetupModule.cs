@@ -18,6 +18,7 @@ namespace Api.Modules
                 options.Filters.Add<ApiErrorFilter>();
                 options.Filters.Add<ValidationExceptionFilter>();
                 options.Filters.Add<InUseExceptionFilter>();
+                options.Filters.Add<InvalidValueExceptionFilter>();
                 options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
                 options.Filters.Add<Api.Security.ShowcaseFilter>();
                 options.Filters.Add<Api.Security.SubscriptionFilter>();

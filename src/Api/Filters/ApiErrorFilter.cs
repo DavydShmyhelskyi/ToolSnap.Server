@@ -1,5 +1,6 @@
 using Api.Modules.Errors;
 using Application.Common.Localization;
+using Application.Common.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -19,6 +20,9 @@ public class ApiErrorFilter : IAlwaysRunResultFilter
 
         switch (result.Value)
         {
+            case ApiError { Message: InvalidValueViolation.Message }:
+                result.StatusCode = StatusCodes.Status400BadRequest;
+                break;
             case string message:
                 context.Result = new ObjectResult(ApiError.From(message, status)) { StatusCode = status };
                 break;

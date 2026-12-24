@@ -610,7 +610,7 @@ public class SyncActionExecutor(
         return item is null ? title : $"{title}: {item}";
     }
 
-    internal const string InvalidValue = "Завеликий текст або число: виправте й надішліть ще раз.";
+    internal const string InvalidValue = InvalidValueViolation.Message;
 
     private static T? Value<T>(Option<T> option) where T : class =>
         option.MatchUnsafe(value => value, () => null);

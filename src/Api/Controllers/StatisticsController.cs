@@ -74,6 +74,8 @@ namespace Api.Controllers
         /// <param name="zone">Пояс, у якому рахуються доби; типово UTC.</param>
         internal static StatsPeriod? Period(DateOnly? from, DateOnly? to, TimeZoneInfo? zone = null)
         {
+            // Біля країв календаря доба «до» чи «після» вже не існує.
+            if (from is { Year: < 2 or > 9998 } || to is { Year: < 2 or > 9998 }) return null;
             zone ??= TimeZoneInfo.Utc;
             var end = (to ?? NotificationTime.DayOf(DateTime.UtcNow, zone)).AddDays(1);
             var start = from ?? end.AddDays(-30);

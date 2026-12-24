@@ -6,6 +6,8 @@ namespace Application.Common.Persistence
     /// </summary>
     public static class InvalidValueViolation
     {
+        public const string Message = "Завеликий текст або число: виправте й надішліть ще раз.";
+
         public static bool Is(Exception ex)
         {
             for (var e = ex; e is not null; e = e.InnerException)

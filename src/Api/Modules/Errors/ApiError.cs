@@ -1,4 +1,5 @@
 using Application.Common.Localization;
+using Application.Common.Persistence;
 
 namespace Api.Modules.Errors;
 
@@ -7,6 +8,8 @@ public record ApiError(string Code, IReadOnlyDictionary<string, string> Params, 
 {
     public static ApiError From(Exception error)
     {
+        // Обробник загорнув відмову бази в «неочікувану»: статус виправить ApiErrorFilter.
+        if (InvalidValueViolation.Is(error)) return From(InvalidValueViolation.Message, StatusCodes.Status400BadRequest);
         var code = ErrorCodes.Of(error);
         return new ApiError(code.Code, code.Params, error.Message);
     }
