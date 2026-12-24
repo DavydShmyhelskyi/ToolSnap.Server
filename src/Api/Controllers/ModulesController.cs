@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers
 {
-    /// <summary>Додаткові модулі компанії: робочий час, фотозвіт, оренда.</summary>
+    /// <summary>Додаткові модулі компанії: робочий час, фотозвіт, оренда та експериментальні функції.</summary>
     [ApiController]
     [Route("modules")]
     public class ModulesController(
@@ -30,7 +30,8 @@ namespace Api.Controllers
 
             return Ok(ModuleNames.All
                 .Select(name => new CompanyModuleDto(
-                    name, enabled.ContainsKey(name), enabled.TryGetValue(name, out var at) ? at : null))
+                    name, enabled.ContainsKey(name), enabled.TryGetValue(name, out var at) ? at : null,
+                    ModuleNames.Experimental.Contains(name)))
                 .ToList());
         }
 

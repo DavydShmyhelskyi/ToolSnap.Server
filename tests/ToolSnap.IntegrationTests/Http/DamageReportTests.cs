@@ -5,6 +5,7 @@ using Api.DTOs;
 using Application.Common.Interfaces.Services;
 using Application.Entities.Sync;
 using Domain.Models.ToolLiabilities;
+using Domain.Models.Modules;
 using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -433,6 +434,8 @@ public class DamageReportTests(ApiFactory factory)
             new SaveContourDto("tool", "x", "any", "<script>"));
         var added = await (await developer.PostAsJsonAsync("contours",
             new SaveContourDto("tool", "Лобзик", "any", "M 0 0 L 10 10 Z"))).ReadAsync<ContourDto>();
+        (await client.PutAsJsonAsync($"modules/{ModuleNames.CameraContours}", new SetCompanyModuleDto(true)))
+            .EnsureSuccessStatusCode();
         (await client.PutAsJsonAsync($"contours/vehicle-categories/{category}", new SetCategoryContoursDto(
             ["front", "back"], new Dictionary<string, Guid?> { ["front"] = front.Id }))).EnsureSuccessStatusCode();
         (await client.PutAsJsonAsync($"contours/tool-types/{toolType}", new SetToolTypeContourDto(added.Id)))

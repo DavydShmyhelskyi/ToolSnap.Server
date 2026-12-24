@@ -4,6 +4,7 @@ using Application.Common.Interfaces.Repositories;
 using Application.Common.Interfaces.Services;
 using Application.Common.Settings;
 using Application.Common.Persistence;
+using Domain.Models.Modules;
 using Domain.Models.Roles;
 using Domain.Models.Sync;
 using Domain.Models.Users;
@@ -51,6 +52,9 @@ public class ApplySyncActionCommandHandler(
         var occurredAt = action.OccurredAt.ToUniversalTime();
         if (occurredAt > now || occurredAt < now - MaxAge)
             occurredAt = now;
+
+        if (action.Data.ViaQr && !await modules.IsEnabledAsync(tenant.CompanyId, ModuleNames.ToolQr, cancellationToken))
+            action = action with { Data = action.Data.WithoutQr() };
 
         SyncOutcome outcome;
         SyncAction? dependency = null;
