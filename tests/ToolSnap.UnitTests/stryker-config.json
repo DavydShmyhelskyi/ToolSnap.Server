@@ -1,8 +1,20 @@
 {
   "stryker-config": {
     "project": "Domain.csproj",
-    "mutate": ["**/ToolLiabilities/ToolLiability.cs", "**/ToolLiabilities/ToolLiabilityClaim.cs"],
-    "reporters": ["cleartext", "html"],
-    "thresholds": { "high": 95, "low": 90, "break": 90 }
+    "mutate": [
+      "**/ToolLiabilities/ToolLiability.cs",
+      "**/ToolLiabilities/ToolLiabilityClaim.cs",
+      "**/WorkTime/WorkShift.cs",
+      "**/Subscriptions/Subscription.cs"
+    ],
+    "reporters": [
+      "cleartext",
+      "html"
+    ],
+    "thresholds": {
+      "high": 95,
+      "low": 90,
+      "break": 90
+    }
   }
 }

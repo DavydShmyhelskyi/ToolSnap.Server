@@ -1,0 +1,18 @@
+{
+  "stryker-config": {
+    "project": "Application.csproj",
+    "mutate": [
+      "**/Security/LoginAttempts.cs",
+      "**/Services/ISubscriptionAccess.cs"
+    ],
+    "reporters": [
+      "cleartext",
+      "html"
+    ],
+    "thresholds": {
+      "high": 95,
+      "low": 90,
+      "break": 90
+    }
+  }
+}
