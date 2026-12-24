@@ -14,8 +14,9 @@ Derived from the code. If a rule and the code disagree, trust the code and fix t
 | `src/Workers/*` | Infrastructure, Detection | detection and notification workers |
 
 - Rules that must always hold belong to the entity; a workflow belongs to the command handler; reading belongs to `*Queries`.
-- A controller checks rights, sends a command or a query and maps the result with `Match()`. Several newer controllers read
-  `ApplicationDbContext` directly for simple lists and settings. That is acceptable for reading; business rules still go to a handler.
+- A controller checks rights, sends a command or a query and maps the result with `Match()`. Twelve newer controllers (work edits, damage
+  reports, contours, translations and others) use `ApplicationDbContext` directly, some of them also for writing. Do not extend this:
+  put new rules and new writes into a command handler.
 - Handlers work through interfaces from `Application/Common/Interfaces`, never through `ApplicationDbContext`.
 
 ## Commands
