@@ -96,6 +96,9 @@ PostgreSQL, LanguageExt (`Either`/`Option`), JWT, Swagger/OpenAPI, Firebase Admi
 | [scenarios.md](docs/scenarios.md) | головні сценарії: видача, офлайн, борг, передача, вхід у панель |
 | [offline.md](docs/offline.md) | синхронізація й конфлікти |
 | [security.md](docs/security.md) | ключі, вхід, обмеження, хостинг |
+| [adr/](docs/adr/README.md) | архітектурні рішення: чому саме так і якою ціною |
+| [runbook.md](docs/runbook.md) | робочий сервер: перевірка, копія, відкат релізу |
+| [slo.md](docs/slo.md) | цілі надійності, бюджет помилок, DORA |
 
 Як це запускається:
 
