@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -38,7 +38,8 @@ namespace Api.Filters
                             Errors = errors,
                             Title = "Validation Failed",
                             Detail = "One or more validation errors occurred.",
-                            Status = StatusCodes.Status400BadRequest
+                            Status = StatusCodes.Status400BadRequest,
+                            Extensions = { ["fields"] = FieldRefusal.All(validationResult.Errors) }
                         });
 
                         return;
