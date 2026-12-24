@@ -51,7 +51,8 @@ public class PhotoComparisonTests(ApiFactory factory)
         b.UseSetting("ConnectionStrings:DefaultConnection",
             new Npgsql.NpgsqlConnectionStringBuilder(TestDatabase.ConnectionString)
             {
-                ConnectionIdleLifetime = 2, ConnectionPruningInterval = 1
+                ConnectionIdleLifetime = 2,
+                ConnectionPruningInterval = 1
             }.ConnectionString);
         b.ConfigureTestServices(s => s.AddHttpClient<GeminiService>().ConfigurePrimaryHttpMessageHandler(() => gemini));
     });

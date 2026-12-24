@@ -1,5 +1,5 @@
 using Api.Security;
-﻿using Api.Security;
+using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
 using Api.Services.Abstract;

@@ -109,8 +109,10 @@ public class DetectionQueueTests(ApiFactory factory)
             // Сторож скасування (heartbeat) — щосекунди, щоб тести не чекали типових 5 с.
             new DetectionSettings
             {
-                MaxConcurrency = concurrency, MaxConcurrencyPerCompany = perCompany,
-                HeartbeatSeconds = 1, LeaseMinutes = leaseMinutes
+                MaxConcurrency = concurrency,
+                MaxConcurrencyPerCompany = perCompany,
+                HeartbeatSeconds = 1,
+                LeaseMinutes = leaseMinutes
             },
             NullLogger<DetectionJobProcessor>.Instance);
 

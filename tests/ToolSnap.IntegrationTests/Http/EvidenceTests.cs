@@ -46,7 +46,10 @@ public class EvidenceTests(ApiFactory factory)
 
     private static SyncActionData TakeData(Site site, Guid tool) => new()
     {
-        ToolId = tool, LocationId = site.Location, Latitude = 50, Longitude = 30
+        ToolId = tool,
+        LocationId = site.Location,
+        Latitude = 50,
+        Longitude = 30
     };
 
     private static async Task<SyncActionResultDto> SyncAsync(HttpClient client, string type, SyncActionData data,
@@ -241,7 +244,9 @@ public class EvidenceTests(ApiFactory factory)
         var brandId = await CreatedIdAsync(client, "brands", new { title = brand });
         var modelId = await CreatedIdAsync(client, "models", new
         {
-            title, brandId, toolTypeId = await IdOfAsync(client, "tool-types", "дриль")
+            title,
+            brandId,
+            toolTypeId = await IdOfAsync(client, "tool-types", "дриль")
         });
         var tool = await ToolAsync(site, modelId);
 
@@ -297,7 +302,11 @@ public class EvidenceTests(ApiFactory factory)
             category, status, null, null, $"AA{Random.Shared.Next(1000, 9999)}EV", null, 2020, 100m));
         SyncActionData Data(int? usage) => new()
         {
-            VehicleId = vehicle, LocationId = site.Location, Latitude = 50, Longitude = 30, Usage = usage
+            VehicleId = vehicle,
+            LocationId = site.Location,
+            Latitude = 50,
+            Longitude = 30,
+            Usage = usage
         };
         var sides = new[] { File("front"), File("back"), File("left"), File("right"), File("dashboard") };
 

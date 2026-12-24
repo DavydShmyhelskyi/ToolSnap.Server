@@ -98,7 +98,7 @@ namespace Infrastructure.BackgroundJobs
                         item.Skip("Користувача немає або його вимкнено.");
                     else if (item.Kind == OutboxKinds.DetectionReady && item.ReferenceId is { } jobId
                              && (await detectionJobs.ReadAsync(jobId, cancellationToken)) is not
-                                 { ResultSeenAt: null, Status: Domain.Models.Detection.DetectionJobStatuses.Succeeded })
+                             { ResultSeenAt: null, Status: Domain.Models.Detection.DetectionJobStatuses.Succeeded })
                         // Клієнт уже забрав результат опитуванням, завдання скасовано чи його немає —
                         // push не потрібен.
                         item.Skip("Результат розпізнавання вже забрано.");

@@ -14,19 +14,19 @@ namespace Api.Modules
         {
             services.AddControllers(options =>
             {
-               options.Filters.Add<ValidationFilter>();
-               options.Filters.Add<ApiErrorFilter>();
-               options.Filters.Add<ValidationExceptionFilter>();
-               options.Filters.Add<InUseExceptionFilter>();
-               options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
-               options.Filters.Add<Api.Security.ShowcaseFilter>();
-               options.Filters.Add<Api.Security.SubscriptionFilter>();
-               // Розробник застосунку — лише системні налаштування й спільні довідники.
-               options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();
-               options.Filters.Add<Api.Security.DeveloperAccess.Audit>();
-               options.Filters.Add<Api.Security.ModuleFilter>();
-               // Порції списків панелі: пошук, фільтри й сортування на сервері.
-               options.Filters.Add<Api.Modules.ListChunkFilter>();
+                options.Filters.Add<ValidationFilter>();
+                options.Filters.Add<ApiErrorFilter>();
+                options.Filters.Add<ValidationExceptionFilter>();
+                options.Filters.Add<InUseExceptionFilter>();
+                options.Filters.Add<Api.Security.TemporaryPasswordFilter>();
+                options.Filters.Add<Api.Security.ShowcaseFilter>();
+                options.Filters.Add<Api.Security.SubscriptionFilter>();
+                // Розробник застосунку — лише системні налаштування й спільні довідники.
+                options.Filters.Add<Api.Security.AppDeveloperScopeFilter>();
+                options.Filters.Add<Api.Security.DeveloperAccess.Audit>();
+                options.Filters.Add<Api.Security.ModuleFilter>();
+                // Порції списків панелі: пошук, фільтри й сортування на сервері.
+                options.Filters.Add<Api.Modules.ListChunkFilter>();
             });
             services.AddCors();
             services.AddMemoryCache();
@@ -43,7 +43,7 @@ namespace Api.Modules
                     policy.SetIsOriginAllowed(_ => true)
                            .AllowAnyHeader()
                            .AllowAnyMethod()
-                           .AllowCredentials())); 
+                           .AllowCredentials()));
         }
 
 
@@ -80,7 +80,7 @@ namespace Api.Modules
             services.AddScoped<Application.Common.Interfaces.ITenantControl>(
                 sp => sp.GetRequiredService<Services.CurrentTenant>());
             services.AddScoped<IActionTypeControllerService, ActionTypeControllerService>();
-            services.AddScoped<IBrandControllerService, BrandControllerService>();          
+            services.AddScoped<IBrandControllerService, BrandControllerService>();
             services.AddScoped<IDetectedToolControllerService, DetectedToolControllerService>();
             services.AddScoped<ILocationControllerService, LocationControllerService>();
             services.AddScoped<ILocationTypeControllerService, LocationTypeControllerService>();

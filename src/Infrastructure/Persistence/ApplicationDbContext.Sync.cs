@@ -48,13 +48,13 @@ public partial class ApplicationDbContext
 
         var changes = new HashSet<(Guid? Company, string Section, Guid Id)>();
         foreach (var entry in entries)
-        foreach (var (section, id) in Affected(entry.Entity))
-        {
-            var company = CompanyOf(entry);
-            // Порожня компанія — запис поза запитом компанії: нікому його не показуємо.
-            if (company != Guid.Empty)
-                changes.Add((company, section, id));
-        }
+            foreach (var (section, id) in Affected(entry.Entity))
+            {
+                var company = CompanyOf(entry);
+                // Порожня компанія — запис поза запитом компанії: нікому його не показуємо.
+                if (company != Guid.Empty)
+                    changes.Add((company, section, id));
+            }
 
         foreach (var (company, section, id) in changes)
             SyncChanges.Add(SyncChange.New(company, section, id));

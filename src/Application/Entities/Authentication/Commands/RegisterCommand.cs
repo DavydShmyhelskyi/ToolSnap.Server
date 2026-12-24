@@ -39,7 +39,7 @@ namespace Application.Entities.Authentication.Commands
         {
             // Check if email already exists
             var existingUser = await usersQueries.GetByEmailAsync(request.Email, cancellationToken);
-            
+
             if (existingUser.IsSome)
                 return new EmailAlreadyExistsException(request.Email);
 

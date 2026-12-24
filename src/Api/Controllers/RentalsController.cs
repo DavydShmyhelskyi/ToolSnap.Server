@@ -71,7 +71,8 @@ namespace Api.Controllers
         public async Task<ActionResult<RentalDto>> HandOver(Guid id, Guid itemId, CancellationToken cancellationToken) =>
             await Reply(id, await sender.Send(new HandOverRentalItemCommand
             {
-                ItemId = await ItemOf(id, itemId, cancellationToken), At = DateTime.UtcNow
+                ItemId = await ItemOf(id, itemId, cancellationToken),
+                At = DateTime.UtcNow
             }, cancellationToken), cancellationToken);
 
         [HttpPost("{id:guid}/items/{itemId:guid}/return")]
@@ -236,7 +237,9 @@ namespace Api.Controllers
         {
             var result = await sender.Send(new CreateRenterCommand
             {
-                Name = request.Name ?? "", Phone = request.Phone, DocumentNote = request.DocumentNote
+                Name = request.Name ?? "",
+                Phone = request.Phone,
+                DocumentNote = request.DocumentNote
             }, cancellationToken);
             return result.Match<ActionResult<RenterDto>>(
                 renter => Ok(RenterDto.FromDomain(renter)),

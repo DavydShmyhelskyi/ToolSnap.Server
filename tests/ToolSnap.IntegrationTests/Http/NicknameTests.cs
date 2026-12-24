@@ -48,7 +48,10 @@ public class NicknameTests(ApiFactory factory)
 
     private static SyncActionData TakeData(Site site, Guid tool) => new()
     {
-        ToolId = tool, LocationId = site.Location, Latitude = 50, Longitude = 30
+        ToolId = tool,
+        LocationId = site.Location,
+        Latitude = 50,
+        Longitude = 30
     };
 
     private static async Task<SyncActionResultDto> SyncAsync(HttpClient client, string type, SyncActionData data,
@@ -162,7 +165,9 @@ public class NicknameTests(ApiFactory factory)
         var brandId = await CreatedIdAsync(client, "brands", new { title = brand });
         var modelId = await CreatedIdAsync(client, "models", new
         {
-            title, brandId, toolTypeId = await IdOfAsync(client, "tool-types", "дриль")
+            title,
+            brandId,
+            toolTypeId = await IdOfAsync(client, "tool-types", "дриль")
         });
         var tool = await ToolAsync(site, modelId);
         (await NameAsync(client, tool, "Жовтий")).EnsureSuccessStatusCode();

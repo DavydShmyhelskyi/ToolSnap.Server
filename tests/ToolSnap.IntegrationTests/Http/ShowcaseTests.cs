@@ -137,14 +137,14 @@ public class ShowcaseTests(ApiFactory factory)
         var person = (await OpenAsync(developer)).Users[0].Id;
 
         foreach (var client in new[] { company.Client, admin, worker })
-        foreach (var route in new[] { "showcase", "showcase/reset" })
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(route, new { })).StatusCode);
-            // Заголовок, що лишився від старої версії клієнта, прав не додає.
-            Assert.Equal(HttpStatusCode.Forbidden,
-                (await Present(client, person).PostAsJsonAsync(route, new { })).StatusCode);
-            client.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
-        }
+            foreach (var route in new[] { "showcase", "showcase/reset" })
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(route, new { })).StatusCode);
+                // Заголовок, що лишився від старої версії клієнта, прав не додає.
+                Assert.Equal(HttpStatusCode.Forbidden,
+                    (await Present(client, person).PostAsJsonAsync(route, new { })).StatusCode);
+                client.DefaultRequestHeaders.Remove(ShowcaseAccess.Header);
+            }
 
         Assert.Equal(HttpStatusCode.OK, (await developer.PostAsync("showcase/reset", null)).StatusCode);
         var fresh = await (await TestCompany.RegisterAsync(factory)).DeveloperAsync();

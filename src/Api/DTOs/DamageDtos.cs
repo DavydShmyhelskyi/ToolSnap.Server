@@ -25,7 +25,12 @@ public record DamageReportDto(
             ? FromDomain(r)
             : FromDomain(r) with
             {
-                RepairCost = null, Payer = null, Amount = null, PaidAt = null, DecisionNote = null, HasInvoice = false
+                RepairCost = null,
+                Payer = null,
+                Amount = null,
+                PaidAt = null,
+                DecisionNote = null,
+                HasInvoice = false
             };
 }
 

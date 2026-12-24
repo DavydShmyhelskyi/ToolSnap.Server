@@ -29,6 +29,6 @@ namespace Application.Entities.Locations.Commands
             return entity.Match<Either<LocationException, Location>>(
                 l => repository.DeleteAsync(l, cancellationToken).Result,
                 () => new LocationNotFoundException(id));
-        } 
+        }
     }
 }

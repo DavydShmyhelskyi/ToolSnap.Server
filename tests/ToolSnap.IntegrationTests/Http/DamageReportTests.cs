@@ -57,7 +57,10 @@ public class DamageReportTests(ApiFactory factory)
     private static SyncActionDto Report(Guid tool, string stage, params SyncFileDto[] files) =>
         Action(SyncActionTypes.DamageReport, new SyncActionData
         {
-            ToolId = tool, Stage = stage, Severity = "partial", Description = "тріснув корпус"
+            ToolId = tool,
+            Stage = stage,
+            Severity = "partial",
+            Description = "тріснув корпус"
         }, files);
 
     private static async Task<List<DamageReportDto>> ReportsAsync(HttpClient client) =>
@@ -199,7 +202,7 @@ public class DamageReportTests(ApiFactory factory)
         await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
         var id = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
         await (await DecideAsync(site, id, new DamageDecision
-            { Status = "repair", Payer = "worker", Amount = 700, RepairCost = 900, Note = "впустив" }))
+        { Status = "repair", Payer = "worker", Amount = 700, RepairCost = 900, Note = "впустив" }))
             .ReadAsync<DamageReportDto>();
 
         async Task<DamageReportDto[]> SeenBy(HttpClient client) =>
@@ -324,7 +327,10 @@ public class DamageReportTests(ApiFactory factory)
         await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn,
             new SyncActionData
             {
-                ToolId = tool, LocationId = site.Location, Damaged = true, DamageNote = "погнутий патрон"
+                ToolId = tool,
+                LocationId = site.Location,
+                Damaged = true,
+                DamageNote = "погнутий патрон"
             }, Photo(), Photo("damage")));
 
         var report = Assert.Single(await ReportsAsync(site.Company.Client));
@@ -374,20 +380,30 @@ public class DamageReportTests(ApiFactory factory)
         var sides = new[] { Photo("front"), Photo("back"), Photo("left"), Photo("right"), Photo("dashboard") };
         await SyncAsync(site.WorkerClient, Action(SyncActionTypes.VehicleTake, new SyncActionData
         {
-            VehicleId = vehicle, LocationId = site.Location, Usage = 10
+            VehicleId = vehicle,
+            LocationId = site.Location,
+            Usage = 10
         }, sides));
 
         var sent = await SyncAsync(site.WorkerClient, Action(SyncActionTypes.DamageReport, new SyncActionData
         {
-            VehicleId = vehicle, Stage = "card", Severity = "broken", ReportType = "accident",
-            Description = "зіткнення", Place = "вул. Довга", Usage = 20
+            VehicleId = vehicle,
+            Stage = "card",
+            Severity = "broken",
+            ReportType = "accident",
+            Description = "зіткнення",
+            Place = "вул. Довга",
+            Usage = 20
         }, Photo()));
         var report = Assert.Single(await ReportsAsync(site.Company.Client));
         var checking = await (await DecideAsync(site, report.Id, new DamageDecision { Status = "checking" }))
             .ReadAsync<DamageReportDto>();
         var repair = await (await DecideAsync(site, report.Id, new DamageDecision
         {
-            Status = "repair", Payer = "worker", Amount = 5000, RepairCost = 12000
+            Status = "repair",
+            Payer = "worker",
+            Amount = 5000,
+            RepairCost = 12000
         })).ReadAsync<DamageReportDto>();
 
         Assert.Equal("applied", sent.Results[0].Status);

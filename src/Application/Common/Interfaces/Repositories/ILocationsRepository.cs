@@ -6,6 +6,6 @@ namespace Application.Common.Interfaces.Repositories
     {
         Task<Location> AddAsync(Location entity, CancellationToken cancellationToken);
         Task<Location> UpdateAsync(Location entity, CancellationToken cancellationToken);
-        Task<Location> DeleteAsync(Location entity, CancellationToken cancellationToken);         
+        Task<Location> DeleteAsync(Location entity, CancellationToken cancellationToken);
     }
 }

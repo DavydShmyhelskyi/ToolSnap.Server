@@ -487,8 +487,8 @@ public partial class CompanyIsolationTests(ApiFactory factory, ITestOutputHelper
     {
         var ids = new HashSet<string>();
         foreach (var list in Lists)
-        foreach (var item in await ItemsAsync(client, list))
-            ids.Add(item.GetProperty("id").GetString()!);
+            foreach (var item in await ItemsAsync(client, list))
+                ids.Add(item.GetProperty("id").GetString()!);
         return ids;
     }
 

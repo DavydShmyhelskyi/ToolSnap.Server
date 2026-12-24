@@ -172,6 +172,11 @@ public static class BuiltInContours
 
     private static Contour Of(string id, string kind, string title, string side, string path) => new()
     {
-        Id = Guid.Parse(id), Kind = kind, Title = title, Side = side, Path = path, CreatedAt = Created
+        Id = Guid.Parse(id),
+        Kind = kind,
+        Title = title,
+        Side = side,
+        Path = path,
+        CreatedAt = Created
     };
 }
