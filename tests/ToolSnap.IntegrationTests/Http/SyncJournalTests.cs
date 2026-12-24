@@ -75,4 +75,25 @@ public class SyncJournalTests(ApiFactory factory)
         Assert.False(response.Full);
         Assert.Contains(response.Changed.Tools, t => t.Id == tool);
     }
+
+    [Fact]
+    public async Task Changing_the_brand_of_a_model_reaches_the_tools_on_phones()
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        async Task<Guid> CreateAsync(string route, object body) =>
+            (await (await client.PostAsJsonAsync(route, body)).ReadAsync<Titled>()).Id;
+        var type = await CreateAsync("tool-types", new CreateToolTypeDto($"Тип {Guid.NewGuid():N}"));
+        var (first, second) = (await CreateAsync("brands", new CreateBrandDto($"А {Guid.NewGuid():N}")),
+            await CreateAsync("brands", new CreateBrandDto($"Б {Guid.NewGuid():N}")));
+        var model = await CreateAsync("models", new CreateModelDto("Модель", first, type));
+        var status = (await (await client.GetAsync("tool-statuses")).ReadAsync<List<Titled>>())[0].Id;
+        var tool = (await (await client.PostAsJsonAsync("tools", new CreateToolDto(type, first, model, status, null)))
+            .ReadAsync<ToolDto>()).Id;
+        var before = (await SyncAsync(client, null)).Cursor;
+
+        (await client.PutAsJsonAsync($"models/{model}", new UpdateModelDto("Модель", second, type))).EnsureSuccessStatusCode();
+
+        var changed = Assert.Single((await SyncAsync(client, before)).Changed.Tools);
+        Assert.Equal((tool, second), (changed.Id, changed.BrandId));
+    }
 }
