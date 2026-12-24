@@ -105,6 +105,7 @@ nav:
       - Ролі й права: roles.md
       - Встановлення й запуск: install.md
       - Налаштування: settings.md
+      - Сервер в інтернеті: hosting.md
   - Як це влаштовано:
       - Архітектура: architecture.md
       - База даних: database.md

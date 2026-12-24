@@ -1,0 +1,95 @@
+# Доповнення до docker-compose.yml для сервера в інтернеті: HTTPS, панель і копії за розкладом.
+# Покроково: docs/site/hosting.md.
+#
+# У .env додайте рядок, і всі команди docker compose братимуть обидва файли:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.hosting.yml
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  # Єдині відкриті порти сервера. Сертифікат Let's Encrypt Caddy отримує й продовжує сам.
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      TOOLSNAP_DOMAIN: ${TOOLSNAP_DOMAIN:?задайте TOOLSNAP_DOMAIN у .env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PANEL_DIR:-./panel}:/srv/panel:ro
+      # Сертифікати: без цього тому вони запитувалися б після кожного перезапуску.
+      - proxy-data:/data
+    logging: *logging
+
+  api:
+    # Напряму API недоступний: інакше будь-хто сам вписав би собі адресу в X-Forwarded-For.
+    ports: !reset []
+    environment:
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Sessions__CookiePath: /api/auth
+      Email__PublicBaseUrl: ${EMAIL_PUBLIC_BASE_URL:-https://${TOOLSNAP_DOMAIN}/api}
+    logging: *logging
+
+  db:
+    logging: *logging
+
+  notifications:
+    logging: *logging
+
+  detection:
+    logging: *logging
+
+  # Щодня: копія бази, нові фото, пробне відновлення. unhealthy — свіжої копії немає понад 26 годин.
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &backup-env
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-toolsnap}
+      TZ: ${BACKUP_TIMEZONE:-Europe/Kyiv}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - uploads:/uploads:ro
+      - ${BACKUP_DIR:-../toolsnap-backups}:/backups
+      - ./deploy/backup:/scripts:ro
+    # Свого сервера бази тут немає: без цього образ створив би зайвий безіменний том.
+    tmpfs: [/var/lib/postgresql/data]
+    command: ["bash", "/scripts/schedule.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backups/last-success -mmin -1560 2>/dev/null)\""]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+    logging: *logging
+
+  # Лише вручну: docker compose run --rm restore <копія>. Наявну базу не змінює.
+  restore:
+    image: postgres:16
+    profiles: [restore]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *backup-env
+    volumes:
+      - uploads:/uploads
+      - ${BACKUP_DIR:-../toolsnap-backups}:/backups:ro
+      - ./deploy/backup:/scripts:ro
+    tmpfs: [/var/lib/postgresql/data]
+    entrypoint: ["bash", "/scripts/restore.sh"]
+
+volumes:
+  proxy-data:

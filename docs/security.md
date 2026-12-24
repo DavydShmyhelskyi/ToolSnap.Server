@@ -86,6 +86,9 @@ dotnet user-secrets list --project src/Api | Select-String '^Encryption:' | Set-
 
 ## Хостинг
 
+Готова накладка `docker-compose.hosting.yml` (Caddy, закритий API, копії з пробним відновленням) уже виконує пункти про HTTPS,
+проксі й cookie; покроково — `docs/site/hosting.md`. Нижче — що саме потрібно, якщо налаштовувати інакше.
+
 - **Диск бази й файлів.** Увімкнути шифрування тому, на якому лежать дані PostgreSQL і тека
   `uploads/`: на керованій базі — «encryption at rest», на власному сервері — LUKS
   (Linux) або BitLocker (Windows).
