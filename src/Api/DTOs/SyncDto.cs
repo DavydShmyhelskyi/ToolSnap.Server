@@ -97,7 +97,8 @@ namespace Api.DTOs
         int? YearMade,
         decimal Price,
         Guid? HolderId,
-        Guid? PhotoId);
+        Guid? PhotoId,
+        string? Mark = null);
 
     /// <summary>Нові та змінені записи. Порожній розділ — у ньому нічого не змінилось.</summary>
     public record SyncSectionsDto

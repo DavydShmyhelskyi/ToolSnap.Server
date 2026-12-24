@@ -154,7 +154,7 @@ namespace Infrastructure.Persistence.Queries
 
         public Task<IReadOnlyList<Vehicle>> VehiclesAsync(IReadOnlyList<Guid>? ids, CancellationToken ct)
         {
-            var query = context.Vehicles.AsNoTracking().Include(v => v.Model).AsQueryable();
+            var query = context.Vehicles.AsNoTracking().Include(v => v.Model).Include(v => v.Status).AsQueryable();
             if (ids is null) return ListAsync(query, ct);
             var keys = ids.Select(i => new VehicleId(i)).ToList();
             return ListAsync(query.Where(x => keys.Contains(x.Id)), ct);

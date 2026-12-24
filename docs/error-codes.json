@@ -399,6 +399,7 @@
  "vehicle_transfer_not_found",
  "vehicle_transfer_not_pending",
  "vehicle_transfer_unauthorized",
+ "vehicle_written_off",
  "work_note_required",
  "work_report_not_found"
 ]

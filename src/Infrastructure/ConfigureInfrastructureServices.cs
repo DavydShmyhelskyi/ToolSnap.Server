@@ -67,6 +67,7 @@ public static class ConfigureInfrastructureServices
         services.AddScoped<IEmailChange, EmailChangeService>();
         services.AddScoped<IActionEvidence, ActionEvidenceService>();
         services.AddScoped<IDamageReports, DamageReportService>();
+        services.AddScoped<IVehicleCondition, VehicleConditionService>();
         services.AddSingleton(configuration.GetSection(AttentionSettings.SectionName).Get<AttentionSettings>()
                               ?? new AttentionSettings());
         services.AddSingleton(configuration.GetSection(NotificationSettings.SectionName).Get<NotificationSettings>()

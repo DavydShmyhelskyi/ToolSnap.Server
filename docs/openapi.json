@@ -4329,6 +4329,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "mark": {
+            "nullable": true,
+            "type": "string"
+          },
           "photoId": {
             "format": "uuid",
             "nullable": true,

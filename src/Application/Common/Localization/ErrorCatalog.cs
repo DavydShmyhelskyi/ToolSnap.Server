@@ -135,6 +135,7 @@ public static class ErrorCatalog
         ("photo_required", "Додайте фото: без нього дію не приймаємо."),
         ("damage_photo_required", "Додайте фото пошкодження з камери."),
         ("vehicle_already_assigned", "Техніку вже взято."),
+        ("vehicle_written_off", "Техніку списано: взяти чи передати її не можна."),
         ("vehicle_not_assigned_to_you", "Техніка вже не числиться за вами."),
         ("fuel_kind_unknown", "Невідомий вид пального."),
         ("fuel_receipt_add", "Додайте фото чека."),

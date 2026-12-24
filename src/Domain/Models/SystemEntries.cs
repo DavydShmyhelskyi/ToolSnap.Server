@@ -42,5 +42,20 @@ namespace Domain.Models
 
         public static readonly IReadOnlyList<string> VehicleStatuses =
             ["в роботі", "на то", "в ремонті", "простій", "списана"];
+
+        public const string VehicleInService = "service";
+        public const string VehicleInRepair = "repair";
+        public const string VehicleWrittenOff = "written_off";
+
+        /// <summary>
+        /// Код позначки техніки. Списану не бере ніхто; у ремонті чи на ТО беруть після попередження.
+        /// </summary>
+        public static string? VehicleMarkCode(string? status) => status switch
+        {
+            "на то" => VehicleInService,
+            "в ремонті" => VehicleInRepair,
+            "списана" => VehicleWrittenOff,
+            _ => null
+        };
     }
 }

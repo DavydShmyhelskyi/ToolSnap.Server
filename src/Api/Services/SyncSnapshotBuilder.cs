@@ -161,7 +161,8 @@ namespace Api.Services
                 v.YearMade,
                 v.Price,
                 holders.TryGetValue(v.Id.Value, out var holder) ? holder : null,
-                photos.TryGetValue(v.Id.Value, out var photo) ? photo : null)).ToList();
+                photos.TryGetValue(v.Id.Value, out var photo) ? photo : null,
+                SystemEntries.VehicleMarkCode(v.Status?.Title))).ToList();
         }
     }
 }
