@@ -1,4 +1,4 @@
-﻿using Application.Common.Interfaces;
+using Application.Common.Interfaces;
 using Application.Common.Settings;
 using LanguageExt;
 
@@ -38,8 +38,11 @@ public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
             Directory.CreateDirectory(directory!);
 
         _tracked?.Add(fileFullPath);
-        using var fileStream = new FileStream(fullPath, FileMode.Create);
-        await stream.CopyToAsync(fileStream, cancellationToken);
+        // Спершу поруч, потім перейменування: недописаний файл ніхто не прочитає, навіть якщо процес обірветься.
+        var partial = $"{fullPath}.{Guid.NewGuid():N}.partial";
+        await using (var fileStream = new FileStream(partial, FileMode.CreateNew))
+            await stream.CopyToAsync(fileStream, cancellationToken);
+        File.Move(partial, fullPath, overwrite: true);
 
         return Unit.Default;
     }
@@ -50,6 +53,11 @@ public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
 
         if (File.Exists(fullPath))
             File.Delete(fullPath);
+
+        // Мініатюра не має пережити своє фото.
+        var thumb = Path.Combine(_rootPath, PhotoReader.ThumbKey(fileFullPath));
+        if (File.Exists(thumb))
+            File.Delete(thumb);
 
         return Task.FromResult(Unit.Default);
     }

@@ -18,7 +18,7 @@ namespace Api.Controllers
     public class ToolPhotosController(
         IToolPhotosQueries queries,
         IToolPhotoControllerService service,
-        IFileStorage fileStorage,
+        IPhotoReader photoFiles,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -136,16 +136,19 @@ namespace Api.Controllers
         }
 
         /// <summary>Одне фото для мініатюри в списках; 204, якщо фото немає.</summary>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("tool/{toolId:guid}/cover")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        public async Task<IActionResult> GetCover(Guid toolId, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetCover(
+            Guid toolId, CancellationToken cancellationToken, [FromQuery] bool thumb = false)
         {
             var photo = await queries.GetCoverAsync(new ToolId(toolId), cancellationToken);
             if (photo?.File is not { } file) return NoContent();
 
-            return File(await fileStorage.ReadAsync(file.StorageKey, cancellationToken), file.ContentType);
+            var (content, contentType) = await photoFiles.ReadAsync(file, thumb, cancellationToken);
+            return File(content, contentType);
         }
 
         // GET /tool-photos/tool/{toolId}/files
@@ -154,11 +157,13 @@ namespace Api.Controllers
         [ProducesResponseType(typeof(IReadOnlyList<ToolPhotoFileDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetFilesByTool(
             Guid toolId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] bool thumb = false)
         {
             var command = new GetToolPhotoFilesByToolCommand
             {
-                ToolId = toolId
+                ToolId = toolId,
+                Thumb = thumb
             };
 
             var result = await sender.Send(command, cancellationToken);

@@ -8,10 +8,12 @@ COPY src/Infrastructure/Infrastructure.csproj src/Infrastructure/
 COPY src/Detection/ToolSnap.Detection.csproj src/Detection/
 COPY src/Workers/ToolSnap.Workers.Common/ToolSnap.Workers.Common.csproj src/Workers/ToolSnap.Workers.Common/
 COPY src/Workers/ToolSnap.Detection.Worker/ToolSnap.Detection.Worker.csproj src/Workers/ToolSnap.Detection.Worker/
-RUN dotnet restore src/Workers/ToolSnap.Detection.Worker/ToolSnap.Detection.Worker.csproj
+# Лише архітектура образу: інакше рідні бібліотеки всіх систем додають 650 МБ.
+ARG TARGETARCH
+RUN dotnet restore src/Workers/ToolSnap.Detection.Worker/ToolSnap.Detection.Worker.csproj -a $TARGETARCH
 COPY src/ src/
 RUN dotnet publish src/Workers/ToolSnap.Detection.Worker/ToolSnap.Detection.Worker.csproj \
-    -c Release -o /app --no-restore
+    -c Release -o /app -a $TARGETARCH --no-restore
 
 # chiseled-extra: лише .NET, ICU (сортування українською) і часові пояси, без оболонки й менеджера пакетів —
 # образ менший, і атакувати в ньому майже нічого. Уже працює від непривілейованого користувача.

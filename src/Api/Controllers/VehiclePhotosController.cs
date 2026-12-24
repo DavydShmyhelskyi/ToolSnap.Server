@@ -16,7 +16,7 @@ namespace Api.Controllers
     [Route("vehicle-photos")]
     public class VehiclePhotosController(
         IVehiclePhotoQueries queries,
-        IFileStorage fileStorage,
+        IPhotoReader photoFiles,
         ISender sender) : ControllerBase
     {
         [HttpGet]
@@ -40,24 +40,29 @@ namespace Api.Controllers
         }
 
         /// <summary>Одне фото для мініатюри в списках; 204, якщо фото немає.</summary>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("vehicle/{vehicleId:guid}/cover")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        public async Task<IActionResult> GetCover(Guid vehicleId, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetCover(
+            Guid vehicleId, CancellationToken cancellationToken, [FromQuery] bool thumb = false)
         {
             var photo = await queries.GetCoverAsync(new VehicleId(vehicleId), cancellationToken);
             if (photo?.File is not { } file) return NoContent();
 
-            return File(await fileStorage.ReadAsync(file.StorageKey, cancellationToken), file.ContentType);
+            var (content, contentType) = await photoFiles.ReadAsync(file, thumb, cancellationToken);
+            return File(content, contentType);
         }
 
         /// <summary>Сам файл фото - для карток у пошуку за номером.</summary>
+        /// <param name="thumb"><c>true</c> — мініатюра JPEG (до 400 пікселів) замість оригіналу.</param>
         [HttpGet("{id:guid}/file")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetFile(Guid id, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetFile(
+            Guid id, CancellationToken cancellationToken, [FromQuery] bool thumb = false)
         {
             var photo = await queries.GetByIdAsync(new VehiclePhotoId(id), cancellationToken);
 
@@ -69,8 +74,8 @@ namespace Api.Controllers
             if (entity.File is null)
                 return NotFound();
 
-            var content = await fileStorage.ReadAsync(entity.File.StorageKey, cancellationToken);
-            return File(content, entity.File.ContentType, entity.File.OriginalName);
+            var (content, contentType) = await photoFiles.ReadAsync(entity.File, thumb, cancellationToken);
+            return File(content, contentType, entity.File.OriginalName);
         }
 
         [HttpPost]

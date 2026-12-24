@@ -11,11 +11,14 @@ public record GetPhotoFilesBySessionCommand
     : IRequest<Either<PhotoSessionException, IReadOnlyList<(string FileName, byte[] Content)>>>
 {
     public required Guid PhotoSessionId { get; init; }
+
+    /// <summary>Зменшені копії для списків замість оригіналів.</summary>
+    public bool Thumb { get; init; }
 }
 
 public class GetPhotoFilesBySessionCommandHandler(
     IPhotoForDetectionQueries photoQueries,
-    IFileStorage fileStorage)
+    IPhotoReader photoFiles)
     : IRequestHandler<GetPhotoFilesBySessionCommand,
         Either<PhotoSessionException, IReadOnlyList<(string FileName, byte[] Content)>>>
 {
@@ -38,7 +41,7 @@ public class GetPhotoFilesBySessionCommandHandler(
                 if (photo.File is null)
                     continue;
 
-                var content = await fileStorage.ReadAsync(photo.File.StorageKey, cancellationToken);
+                var (content, _) = await photoFiles.ReadAsync(photo.File, request.Thumb, cancellationToken);
 
                 files.Add((photo.File.OriginalName, content));
             }

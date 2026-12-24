@@ -94,4 +94,47 @@ public class PhotoUploadTests(ApiFactory factory)
         Assert.Equal("rejected", result.Status);
         Assert.Equal("file_not_image", result.Code);
     }
+
+    [Fact]
+    public async Task A_thumbnail_has_the_same_access_as_its_photo_and_disappears_with_it()
+    {
+        var company = await TestCompany.RegisterAsync(factory);
+        var stranger = await TestCompany.RegisterAsync(factory);
+        var original = PhotoReaderTests.Photo(1600, 1200);
+        async Task<Guid> FirstAsync(string list) =>
+            (await (await company.Client.GetAsync(list)).ReadAsync<List<Listed>>())[0].Id;
+        async Task<Guid> CreateAsync(string route, object body) =>
+            (await (await company.Client.PostAsJsonAsync(route, body)).ReadAsync<Listed>()).Id;
+
+        var tool = await CreateAsync("tools", new CreateToolDto(
+            await CreateAsync("tool-types", new CreateToolTypeDto($"Дриль {Guid.NewGuid():N}")), null, null,
+            await FirstAsync("tool-statuses"), null, 100));
+        var form = Form(original, "image/jpeg", "a.jpg");
+        form.Add(new StringContent(tool.ToString()), "ToolId");
+        form.Add(new StringContent((await FirstAsync("photo-types")).ToString()), "PhotoTypeId");
+        var photo = await (await company.Client.PostAsync("tool-photos", form)).ReadAsync<Listed>();
+
+        var cover = $"tool-photos/tool/{tool}/cover";
+        var full = await company.Client.GetAsync(cover);
+        var small = await company.Client.GetAsync($"{cover}?thumb=true");
+        var again = await company.Client.GetAsync($"{cover}?thumb=true");
+        var foreign = await stranger.Client.GetAsync($"{cover}?thumb=true");
+        var listed = await company.Client.GetStringAsync($"tool-photos/tool/{tool}/files?thumb=true");
+
+        Assert.Equal(original, await full.Content.ReadAsByteArrayAsync());
+        var thumb = await small.Content.ReadAsByteArrayAsync();
+        Assert.Equal("image/jpeg", small.Content.Headers.ContentType?.MediaType);
+        Assert.True(thumb.Length < original.Length / 2);
+        Assert.Equal(thumb, await again.Content.ReadAsByteArrayAsync());
+        Assert.Contains(Convert.ToBase64String(thumb)[..40], listed);
+        Assert.Equal(HttpStatusCode.NoContent, foreign.StatusCode);
+
+        var root = Path.GetFullPath("uploads/thumbs/tools");
+        bool Kept() => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Any(f => f.Contains(tool.ToString()));
+        Assert.True(Kept());
+        (await company.Client.DeleteAsync($"tool-photos/{photo.Id}")).EnsureSuccessStatusCode();
+        Assert.False(Kept());
+    }
+
+    private sealed record Listed(Guid Id);
 }

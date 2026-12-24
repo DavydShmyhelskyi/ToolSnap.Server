@@ -51,6 +51,7 @@ public static class ConfigureInfrastructureServices
         services.AddSingleton(configuration.GetSection(FileStorageSettings.SectionName).Get<FileStorageSettings>()
                               ?? new FileStorageSettings());
         services.AddScoped<IFileStorage, LocalFileStorage>();
+        services.AddScoped<IPhotoReader, PhotoReader>();
     }
 
     private static void AddNotificationServices(this IServiceCollection services, IConfiguration configuration)
