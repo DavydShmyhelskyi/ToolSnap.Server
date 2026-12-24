@@ -302,6 +302,38 @@ public partial class EmailChangeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task After_the_hourly_limit_a_taken_address_looks_like_a_free_one()
+    {
+        var s = await NewAsync();
+        var taken = (await TestCompany.RegisterAsync(factory)).Owner.Email!;
+        for (var i = 0; i < 3; i++)
+            (await RequestAsync(s, Address())).EnsureSuccessStatusCode();
+
+        Assert.Equal("email_change_limit", await CodeAsync(await RequestAsync(s, taken)));
+    }
+
+    [Fact]
+    public async Task Taken_addresses_cannot_be_looked_up_without_end()
+    {
+        var s = await NewAsync();
+        var taken = (await TestCompany.RegisterAsync(factory)).Owner.Email!;
+        await using var host = factory.WithWebHostBuilder(b => b
+            .UseSetting("Login:MaxTakenLogins", "2")
+            .ConfigureTestServices(services => services.AddSingleton<IEmailSender>(s.Mail)));
+        var owner = host.CreateClient();
+        owner.DefaultRequestHeaders.Authorization = s.Owner.DefaultRequestHeaders.Authorization;
+        var limited = s with { Owner = owner };
+
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(HttpStatusCode.Conflict, (await RequestAsync(limited, taken)).StatusCode);
+        var third = await RequestAsync(limited, taken);
+        var free = await RequestAsync(limited, Address());
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+        Assert.Equal((third.StatusCode, await CodeAsync(third)), (free.StatusCode, await CodeAsync(free)));
+    }
+
+    [Fact]
     public async Task A_failed_letter_leaves_nothing_pending()
     {
         var s = await NewAsync();

@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.PhotoForDetections.Exceptions;
@@ -10,7 +11,7 @@ using MediatR;
 namespace Application.Entities.PhotoForDetections.Commands
 {
     public record CreatePhotoForDetectionCommand
-    : IRequest<Either<PhotoForDetectionException, PhotoForDetection>>
+    : ICompanyOperation, IRequest<Either<PhotoForDetectionException, PhotoForDetection>>
     {
         public required Guid PhotoSessionId { get; init; }
         public required string OriginalName { get; init; }
