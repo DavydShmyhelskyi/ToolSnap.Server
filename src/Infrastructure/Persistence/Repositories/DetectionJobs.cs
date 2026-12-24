@@ -64,18 +64,26 @@ public class DetectionJobs(ApplicationDbContext context) : IDetectionJobs
         DetectionJob job, Guid companyId, DateTime since, int limit, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        return await ReserveCallAsync(() => job.Requeue(now), job.Id, companyId, now, since, limit, cancellationToken);
+        // Gemini так і не відповів — грошей це не коштувало, тож повтор займає місце тієї ж спроби. Скасоване ж завдання
+        // могло вже дістати відповідь: його повтор — нове звернення.
+        var unpaid = job.Status is DetectionJobStatuses.Dead or DetectionJobStatuses.Failed;
+        return await ReserveAsync(() => job.Requeue(now), job.Id, unpaid, companyId, now, since, limit, cancellationToken);
     }
 
     public Task RefundCallAsync(Guid subjectId, CancellationToken cancellationToken)
         => context.AiCalls.Where(x => x.SubjectId == subjectId)
             .OrderByDescending(x => x.CreatedAt).Take(1).ExecuteDeleteAsync(cancellationToken);
 
-    public async Task<bool> ReserveCallAsync(Action reserve, Guid subjectId, Guid companyId, DateTime now, DateTime since,
+    public Task<bool> ReserveCallAsync(Action reserve, Guid subjectId, Guid companyId, DateTime now, DateTime since,
         int limit, CancellationToken cancellationToken)
+        => ReserveAsync(reserve, subjectId, false, companyId, now, since, limit, cancellationToken);
+
+    private async Task<bool> ReserveAsync(Action reserve, Guid subjectId, bool replacesLast, Guid companyId, DateTime now,
+        DateTime since, int limit, CancellationToken cancellationToken)
     {
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
         await context.LockAsync($"ai-limit:{companyId}", cancellationToken);
+        if (replacesLast) await RefundCallAsync(subjectId, cancellationToken);
         var free = await CountCreatedSinceAsync(since, cancellationToken) < limit;
         if (free)
         {

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Api.DTOs;
 using Application.Entities.Sync;
 using Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -388,12 +389,37 @@ public class SyncTests(ApiFactory factory)
                 new global::Api.DTOs.LoginDto(worker.Email, TestCompany.Password))).ReadAsync<AuthenticationResponseDto>();
         (await site.Company.Client.PatchAsync($"users/{worker.Id}/deactivate", null)).EnsureSuccessStatusCode();
 
-        var review = await factory.CreateClient().PostAsJsonAsync("sync/review", new SyncReviewRequestDto(
-            auth.RefreshToken!, [Take(site), Action("tool\0take", new SyncActionData()), Take(site)]));
+        SyncActionDto[] queue = [Take(site), Action("tool\0take", new SyncActionData(), files: File(SyncFile.Photo)), Take(site)];
+
+        // Диск не приймає файлів: відповідь «прийнято» стерла б чергу на телефоні.
+        await using var broken = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddScoped<Application.Common.Interfaces.IFileStorage, FullDisk>()));
+        await Assert.ThrowsAsync<IOException>(() => broken.CreateClient().PostAsJsonAsync("sync/review",
+            new SyncReviewRequestDto(auth.RefreshToken!, queue)));
+
+        var review = await factory.CreateClient().PostAsJsonAsync("sync/review", new SyncReviewRequestDto(auth.RefreshToken!, queue));
 
         Assert.Equal(HttpStatusCode.NoContent, review.StatusCode);
         Assert.Equal(2, (await (await site.Company.Client.GetAsync("sync/problems"))
             .ReadAsync<List<SyncProblemDto>>()).Count);
+        // Від зіпсованої дії не лишилося ні файла, ні рядка про нього.
+        using var scope = factory.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Files.IgnoreQueryFilters()
+            .AnyAsync(f => f.StorageKey.StartsWith($"sync-problems/{queue[1].Id}")));
+    }
+
+    private sealed class FullDisk : Application.Common.Interfaces.IFileStorage
+    {
+        private sealed class Nothing : Application.Common.Interfaces.IUploads
+        {
+            public void Keep() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+
+        public Task<LanguageExt.Unit> UploadAsync(Stream stream, string path, CancellationToken ct) => throw new IOException("Диск повний.");
+        public Task<LanguageExt.Unit> DeleteAsync(string path, CancellationToken ct) => Task.FromResult(LanguageExt.Unit.Default);
+        public Task<byte[]> ReadAsync(string path, CancellationToken ct) => throw new FileNotFoundException();
+        public Application.Common.Interfaces.IUploads Track() => new Nothing();
     }
 
     [Fact]

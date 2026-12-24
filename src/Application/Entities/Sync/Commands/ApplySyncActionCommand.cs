@@ -222,12 +222,17 @@ public class ApplySyncActionCommandHandler(
         string? error,
         CancellationToken cancellationToken)
     {
+        // Файл, його рядок і відмова — разом.
+        using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+        await using var uploads = fileStorage.Track();
         var record = SyncAction.New(action.Id, userId, action.Type, occurredAt, SyncStatuses.Rejected,
             error, await executor.DescribeAsync(action, cancellationToken));
         // Далі відмова записується вже без фото: слід лишається, а диск не заповнити.
         if (await actions.CountWithFilesAsync(userId, cancellationToken) < SyncFiles.MaxPerUser)
             await SyncFiles.AttachAsync(record, action, fileRepository, fileStorage, cancellationToken);
         await actions.AddAsync(record, cancellationToken);
+        transaction.Commit();
+        uploads.Keep();
     }
 
     private static SyncActionResult Stored(SyncAction known, UserId userId) =>

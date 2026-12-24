@@ -40,9 +40,17 @@ public class LocalFileStorage(FileStorageSettings settings) : IFileStorage
         _tracked?.Add(fileFullPath);
         // Спершу поруч, потім перейменування: недописаний файл ніхто не прочитає, навіть якщо процес обірветься.
         var partial = $"{fullPath}.{Guid.NewGuid():N}.partial";
-        await using (var fileStream = new FileStream(partial, FileMode.CreateNew))
-            await stream.CopyToAsync(fileStream, cancellationToken);
-        File.Move(partial, fullPath, overwrite: true);
+        try
+        {
+            await using (var fileStream = new FileStream(partial, FileMode.CreateNew))
+                await stream.CopyToAsync(fileStream, cancellationToken);
+            File.Move(partial, fullPath, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(partial);
+            throw;
+        }
 
         return Unit.Default;
     }

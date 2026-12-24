@@ -1,3 +1,5 @@
+using Application.Common.Interfaces;
+using Application.Common.Security;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.Brands.Commands;
 using Application.Entities.Locations.Commands;
@@ -130,7 +132,9 @@ internal sealed class LocationsImport(
 internal sealed class WorkersImport(
     ISender sender,
     IUsersQueries users,
-    IRolesQueries roles) : IImportType
+    IRolesQueries roles,
+    ICurrentUser currentUser,
+    LoginAttempts attempts) : IImportType
 {
     public string Key => ImportTypeKeys.Workers;
 
@@ -170,6 +174,10 @@ internal sealed class WorkersImport(
         if (role is null || role.Title is not (RoleNames.Admin or RoleNames.Worker))
             throw new ImportException("«Роль» не знайдено.", "role");
 
+        // Пошук нижче знаходить людину й за телефоном чи поштою в будь-якій компанії, тож пускаємо до нього лише справжні логіни.
+        if (!Domain.Models.Users.Logins.IsValidUsername(username))
+            throw new ImportException("Ім'я користувача: 3–32 латинські літери, цифри, крапка, дефіс чи підкреслення; перша — літера.",
+                "username");
         var existing = (await users.GetByLoginAsync(Domain.Models.Users.Logins.NormalizeUsername(username), cancellationToken))
             .MatchUnsafe(u => u, () => null);
         if (existing is null)
@@ -189,7 +197,8 @@ internal sealed class WorkersImport(
 
         // Логіни унікальні в усій системі: цей може належати людині з іншої компанії.
         if ((await users.GetByIdAsync(existing.Id, cancellationToken)).IsNone)
-            throw new ImportException("Таке ім'я користувача вже зайняте.", "username");
+            throw new ImportException(attempts.TryAskIfTaken(currentUser.Id?.Value ?? Guid.Empty)
+                ? "Таке ім'я користувача вже зайняте." : "Забагато спроб. Спробуйте трохи пізніше.", "username");
 
         if (mode == ImportMode.Skip) return RowOutcome.Skipped();
 

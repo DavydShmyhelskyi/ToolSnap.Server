@@ -115,6 +115,9 @@ public class WorkerLoginTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.Conflict, await RenameAsync(stranger.Username!));
 
         Assert.Equal((HttpStatusCode)429, await RenameAsync(stranger.Username!));
+        // Межа стосується лише логінів: виправити ім'я можна й далі.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"users/{worker.Id}",
+            new UpdateUserDto("Нове Ім'я"))).StatusCode);
     }
 
     [Fact]
