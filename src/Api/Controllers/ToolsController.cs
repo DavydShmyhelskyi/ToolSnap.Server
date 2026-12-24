@@ -1,4 +1,4 @@
-﻿using Application.Entities.ToolAssignments.Exceptions;
+using Application.Entities.ToolAssignments.Exceptions;
 using Api.Security;
 using Api.DTOs;
 using Api.Modules.Errors;
@@ -244,7 +244,7 @@ namespace Api.Controllers
         [HttpPost("with-assignment")]
         [ImageUpload]
         [RequireSelf(Body = "UserId")]
-        [Authorize]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ToolDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

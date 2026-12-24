@@ -53,7 +53,7 @@ namespace Api.Controllers
 
         [HttpPost]
         [ImageUpload]
-        [Authorize]
+        [Authorize(Policy = Policies.CompanyAdmin)]
         [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ToolPhotoDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

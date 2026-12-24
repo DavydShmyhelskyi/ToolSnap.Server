@@ -225,6 +225,41 @@ public class ProhibitionRulesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_worker_adds_neither_tools_nor_catalogue_photos_but_still_photographs_actions()
+    {
+        var site = await SiteAsync();
+        var client = site.Company.Client;
+        var tool = await ToolAsync(site);
+        var photoType = await IdOfAsync(client, "photo-types", "front");
+        MultipartFormDataContent Form(params (string Name, object Value)[] fields)
+        {
+            var file = new ByteArrayContent(Pixel);
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            var form = new MultipartFormDataContent { { file, "File", "photo.png" } };
+            foreach (var (name, value) in fields)
+                form.Add(new StringContent(value.ToString()!), name);
+            return form;
+        }
+
+        foreach (var (route, form) in new[]
+                 {
+                     ("tools/with-assignment", Form(("UserId", site.Worker.Id))),
+                     ("tool-photos", Form(("ToolId", tool), ("PhotoTypeId", photoType))),
+                     ("vehicle-photos", Form(("VehicleId", Guid.NewGuid()), ("PhotoTypeId", photoType)))
+                 })
+            Assert.Equal((route, HttpStatusCode.Forbidden),
+                (route, (await site.WorkerClient.PostAsync(route, form)).StatusCode));
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsync("tool-photos",
+            Form(("ToolId", tool), ("PhotoTypeId", photoType)))).StatusCode);
+
+        // Фото взяття й повернення працівник знімає, як і раніше.
+        var session = await (await site.WorkerClient.PostAsJsonAsync("photo-sessions", new CreatePhotoSessionDto(
+            50, 30, await IdOfAsync(client, "action-types", "take")))).ReadAsync<PhotoSessionDto>();
+        Assert.Equal(HttpStatusCode.Created, (await site.WorkerClient.PostAsync("photos-for-detection",
+            Form(("PhotoSessionId", session.Id)))).StatusCode);
+    }
+
+    [Fact]
     public async Task Cancelling_an_assignment_frees_the_tool_and_is_not_a_return()
     {
         var site = await SiteAsync();
