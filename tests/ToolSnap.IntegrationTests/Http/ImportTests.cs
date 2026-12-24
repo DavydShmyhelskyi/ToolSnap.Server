@@ -124,6 +124,24 @@ public class ImportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task After_the_limit_a_taken_login_and_a_free_one_get_the_same_answer()
+    {
+        await using var host = factory.WithWebHostBuilder(b => b.UseSetting("Login:MaxTakenLogins", "2"));
+        var company = await TestCompany.RegisterAsync(factory);
+        var (foreign, _) = await (await TestCompany.RegisterAsync(factory)).AddUserAsync("worker");
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = company.Client.DefaultRequestHeaders.Authorization;
+        ImportRowDto Worker(int number, string login) => Row(number, ("fullName", "Петро"), ("username", login));
+
+        var result = await ResultAsync(await PostAsync(client, "workers", "preview", "skip", null,
+            Worker(2, foreign.Username!), Worker(3, foreign.Username!),
+            Worker(4, foreign.Username!), Worker(5, $"free{Guid.NewGuid():N}"[..20])));
+
+        var (taken, free) = (result.Errors.Single(e => e.Row == 4), result.Errors.Single(e => e.Row == 5));
+        Assert.Equal((free.Column, free.Message), (taken.Column, taken.Message));
+    }
+
+    [Fact]
     public async Task The_same_file_sent_twice_at_once_is_imported_once()
     {
         var client = (await TestCompany.RegisterAsync(factory)).Client;

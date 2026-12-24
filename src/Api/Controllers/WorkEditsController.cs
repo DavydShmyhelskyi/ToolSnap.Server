@@ -20,7 +20,8 @@ namespace Api.Controllers;
 
 /// <summary>
 /// Працівник сам редагує зміни й фотозвіти — у межах строку компанії, без підтвердження
-/// адміністратора. Строк сервер перевіряє за своїм часом у мить отримання.
+/// адміністратора. Строк сервер перевіряє за своїм часом у мить отримання. Правки йдуть під замком компанії: водночас надіслані
+/// правка й рішення адміністратора інакше перезаписали б одне одного, а межі кількості фото можна було б обійти.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -127,6 +128,8 @@ public class WorkEditsController(
     public async Task<IActionResult> EditReport(
         Guid id, [FromBody] EditWorkReportDto request, CancellationToken cancellationToken)
     {
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         var (report, refusal) = await OwnReportAsync(id, cancellationToken);
         if (report is null) return refusal!;
         var note = request.Note?.Trim() ?? "";
@@ -141,6 +144,7 @@ public class WorkEditsController(
         });
         report.Edit(note, DateTime.UtcNow);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
         return NoContent();
     }
 
@@ -152,6 +156,8 @@ public class WorkEditsController(
     public async Task<IActionResult> AddPhoto(
         Guid id, [FromForm] UploadDamagePhotoDto request, CancellationToken cancellationToken)
     {
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         var (report, refusal) = await OwnReportAsync(id, cancellationToken);
         if (report is null) return refusal!;
         if (request.File is not { Length: > 0 } upload
@@ -172,6 +178,7 @@ public class WorkEditsController(
         context.WorkReportEdits.Add(new WorkReportEdit { ReportId = id, EditedBy = Actor.Value, PhotosAdded = 1 });
         report.Edit(report.Note, DateTime.UtcNow);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
         return NoContent();
     }
 
@@ -181,6 +188,8 @@ public class WorkEditsController(
     [RequireModule(ModuleNames.WorkReport)]
     public async Task<IActionResult> RemovePhoto(Guid id, Guid photoId, CancellationToken cancellationToken)
     {
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        await context.LockAsync(CompanyLock.Name(tenant.CompanyId), cancellationToken);
         var (report, refusal) = await OwnReportAsync(id, cancellationToken);
         if (report is null) return refusal!;
         var photo = report.Photos.FirstOrDefault(p => p.Id == photoId && p.RemovedAt is null);
@@ -192,6 +201,7 @@ public class WorkEditsController(
         context.WorkReportEdits.Add(new WorkReportEdit { ReportId = id, EditedBy = Actor.Value, PhotosRemoved = 1 });
         report.Edit(report.Note, DateTime.UtcNow);
         await context.SaveChangesAsync(cancellationToken);
+        transaction.Commit();
         return NoContent();
     }
 

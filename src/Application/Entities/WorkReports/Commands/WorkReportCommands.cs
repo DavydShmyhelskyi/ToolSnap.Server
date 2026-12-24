@@ -1,3 +1,4 @@
+using Application.Common.Behaviours;
 using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
@@ -134,7 +135,7 @@ public class CommentWorkReportCommandHandler(IWorkReportRepository reports)
 }
 
 /// <summary>Рішення адміністрації: «прийнято» або «потрібні уточнення» (з поясненням).</summary>
-public record ReviewWorkReportCommand : IRequest<Either<RuleViolationException, WorkReport>>
+public record ReviewWorkReportCommand : ICompanyOperation, IRequest<Either<RuleViolationException, WorkReport>>
 {
     public required Guid ReportId { get; init; }
     public required Guid ReviewerId { get; init; }

@@ -195,10 +195,12 @@ internal sealed class WorkersImport(
             return RowOutcome.Created(new ImportNote(row.Number, username, created.TemporaryPassword));
         }
 
-        // Логіни унікальні в усій системі: цей може належати людині з іншої компанії.
+        // Логіни унікальні в усій системі: цей може належати людині з іншої компанії. Після межі відповідь така сама, як про
+        // вільний логін, разом зі стовпцем: інакше зайнятість видно й далі.
         if ((await users.GetByIdAsync(existing.Id, cancellationToken)).IsNone)
-            throw new ImportException(attempts.TryAskIfTaken(currentUser.Id?.Value ?? Guid.Empty)
-                ? "Таке ім'я користувача вже зайняте." : "Забагато спроб. Спробуйте трохи пізніше.", "username");
+            throw attempts.TryAskIfTaken(currentUser.Id?.Value ?? Guid.Empty)
+                ? new ImportException("Таке ім'я користувача вже зайняте.", "username")
+                : new ImportException("Забагато спроб. Спробуйте трохи пізніше.");
 
         if (mode == ImportMode.Skip) return RowOutcome.Skipped();
 
