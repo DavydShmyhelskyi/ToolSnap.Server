@@ -190,10 +190,32 @@ public class RentalTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await PayAsync(40)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(61)).StatusCode);
 
-        var first = await SyncAsync(company.Client, Action(SyncActionTypes.RentalHandover, new SyncActionData { RentalItemId = item }, Photo()));
-        var again = await SyncAsync(company.Client, Action(SyncActionTypes.RentalHandover, new SyncActionData { RentalItemId = item }, Photo()));
-        Assert.Equal("applied", first.Results.Single().Status);
-        Assert.Equal(("rejected", "rental_item_handed_over"), (again.Results.Single().Status, again.Results.Single().Code));
+        Task<HttpResponseMessage> HandOverAsync() => company.Client.PostAsync($"rentals/{rental.Id}/items/{item}/handover", null);
+        Assert.Equal(HttpStatusCode.OK, (await HandOverAsync()).StatusCode);
+        var again = await HandOverAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Contains("rental_item_handed_over", await again.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_late_handover_from_the_phone_does_not_reject_the_return_that_follows()
+    {
+        var (company, _, _, renter) = await SetupAsync();
+        var rental = await (await RentAsync(company.Client, renter, await ToolAsync(company.Client))).ReadAsync<RentalDto>();
+        var data = new SyncActionData { RentalItemId = rental.Items.Single().Id };
+        async Task<RentalItemDto> ItemAsync() => (await (await company.Client.GetAsync($"rentals/{rental.Id}"))
+            .ReadAsync<RentalDto>()).Items.Single();
+        (await company.Client.PostAsync($"rentals/{rental.Id}/items/{data.RentalItemId}/handover", null)).EnsureSuccessStatusCode();
+        var first = (await ItemAsync()).HandedOverAt;
+
+        var handover = Action(SyncActionTypes.RentalHandover, data, Photo());
+        var answer = await SyncAsync(company.Client, handover,
+            Action(SyncActionTypes.RentalReturn, data, Photo()) with { DependsOn = handover.Id });
+
+        Assert.All(answer.Results, r => Assert.Equal("applied", r.Status));
+        var item = await ItemAsync();
+        Assert.Equal((first, true), (item.HandedOverAt, item.HasHandoverPhoto));
+        Assert.NotNull(item.ReturnedAt);
     }
 
     [Fact]

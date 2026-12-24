@@ -157,6 +157,12 @@ public record HandOverRentalItemCommand : ICompanyOperation, IRequest<Either<Rul
     public required Guid ItemId { get; init; }
     public required DateTime At { get; init; }
     public RentalPhoto? Photo { get; init; }
+
+    /// <summary>
+    /// Дія з черги телефона, який не знав, що інструмент уже видано в панелі. Відмова потягла б за собою і повернення, що
+    /// від неї залежить, тож це не помилка.
+    /// </summary>
+    public bool FromQueue { get; init; }
 }
 
 public class HandOverRentalItemCommandHandler(
@@ -174,12 +180,14 @@ public class HandOverRentalItemCommandHandler(
             return new RecordNotFoundException("Оренду не знайдено.");
         if (!rental.IsOpen || item.ReturnedAt is not null)
             return new RuleViolationException("Ця позиція оренди вже закрита.");
-        // Повторна видача переписала б час і фото, за якими звіряють стан під час повернення.
-        if (item.HandedOverAt is not null)
+        // Повторна видача не переписує час і фото, за якими звіряють стан під час повернення.
+        if (item.HandedOverAt is not null && !request.FromQueue)
             return new RuleViolationException("Інструмент уже видано клієнтові.");
+        if (item is { HandedOverAt: not null, HandedOverPhotoFileId: not null })
+            return rental;
 
         var photo = await RentalFiles.StoreAsync(rental.Id, request.Photo, files, storage, cancellationToken);
-        item.HandOver(request.At, photo);
+        item.HandOver(item.HandedOverAt ?? request.At, photo);
         await rentals.SaveAsync(cancellationToken);
         return rental;
     }
