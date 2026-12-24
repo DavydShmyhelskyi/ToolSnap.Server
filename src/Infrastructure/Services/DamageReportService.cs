@@ -103,8 +103,11 @@ public class DamageReportService(
             var owner = new UserId(user);
             var open = await context.ToolLiabilities.FirstOrDefaultAsync(
                 l => l.ToolAssignmentId == assignment && l.UserId == owner && l.ClosedAt == null
-                     && l.Status == ToolLiabilityStatus.Open, cancellationToken);
-            open?.ReportDamage(Note(report.Description));
+                     && (l.Status == ToolLiabilityStatus.Open || l.Status == ToolLiabilityStatus.DamageReported),
+                cancellationToken);
+            if (open is { Status: ToolLiabilityStatus.Open }) open.ReportDamage(Note(report.Description));
+            // За цим записом рішення впізнає саме це пошкодження, навіть коли борг уже підтвердили в «Боргах».
+            report.LiabilityId = open?.Id.Value;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -145,16 +148,20 @@ public class DamageReportService(
         }
 
         var rejected = decision.Status == DamageStatuses.Rejected;
-        // Закрили, не вказавши платника, — отже, працівник не платить: інакше борг завис би на ньому.
+        var liability = report.DecidedAt is null ? await LiabilityOfAsync(report, cancellationToken) : null;
+        // Закрили, не вказавши платника, — отже, працівник не платить: інакше борг завис би на ньому. Але якщо борг за це
+        // пошкодження вже підтвердили в «Боргах», платника визначено там.
+        var confirmed = liability is { Status: ToolLiabilityStatus.Damaged or ToolLiabilityStatus.Compensated };
         var newPayer = rejected ? null
             : decision.Payer ?? (decision.Status == DamageStatuses.Closed && report.DecidedAt is null
-                ? DamagePayers.Company : null);
+                ? confirmed ? DamagePayers.Worker : DamagePayers.Company : null);
+        var amount = decision.Amount ?? (decision.Payer is null && confirmed ? liability!.CompensationAmount : null);
         if (report.DecidedAt is not null && newPayer is not null && newPayer != report.Payer)
             return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
         var decidesNow = report.DecidedAt is null && (newPayer is not null || rejected);
         if (decidesNow && newPayer == DamagePayers.Worker)
         {
-            if (decision.Amount is not > 0) return (null, "Впишіть суму, яку має сплатити працівник.");
+            if (amount is not > 0) return (null, "Впишіть суму, яку має сплатити працівник.");
             if (report.ResponsibleUserId is null) return (null, "Немає працівника, на якого записати борг.");
         }
 
@@ -167,11 +174,11 @@ public class DamageReportService(
         if (decidesNow)
         {
             report.Payer = newPayer;
-            report.Amount = newPayer == DamagePayers.Worker ? decision.Amount : null;
+            report.Amount = newPayer == DamagePayers.Worker ? amount : null;
             report.DecidedAt = DateTime.UtcNow;
             report.DecidedByUserId = adminId;
             if (report.ToolId is not null)
-                await ApplyToLiabilityAsync(report, cancellationToken);
+                await ApplyToLiabilityAsync(report, liability, cancellationToken);
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -180,30 +187,50 @@ public class DamageReportService(
         return (report, null);
     }
 
-    private async Task ApplyToLiabilityAsync(DamageReport report, CancellationToken cancellationToken)
+    /// <summary>
+    /// Запис відповідальності, який веде саме це пошкодження. Інші борги тієї ж видачі (доданий вручну чи за іншим репортом)
+    /// рішення не змінює.
+    /// </summary>
+    private async Task<ToolLiability?> LiabilityOfAsync(DamageReport report, CancellationToken cancellationToken)
+    {
+        if (report.ToolId is null || report.AssignmentId is not { } aid || report.ResponsibleUserId is not { } user) return null;
+        var assignmentId = new ToolAssignmentId(aid);
+        var userId = new UserId(user);
+        var all = await context.ToolLiabilities.Include(l => l.Claims)
+            .Where(l => l.ToolAssignmentId == assignmentId && l.UserId == userId).ToListAsync(cancellationToken);
+        var linked = all.FirstOrDefault(l => l.Id.Value == report.LiabilityId);
+        if (linked is { Status: ToolLiabilityStatus.Damaged or ToolLiabilityStatus.Compensated }
+            // Спільне повідомлення двох репортів міг уже забрати інший: тоді це борг за інше пошкодження.
+            && !await context.DamageReports.AnyAsync(r => r.Id != report.Id && r.LiabilityId == report.LiabilityId
+                && r.Payer == DamagePayers.Worker, cancellationToken))
+            return linked;
+
+        // Непідтверджене повідомлення одне на видачу; старі репорти посилання на нього не мають.
+        return all.FirstOrDefault(l => l is { ClosedAt: null, Status: ToolLiabilityStatus.DamageReported });
+    }
+
+    private async Task ApplyToLiabilityAsync(
+        DamageReport report, ToolLiability? liability, CancellationToken cancellationToken)
     {
         if (report.AssignmentId is not { } aid || report.ResponsibleUserId is not { } user) return;
         var assignmentId = new ToolAssignmentId(aid);
         var userId = new UserId(user);
-        // Те саме пошкодження могли вже підтвердити в «Боргах»: беремо той борг, а не створюємо другий. Борг за іншим
-        // репортом цієї ж видачі не чіпаємо: це інше пошкодження.
-        var open = await context.ToolLiabilities
-            .Where(l => l.ToolAssignmentId == assignmentId && l.UserId == userId && l.ClosedAt == null
-                        && (l.Status == ToolLiabilityStatus.DamageReported || l.Status == ToolLiabilityStatus.Damaged))
-            .ToListAsync(cancellationToken);
-        var decided = await context.DamageReports
-            .Where(r => r.Id != report.Id && r.AssignmentId == aid && r.LiabilityId != null)
-            .Select(r => r.LiabilityId!.Value).ToListAsync(cancellationToken);
-        var reported = open.OrderBy(l => l.Status == ToolLiabilityStatus.DamageReported ? 0 : 1)
-            .FirstOrDefault(l => !decided.Contains(l.Id.Value));
 
         if (report.Payer == DamagePayers.Worker)
         {
-            if (reported is not null)
+            switch (liability?.Status)
             {
-                reported.MarkDamaged(report.Amount, Note(report.Description));
-                report.LiabilityId = reported.Id.Value;
-                return;
+                case ToolLiabilityStatus.DamageReported:
+                    liability.MarkDamaged(report.Amount, Note(report.Description));
+                    report.LiabilityId = liability.Id.Value;
+                    return;
+                case ToolLiabilityStatus.Damaged when liability.ClosedAt is null:
+                    liability.Edit(report.Amount!.Value, liability.Note);
+                    return;
+                case ToolLiabilityStatus.Compensated:
+                    // За це пошкодження вже сплачено: вдруге не нараховуємо.
+                    report.PaidAt ??= liability.ClosedAt;
+                    return;
             }
 
             var toolId = new ToolId(report.ToolId!.Value);
@@ -216,7 +243,10 @@ public class DamageReportService(
             return;
         }
 
-        if (reported is null) return;
+        if (liability is not { ClosedAt: null, Status: ToolLiabilityStatus.DamageReported or ToolLiabilityStatus.Damaged })
+            return;
+        // Працівник уже надіслав квитанцію: спершу її розглядають у «Боргах».
+        if (liability.PendingClaim is not null) return;
         var others = await context.DamageReports.AnyAsync(r => r.Id != report.Id && r.AssignmentId == aid
             && r.DecidedAt == null, cancellationToken);
         if (others) return;
@@ -224,9 +254,9 @@ public class DamageReportService(
         var assignment = await context.ToolAssignments
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
         if (assignment is { ReturnedAt: null } && assignment.UserId == userId)
-            reported.RevertToOpen();
+            liability.RevertToOpen();
         else
-            reported.RejectDamage(report.DecisionNote);
+            liability.RejectDamage(report.DecisionNote);
     }
 
     private async Task<(Guid? Assignment, Guid? User)> ToolResponsibleAsync(

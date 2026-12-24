@@ -180,7 +180,8 @@ public class SyncActionExecutor(
             {
                 ItemId = data.RentalItemId ?? Guid.Empty,
                 At = occurredAt,
-                Photo = RentalPhotoOf(action)
+                Photo = RentalPhotoOf(action),
+                FromQueue = true
             }, ct), r => r.Id),
             SyncActionTypes.RentalReturn => Result(await sender.Send(new ReturnRentalItemCommand
             {

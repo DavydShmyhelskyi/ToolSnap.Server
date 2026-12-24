@@ -405,6 +405,110 @@ public class DamageReportTests(ApiFactory factory)
         Assert.Equal((debts, (decimal)owes), (open.Count, open.Sum(l => l.CompensationAmount ?? 0)));
     }
 
+    /// <summary>Повернуто пошкодженим, і борг на 100 підтверджено в «Боргах»; репорт ще без рішення.</summary>
+    private async Task<(Site Site, Guid Tool, Guid Debt, Guid Report)> ConfirmedAsync()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn, new SyncActionData
+        { ToolId = tool, LocationId = site.Location, Damaged = true, DamageNote = "погнутий патрон" }, Photo(), Photo("damage")));
+        var debt = Assert.Single(await LiabilitiesAsync(site.Worker.Id)).Id.Value;
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{debt}/damaged",
+            new { compensationAmount = 100 })).EnsureSuccessStatusCode();
+        return (site, tool, debt, Assert.Single(await ReportsAsync(site.Company.Client)).Id);
+    }
+
+    [Theory]
+    [InlineData("closed", "company", null, 1)]
+    [InlineData("closed", null, null, 1)]
+    [InlineData("rejected", null, null, 1)]
+    [InlineData("closed", "worker", 50, 2)]
+    public async Task A_decision_does_not_touch_a_debt_for_something_else(string status, string? payer, int? amount, int debts)
+    {
+        var site = await SiteAsync();
+        var (_, next) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Action(SyncActionTypes.ToolReturn,
+            new SyncActionData { ToolId = tool, LocationId = site.Location }, Photo()));
+        var assignment = Assert.Single(await LiabilitiesAsync(site.Worker.Id)).ToolAssignmentId.Value;
+        (await site.Company.Client.PostAsJsonAsync("tool-valuations/liabilities",
+            new CreateToolLiabilityDto(assignment, false, 500, "загублений кейс"))).EnsureSuccessStatusCode();
+        await SyncAsync(next, Take(site, tool), Report(tool, "take", Photo()));
+
+        (await DecideAsync(site, Assert.Single(await ReportsAsync(site.Company.Client)).Id,
+            new DamageDecision { Status = status, Payer = payer, Amount = amount })).EnsureSuccessStatusCode();
+
+        var open = (await LiabilitiesAsync(site.Worker.Id)).Where(l => l.ClosedAt == null).ToList();
+        Assert.Equal(debts, open.Count);
+        Assert.Single(open, l => l.CompensationAmount == 500 && l.Note == "загублений кейс");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("company")]
+    public async Task Closing_the_report_keeps_the_debt_whose_receipt_waits_for_review(string? payer)
+    {
+        var (site, _, debt, report) = await ConfirmedAsync();
+        var claim = await SyncAsync(site.WorkerClient, Action(SyncActionTypes.LiabilityClaim,
+            new SyncActionData { LiabilityId = debt, Description = "Оплатив" }, Photo("receipt")));
+        Assert.Equal("applied", claim.Results.Single().Status);
+
+        (await DecideAsync(site, report, new DamageDecision { Status = "closed", Payer = payer })).EnsureSuccessStatusCode();
+
+        Assert.True((await LiabilitiesAsync(site.Worker.Id)).Single().IsDebt);
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{debt}/compensate",
+            new { amount = 100 })).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Closing_the_report_without_a_payer_keeps_the_debt_confirmed_before()
+    {
+        var (site, _, _, report) = await ConfirmedAsync();
+
+        (await DecideAsync(site, report, new DamageDecision { Status = "closed" })).EnsureSuccessStatusCode();
+
+        var after = Assert.Single(await ReportsAsync(site.Company.Client), r => r.Id == report);
+        Assert.Equal(("worker", 100m), (after.Payer, after.Amount));
+        Assert.Equal(100, Assert.Single(await LiabilitiesAsync(site.Worker.Id), l => l.IsDebt).CompensationAmount);
+    }
+
+    [Fact]
+    public async Task A_damage_already_paid_for_is_not_charged_again()
+    {
+        var (site, _, debt, report) = await ConfirmedAsync();
+        (await site.Company.Client.PatchAsJsonAsync($"tool-valuations/liabilities/{debt}/compensate",
+            new { amount = 100 })).EnsureSuccessStatusCode();
+
+        (await DecideAsync(site, report, new DamageDecision { Status = "closed", Payer = "worker", Amount = 100 }))
+            .EnsureSuccessStatusCode();
+
+        Assert.DoesNotContain(await LiabilitiesAsync(site.Worker.Id), l => l.ClosedAt == null);
+        Assert.NotNull(Assert.Single(await ReportsAsync(site.Company.Client), r => r.Id == report).PaidAt);
+    }
+
+    [Theory]
+    [InlineData("company", 0)]
+    [InlineData("worker", 70)]
+    public async Task A_new_damage_after_a_deleted_debt_is_decided_as_usual(string payer, int owes)
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site);
+        await SyncAsync(site.WorkerClient, Take(site, tool), Report(tool, "card", Photo()));
+        var first = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+        (await DecideAsync(site, first, new DamageDecision { Status = "closed", Payer = "worker", Amount = 100 })).EnsureSuccessStatusCode();
+        var debt = (await LiabilitiesAsync(site.Worker.Id)).Single(l => l.IsDebt).Id.Value;
+        (await site.Company.Client.DeleteAsync($"tool-valuations/liabilities/{debt}")).EnsureSuccessStatusCode();
+
+        await SyncAsync(site.WorkerClient, Report(tool, "card", Photo()));
+        var second = (await ReportsAsync(site.Company.Client)).Single(r => r.Id != first).Id;
+        (await DecideAsync(site, second, new DamageDecision
+        { Status = "closed", Payer = payer, Amount = payer == "worker" ? 70 : null })).EnsureSuccessStatusCode();
+
+        var open = (await LiabilitiesAsync(site.Worker.Id)).Where(l => l.ClosedAt == null).ToList();
+        Assert.DoesNotContain(open, l => l.Status == ToolLiabilityStatus.DamageReported);
+        Assert.Equal(owes, open.Where(l => l.IsDebt).Sum(l => l.CompensationAmount ?? 0));
+    }
+
     [Fact]
     public async Task Two_different_damages_of_one_tool_stay_two_debts()
     {
