@@ -34,7 +34,7 @@ namespace Application.Entities.VehicleTransfers.Commands
             CancellationToken cancellationToken)
         {
             var toUserId = new UserId(request.ToUserId);
-            if ((await usersQueries.GetByIdAsync(toUserId, cancellationToken)).IsNone)
+            if (!(await usersQueries.GetByIdAsync(toUserId, cancellationToken)).Match(u => u.IsActive, () => false))
                 return new UserNotFoundForTransferException(toUserId);
 
             var vehicleId = new VehicleId(request.VehicleId);

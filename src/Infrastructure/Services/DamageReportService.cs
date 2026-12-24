@@ -185,9 +185,17 @@ public class DamageReportService(
         if (report.AssignmentId is not { } aid || report.ResponsibleUserId is not { } user) return;
         var assignmentId = new ToolAssignmentId(aid);
         var userId = new UserId(user);
-        var reported = await context.ToolLiabilities.FirstOrDefaultAsync(
-            l => l.ToolAssignmentId == assignmentId && l.UserId == userId && l.ClosedAt == null
-                 && l.Status == ToolLiabilityStatus.DamageReported, cancellationToken);
+        // Те саме пошкодження могли вже підтвердити в «Боргах»: беремо той борг, а не створюємо другий. Борг за іншим
+        // репортом цієї ж видачі не чіпаємо: це інше пошкодження.
+        var open = await context.ToolLiabilities
+            .Where(l => l.ToolAssignmentId == assignmentId && l.UserId == userId && l.ClosedAt == null
+                        && (l.Status == ToolLiabilityStatus.DamageReported || l.Status == ToolLiabilityStatus.Damaged))
+            .ToListAsync(cancellationToken);
+        var decided = await context.DamageReports
+            .Where(r => r.Id != report.Id && r.AssignmentId == aid && r.LiabilityId != null)
+            .Select(r => r.LiabilityId!.Value).ToListAsync(cancellationToken);
+        var reported = open.OrderBy(l => l.Status == ToolLiabilityStatus.DamageReported ? 0 : 1)
+            .FirstOrDefault(l => !decided.Contains(l.Id.Value));
 
         if (report.Payer == DamagePayers.Worker)
         {

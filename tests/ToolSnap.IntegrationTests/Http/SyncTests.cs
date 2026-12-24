@@ -423,6 +423,20 @@ public class SyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_tool_is_not_handed_to_a_person_who_no_longer_works()
+    {
+        var site = await NewSiteAsync();
+        var (gone, _) = await site.Company.AddUserAsync("worker");
+        (await site.Company.Client.PatchAsync($"users/{gone.Id}/deactivate", null)).EnsureSuccessStatusCode();
+        await SyncAsync(site.Company.Client, actions: Take(site));
+
+        var answer = await site.Company.Client.PostAsJsonAsync("tool-transfers",
+            new InitiateToolTransferDto(site.Company.Owner.Id, gone.Id, site.Tool));
+
+        Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode);
+    }
+
+    [Fact]
     public async Task Unsent_actions_of_a_disabled_device_go_to_review_and_are_not_done()
     {
         var site = await NewSiteAsync();

@@ -198,6 +198,7 @@
  "rental_handed_over",
  "rental_item_closed",
  "rental_item_duplicated",
+ "rental_item_handed_over",
  "rental_item_returned",
  "rental_items_required",
  "rental_not_found",
