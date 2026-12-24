@@ -422,6 +422,9 @@
             "nullable": true,
             "type": "string"
           },
+          "experimental": {
+            "type": "boolean"
+          },
           "module": {
             "nullable": true,
             "type": "string"
@@ -3692,6 +3695,9 @@
             "format": "uuid",
             "nullable": true,
             "type": "string"
+          },
+          "viaQr": {
+            "type": "boolean"
           }
         },
         "type": "object"

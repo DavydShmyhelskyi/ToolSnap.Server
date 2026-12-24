@@ -7,7 +7,16 @@ public static class ModuleNames
     public const string WorkReport = "work_report";
     public const string ToolRental = "tool_rental";
 
-    public static readonly IReadOnlyList<string> All = [WorkTime, WorkReport, ToolRental];
+    /// <summary>Рамка-підказка в камері телефона. Обов'язкові сторони фото техніки від неї не залежать.</summary>
+    public const string CameraContours = "camera_contours";
+
+    /// <summary>QR-наліпки: друк у панелі й сканування в застосунку.</summary>
+    public const string ToolQr = "tool_qr";
+
+    /// <summary>Експериментальні функції: компанія вмикає їх сама й свідомо, типово вимкнені.</summary>
+    public static readonly IReadOnlyList<string> Experimental = [CameraContours, ToolQr];
+
+    public static readonly IReadOnlyList<string> All = [WorkTime, WorkReport, ToolRental, .. Experimental];
 
     public static bool IsKnown(string? module) => module is not null && All.Contains(module);
 }
