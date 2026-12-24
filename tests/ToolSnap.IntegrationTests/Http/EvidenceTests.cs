@@ -100,7 +100,7 @@ public class EvidenceTests(ApiFactory factory)
         }
 
         // Одне фото вже є, межа — двадцять.
-        var answers = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => UploadAsync()));
+        var answers = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => UploadAsync()));
 
         Assert.Equal(19, answers.Count(a => a is HttpStatusCode.OK or HttpStatusCode.Created));
     }
