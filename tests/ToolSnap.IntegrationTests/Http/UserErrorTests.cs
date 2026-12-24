@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Api.DTOs;
+using Domain.Models.Modules;
 using Xunit;
 
 namespace ToolSnap.IntegrationTests.Http;
@@ -17,6 +18,45 @@ public class UserErrorTests(ApiFactory factory)
 
     private static async Task<Guid> CreatedIdAsync<TBody>(HttpClient client, string route, TBody body)
         => (await (await client.PostAsJsonAsync(route, body)).ReadAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+    [Theory]
+    [InlineData("POST", "rentals", """{"renterId":"@id","dueAt":"2030-01-01T00:00:00Z","deposit":0,"prepayment":0,"items":[null]}""", "invalid_data")]
+    [InlineData("POST", "work-shifts/manual", """{"locationId":"@id","startedAt":"2026-12-01T08:00:00Z","endedAt":"2026-12-01T09:00:00Z","breaks":[null],"reason":"x"}""", "invalid_data")]
+    [InlineData("POST", "tool-assignments/batch", """{"items":[null]}""", "invalid_data")]
+    [InlineData("POST", "detected-tools/batch", """{"photoSessionId":"@id","items":[null]}""", "invalid_data")]
+    [InlineData("POST", "sync", """{"actions":[null]}""", "invalid_data")]
+    [InlineData("POST", "import/tools/preview", """{"rows":[null]}""", "invalid_data")]
+    [InlineData("POST", "rentals", """{"renterId":"@renter","dueAt":"2030-01-01T00:00:00Z","deposit":99999999999999999999,"prepayment":0,"items":[{"toolId":"@tool","dailyPrice":1}]}""", "action_value_invalid")]
+    [InlineData("POST", "vehicle-maintenance", """{"vehicleId":"@vehicle","kind":0,"performedAt":"2026-12-01T08:00:00Z","cost":99999999999999999999}""", "action_value_invalid")]
+    [InlineData("GET", "vehicles/search?plate=%00", null, "action_value_invalid")]
+    [InlineData("GET", "rentals?status=%00", null, "action_value_invalid")]
+    [InlineData("GET", "work-reports?status=%00", null, "action_value_invalid")]
+    [InlineData("GET", "statistics/company?to=9999-12-31", null, null)]
+    [InlineData("GET", "statistics/work-time?from=0001-01-01&to=0001-01-02", null, null)]
+    [InlineData("GET", "work-shifts/my?to=9999-12-31", null, null)]
+    public async Task A_value_that_cannot_be_stored_is_a_mistake_in_the_request(string method, string route, string? body, string? code)
+    {
+        var client = (await TestCompany.RegisterAsync(factory)).Client;
+        foreach (var module in new[] { ModuleNames.ToolRental, ModuleNames.WorkTime, ModuleNames.WorkReport })
+            (await client.PutAsJsonAsync($"modules/{module}", new SetCompanyModuleDto(true))).EnsureSuccessStatusCode();
+        if (body?.Contains("@renter") == true)
+            body = body.Replace("@renter", (await CreatedIdAsync(client, "renters", new CreateRenterDto("Клієнт", "+380671112233", null))).ToString())
+                .Replace("@tool", (await CreatedIdAsync(client, "tools", new CreateToolDto(await IdOfAsync(client, "tool-types", "дриль"),
+                    null, null, await IdOfAsync(client, "tool-statuses", "доступний"), $"sn-{Guid.NewGuid():N}"[..12], 1500m))).ToString());
+        if (body?.Contains("@vehicle") == true)
+            body = body.Replace("@vehicle", (await CreatedIdAsync(client, "vehicles", new CreateVehicleDto(
+                await IdOfAsync(client, "vehicle-categories", "бетонозмішувач"), await IdOfAsync(client, "vehicle-statuses", "в роботі"),
+                null, null, $"BM{Random.Shared.Next(1000, 9999)}XX", null, 2020, 100m))).ToString());
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), route);
+        if (body is not null)
+            request.Content = new StringContent(body.Replace("@id", Guid.NewGuid().ToString()), System.Text.Encoding.UTF8, "application/json");
+        var response = await client.SendAsync(request);
+
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{(int)response.StatusCode} {text}");
+        if (code is not null) Assert.Contains($"\"code\":\"{code}\"", text);
+    }
 
     [Fact]
     public async Task A_second_user_with_the_same_email_login_or_phone_gets_a_clear_conflict()
