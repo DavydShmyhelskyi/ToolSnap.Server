@@ -24,6 +24,9 @@ namespace Infrastructure.Persistence.Repositories
 
         public async Task<ToolLiability> UpdateAsync(ToolLiability entity, CancellationToken cancellationToken)
         {
+            if (entity.Status == ToolLiabilityStatus.Open)
+                await Infrastructure.Services.DamageReportLinks.ReleaseAsync(context, entity.Id, cancellationToken);
+
             context.ToolLiabilities.Update(entity);
             await context.SaveChangesAsync(cancellationToken);
             return entity;

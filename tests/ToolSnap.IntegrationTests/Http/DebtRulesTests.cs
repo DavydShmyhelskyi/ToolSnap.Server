@@ -374,4 +374,114 @@ public class DebtRulesTests(ApiFactory factory)
 
         Assert.Equal(100m, await OwesAsync(site));
     }
+
+    [Fact]
+    public async Task Deleted_debt_then_next_damage_confirmed_in_debts_first_is_one_debt()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        await DecidedAsync(site, Assert.Single(await ReportsAsync(site)).Id, "worker", 100);
+        var debt = Assert.Single(await DebtBookAsync(site, site.Worker.Id));
+        (await site.Admin.DeleteAsync($"tool-valuations/liabilities/{debt.Id}")).EnsureSuccessStatusCode();
+        await DoAsync(site.WorkerClient, Return(site, tool, "зламана кнопка"));
+        foreach (var waiting in await AttentionAsync(site)) await SetAsync(site, waiting.Liability.Id, "damaged", 50);
+        Assert.Equal(50m, await OwesAsync(site));
+        await DecidedAsync(site, (await ReportsAsync(site))[1].Id, "worker", 50);
+        Assert.Equal(50m, await OwesAsync(site));
+    }
+
+    [Theory]
+    [InlineData("rejected", null)]
+    [InlineData("closed", "company")]
+    public async Task Old_report_dismissed_in_debts_does_not_erase_a_later_manual_debt(string status, string? payer)
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        var record = Assert.Single(await DebtBookAsync(site, site.Worker.Id));
+        await SetAsync(site, record.Id, "reject-damage");
+        await SetAsync(site, Assert.Single(await DebtBookAsync(site, site.Worker.Id), l => l.IsOpen).Id, "damaged", 100);
+        Assert.Equal(100m, await OwesAsync(site));
+        (await DecideAsync(site, Assert.Single(await ReportsAsync(site)).Id,
+            new DamageDecision { Status = status, Payer = payer })).EnsureSuccessStatusCode();
+        Assert.Equal(100m, await OwesAsync(site));
+    }
+
+    [Fact]
+    public async Task Two_reports_around_a_round_trip_closed_by_company_leave_nothing_waiting()
+    {
+        var site = await SiteAsync();
+        var (other, otherClient) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        await HandOverAsync(site.WorkerClient, tool, other.Id, otherClient);
+        await HandOverAsync(otherClient, tool, site.Worker.Id, site.WorkerClient);
+        await DoAsync(site.WorkerClient, Return(site, tool, "друге"));
+        foreach (var report in await ReportsAsync(site)) await DecidedAsync(site, report.Id, "company");
+        Assert.Empty(await AttentionAsync(site));
+    }
+
+    [Fact]
+    public async Task Settling_a_damage_of_a_lost_tool_does_not_put_it_back_on_hands()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        await DecidedAsync(site, Assert.Single(await ReportsAsync(site)).Id, "worker", 100);
+        await DoAsync(site.WorkerClient, Report(tool, text: "друге"));
+        await DecidedAsync(site, (await ReportsAsync(site))[1].Id, "worker", 50);
+        var book = await DebtBookAsync(site, site.Worker.Id);
+        await SetAsync(site, book[1].Id, "lost", 1500);
+        var before = await OnHandsAsync(site, site.Worker.Id);
+        await SetAsync(site, book[0].Id, "compensate", 100);
+        var after = await OnHandsAsync(site, site.Worker.Id);
+        var open = (await DebtBookAsync(site, site.Worker.Id)).Count(l => l.IsOpen && !l.IsDebt);
+        Assert.Equal((before, 0), (after, open));
+    }
+
+    [Fact]
+    public async Task Report_decided_after_its_record_was_marked_lost_does_not_add_to_the_full_price()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        await SetAsync(site, Assert.Single(await DebtBookAsync(site, site.Worker.Id)).Id, "lost", 1500);
+        await DecideAsync(site, Assert.Single(await ReportsAsync(site)).Id,
+            new DamageDecision { Status = "closed", Payer = "worker", Amount = 100 });
+        Assert.Equal(1500m, await OwesAsync(site));
+    }
+
+    [Fact]
+    public async Task Cancelling_the_issue_keeps_the_previous_holders_confirmed_debt()
+    {
+        var site = await SiteAsync();
+        var (other, otherClient) = await site.Company.AddUserAsync("worker");
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        await HandOverAsync(site.WorkerClient, tool, other.Id, otherClient);
+        // Борг підтвердили в «Боргах», репорт ще без рішення.
+        await SetAsync(site, Assert.Single(await DebtBookAsync(site, site.Worker.Id)).Id, "damaged", 100);
+        var assignment = Assert.Single(await DebtBookAsync(site, other.Id)).ToolAssignmentId;
+        var answer = await site.Admin.PatchAsJsonAsync($"tool-assignments/{assignment}/cancel", new { reason = "помилка" });
+        Assert.Equal((HttpStatusCode.OK, 100m), (answer.StatusCode, await OwesAsync(site)));
+    }
+
+    [Fact]
+    public async Task Legacy_report_without_link_confirmed_in_debts_first_is_one_debt()
+    {
+        var site = await SiteAsync();
+        var tool = await ToolAsync(site.Admin);
+        await DoAsync(site.WorkerClient, Take(site, tool), Report(tool));
+        var report = Assert.Single(await ReportsAsync(site)).Id;
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DamageReports.IgnoreQueryFilters()
+                .Where(r => r.Id == report).ExecuteUpdateAsync(x => x.SetProperty(r => r.LiabilityId, (Guid?)null));
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+                .ExecuteSqlRawAsync(Infrastructure.Persistence.Migrations.LinkDamageReportsToLiabilities.LinkSql);
+        await SetAsync(site, Assert.Single(await DebtBookAsync(site, site.Worker.Id)).Id, "damaged", 100);
+        await DecidedAsync(site, report, "worker", 100);
+        Assert.Equal(100m, await OwesAsync(site));
+    }
 }

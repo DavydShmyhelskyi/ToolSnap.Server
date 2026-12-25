@@ -15,8 +15,10 @@ internal static class ToolOnHands
     {
         if (debt.ToolAssignment is not { ReturnedAt: null, CancelledAt: null } assignment || assignment.UserId != debt.UserId)
             return false;
-        var current = await queries.GetOpenByToolAssignmentIdAsync(debt.ToolAssignmentId, cancellationToken);
-        return !current.Exists(l => l.Status == ToolLiabilityStatus.Open);
+        var records = await queries.GetAllByToolAsync(assignment.ToolId, cancellationToken);
+        // Втрачений інструмент на руки не повертається, навіть коли розраховуються за його давніше пошкодження.
+        return !records.Any(l => l.ToolAssignmentId == debt.ToolAssignmentId && l.Id != debt.Id && l.IsOpen
+            && l.Status is ToolLiabilityStatus.Open or ToolLiabilityStatus.Lost && l.UserId == debt.UserId);
     }
 
     /// <summary>Розрахунок за пошкодження не звільняє від самого інструмента; за втраченим уже нічого не числиться.</summary>
