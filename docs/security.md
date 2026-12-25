@@ -126,7 +126,7 @@ dotnet user-secrets list --project src/Api | Select-String '^Encryption:' | Set-
 | `RateLimits:RegisterPerHour` | 5 з однієї адреси |
 | `Sessions:MobileDays` | 60, продовжується з кожним оновленням |
 | `Sessions:AdminHours` | 12 від входу |
-| `Sessions:RotationGraceSeconds` | 30 |
+| `Sessions:RotationGraceSeconds` | 120: стільки чекає повтор запиту, відповідь на який загубилася |
 
 Замінений refresh-токен діє ще `RotationGraceSeconds`. Якщо його пред'явили пізніше, сесія закривається: одна з двох копій у
 чужих руках, а котра — невідомо. Сервер пам'ятає лише один попередній токен: якщо злодій встиг оновитися двічі, старіший токен
