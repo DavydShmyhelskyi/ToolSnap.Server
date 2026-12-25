@@ -1,7 +1,9 @@
 ﻿using Application.Common.Behaviours;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
+using Application.Common.Interfaces.Services;
 using Application.Entities.FuelLogs.Exceptions;
+using Domain.Models.Evidence;
 using Domain.Models.Users;
 using Domain.Models.Vehicles;
 using LanguageExt;
@@ -24,7 +26,8 @@ namespace Application.Entities.FuelLogs.Commands
 
     public class ApproveFuelLogCommandHandler(
         IVehicleOperationQueries operationQueries,
-        IFuelLogRepository repository)
+        IFuelLogRepository repository,
+        IActionEvidence evidence)
         : IRequestHandler<ApproveFuelLogCommand, Either<FuelLogException, FuelLog>>
     {
         public async Task<Either<FuelLogException, FuelLog>> Handle(
@@ -50,7 +53,10 @@ namespace Application.Entities.FuelLogs.Commands
             try
             {
                 entity.Approve(approvedBy);
-                return await repository.UpdateAsync(entity, cancellationToken);
+                var approved = await repository.UpdateAsync(entity, cancellationToken);
+                if (entity.UserId == approvedBy)
+                    await evidence.FlagSelfApprovedAsync(AttentionSubjects.FuelLog, entity.Id.Value, cancellationToken);
+                return approved;
             }
             catch (Exception ex)
             {

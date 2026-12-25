@@ -1,4 +1,5 @@
 using Application.Common.Interfaces.Queries;
+using Domain.Models.EditPolicy;
 using Domain.Models.Locations;
 using Domain.Models.Users;
 using Domain.Models.WorkTime;
@@ -28,6 +29,11 @@ namespace Infrastructure.Persistence.Queries
 
             return await query.OrderBy(s => s.StartedAt).ToListAsync(cancellationToken);
         }
+
+        public async Task<CompanyEditPolicy> EditPolicyAsync(Guid companyId, CancellationToken cancellationToken) =>
+            await context.CompanyEditPolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.CompanyId == companyId, cancellationToken)
+            ?? new CompanyEditPolicy { CompanyId = companyId };
 
         public Task<WorkShift?> GetAsync(Guid id, CancellationToken cancellationToken) =>
             Shifts.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);

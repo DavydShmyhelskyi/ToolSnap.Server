@@ -6123,6 +6123,9 @@
             "nullable": true,
             "type": "string"
           },
+          "receivedLate": {
+            "type": "boolean"
+          },
           "source": {
             "nullable": true,
             "type": "string"

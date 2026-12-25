@@ -190,6 +190,28 @@ public class WorkEditsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_shift_that_came_after_the_deadline_is_marked_and_still_counted()
+    {
+        var site = await SiteAsync();
+        async Task ShiftAsync(DateTime start)
+        {
+            var begin = new SyncActionDto(Guid.NewGuid(), "shift.start", start, null, new() { LocationId = site.Location });
+            var sync = await (await site.WorkerClient.PostAsJsonAsync("sync", new SyncRequestDto(null,
+                [begin, new SyncActionDto(Guid.NewGuid(), "shift.end", start.AddHours(8), begin.Id, new())]))).ReadAsync<SyncResponseDto>();
+            Assert.All(sync.Results, r => Assert.Equal("applied", r.Status));
+        }
+
+        await ShiftAsync(DateTime.UtcNow.AddDays(-20));
+        await ShiftAsync(DateTime.UtcNow.AddHours(-9));
+
+        var shifts = await (await site.Company.Client.GetAsync(
+            $"work-shifts?from={DateTime.UtcNow.AddDays(-30):yyyy-MM-dd}&to={DateTime.UtcNow.AddDays(1):yyyy-MM-dd}"))
+            .ReadAsync<List<WorkShiftDto>>();
+        Assert.Equal([true, false], shifts.OrderBy(s => s.StartedAt).Select(s => s.ReceivedLate));
+        Assert.All(shifts, s => Assert.Equal(480, s.WorkedMinutes));
+    }
+
+    [Fact]
     public async Task A_report_made_after_midnight_belongs_to_the_new_local_day()
     {
         var site = await SiteAsync();

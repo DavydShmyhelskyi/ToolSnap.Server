@@ -80,6 +80,9 @@ public interface IActionEvidence
     Task<IReadOnlyList<ActionEvidence>> EvidenceAsync(string subjectType, Guid subjectId,
         CancellationToken cancellationToken);
 
+    /// <summary>Позначка «вирішив сам щодо себе»; зберігається в транзакції команди.</summary>
+    Task FlagSelfApprovedAsync(string subjectType, Guid subjectId, CancellationToken cancellationToken);
+
     /// <returns><c>false</c> — позначки немає в цій компанії.</returns>
     Task<bool> ReviewAsync(Guid flagId, Guid userId, string? comment, CancellationToken cancellationToken);
 }

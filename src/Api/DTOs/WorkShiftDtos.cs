@@ -27,7 +27,9 @@ namespace Api.DTOs
         bool NeedsReview,
         IReadOnlyList<WorkBreakDto> Breaks,
         // «Змінено»; «додано вручну» видно з Source = manual.
-        DateTime? EditedAt = null)
+        DateTime? EditedAt = null,
+        // Телефон прислав зміну вже після строку, коли працівник міг би внести її сам.
+        bool ReceivedLate = false)
     {
         public static WorkShiftDto FromDomain(WorkShift shift)
         {
