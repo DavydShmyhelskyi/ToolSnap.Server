@@ -12,7 +12,10 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /src/Api
+      - /src/Workers/ToolSnap.Detection.Worker
+      - /src/Workers/ToolSnap.Notifications.Worker
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
