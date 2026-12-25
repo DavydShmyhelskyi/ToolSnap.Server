@@ -1,6 +1,6 @@
 # Образ сервісу розпізнавання. Збирати з кореня репозиторію:
 #   docker build -f src/Workers/ToolSnap.Detection.Worker/Dockerfile -t toolsnap-detection .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/Domain/Domain.csproj src/Domain/
 COPY src/Application/Application.csproj src/Application/
