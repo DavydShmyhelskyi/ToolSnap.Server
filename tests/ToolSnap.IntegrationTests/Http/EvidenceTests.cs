@@ -86,6 +86,26 @@ public class EvidenceTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_administrator_cannot_delete_a_photo_that_proves_an_action()
+    {
+        var site = await SiteAsync();
+        var (used, unused) = (await SessionAsync(site.WorkerClient), await SessionAsync(site.WorkerClient));
+        (await TakeDirectAsync(site.WorkerClient, site, await ToolAsync(site), used, site.Worker.Id)).EnsureSuccessStatusCode();
+        async Task<HttpResponseMessage> DeleteAsync(Guid session)
+        {
+            var photos = await (await site.Company.Client.GetAsync("photos-for-detection")).ReadAsync<List<PhotoForDetectionDto>>();
+            return await site.Company.Client.DeleteAsync(
+                $"photos-for-detection/{photos.Single(p => p.PhotoSessionId == session).Id}");
+        }
+
+        var locked = await DeleteAsync(used);
+
+        Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+        Assert.Contains("photos_locked", await locked.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(unused)).StatusCode);
+    }
+
+    [Fact]
     public async Task Simultaneous_uploads_do_not_pass_the_session_limit()
     {
         var site = await SiteAsync();

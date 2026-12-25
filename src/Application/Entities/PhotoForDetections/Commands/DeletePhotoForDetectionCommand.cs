@@ -1,4 +1,5 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Behaviours;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Application.Entities.PhotoForDetections.Exceptions;
@@ -8,13 +9,14 @@ using MediatR;
 
 namespace Application.Entities.PhotoForDetections.Commands
 {
-    public record DeletePhotoForDetectionCommand : IRequest<Either<PhotoForDetectionException, PhotoForDetection>>
+    public record DeletePhotoForDetectionCommand : ICompanyOperation, IRequest<Either<PhotoForDetectionException, PhotoForDetection>>
     {
         public required Guid PhotoForDetectionId { get; init; }
     }
 
     public class DeletePhotoForDetectionCommandHandler(
     IPhotoForDetectionQueries queries,
+    IPhotoSessionsQueries sessions,
     IPhotoForDetectionRepository repository,
     IStoredFileRepository fileRepository,
     IFileStorage fileStorage)
@@ -30,6 +32,11 @@ namespace Application.Entities.PhotoForDetections.Commands
             return await entityOption.MatchAsync(
                 async entity =>
                 {
+                    // Фото, за яким уже є дія чи репорт, — доказ, зокрема для боргу: його не стирає й адміністратор.
+                    var session = await sessions.GetByIdAsync(entity.PhotoSessionId, cancellationToken);
+                    if (session.Exists(s => s.UsedAt is not null))
+                        return new PhotosLockedException();
+
                     try
                     {
                         // 1️⃣ Спочатку видаляємо файл
