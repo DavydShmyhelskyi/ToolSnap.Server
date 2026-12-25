@@ -1,6 +1,6 @@
 # Образ сервісу сповіщень. Збирати з кореня репозиторію:
 #   docker build -f src/Workers/ToolSnap.Notifications.Worker/Dockerfile -t toolsnap-notifications .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/Domain/Domain.csproj src/Domain/
 COPY src/Application/Application.csproj src/Application/
