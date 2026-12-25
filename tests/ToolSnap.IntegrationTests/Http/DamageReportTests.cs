@@ -621,6 +621,51 @@ public class DamageReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_vehicle_debt_is_corrected_in_the_report_until_it_is_paid()
+    {
+        var site = await SiteAsync();
+        var (vehicle, _) = await VehicleAsync(site);
+        await SyncAsync(site.WorkerClient, Action(SyncActionTypes.VehicleTake,
+            new SyncActionData { VehicleId = vehicle, LocationId = site.Location, Usage = 10 },
+            Photo("front"), Photo("back"), Photo("left"), Photo("right"), Photo("dashboard")));
+        await SyncAsync(site.WorkerClient, Action(SyncActionTypes.DamageReport, new SyncActionData
+        { VehicleId = vehicle, Stage = "card", Severity = "partial", ReportType = "accident", Description = "подряпина" }, Photo()));
+        var report = Assert.Single(await ReportsAsync(site.Company.Client)).Id;
+        async Task<DamageReportDto> SetAsync(decimal? amount, bool paid = false) => await (await DecideAsync(site, report,
+            new DamageDecision { Status = "closed", Payer = "worker", Amount = amount, Paid = paid })).ReadAsync<DamageReportDto>();
+        await SetAsync(5000);
+
+        Assert.Equal(3000, (await SetAsync(3000)).Amount);
+        Assert.NotNull((await SetAsync(null, paid: true)).PaidAt);
+        Assert.Equal(3000, (await SetAsync(1)).Amount);
+    }
+
+    [Fact]
+    public async Task What_an_administrator_decides_about_themselves_needs_attention()
+    {
+        var site = await SiteAsync();
+        var (admin, client) = await site.Company.AddUserAsync("admin");
+        var (vehicle, _) = await VehicleAsync(site);
+        var tool = await ToolAsync(site);
+        SyncActionDto Fuel() => Action(SyncActionTypes.FuelAdd,
+            new SyncActionData { VehicleId = vehicle, FuelKind = "Diesel", Liters = 40, Amount = 2100 }, Photo("receipt"));
+        await SyncAsync(client, Take(site, tool), Report(tool, "card", Photo()), Fuel());
+        await SyncAsync(site.WorkerClient, Fuel());
+        var fuel = await (await client.GetAsync("fuel-logs")).ReadAsync<List<FuelLogDto>>();
+        foreach (var log in fuel)
+            (await client.PatchAsJsonAsync($"fuel-logs/{log.Id}/approve", new { })).EnsureSuccessStatusCode();
+        var report = Assert.Single(await ReportsAsync(client)).Id;
+        (await client.PatchAsJsonAsync($"damage-reports/{report}/decide",
+            new DamageDecision { Status = "closed", Payer = "company" })).EnsureSuccessStatusCode();
+
+        var flags = (await (await client.GetAsync("attention-flags?open=true")).ReadAsync<List<AttentionFlagDto>>())
+            .Where(f => f.Code == "self_approved").Select(f => (f.SubjectType, f.SubjectId)).ToHashSet();
+
+        Assert.Equal([("damage_report", report), ("fuel_log", fuel.Single(f => f.UserId == admin.Id).Id)],
+            flags.OrderBy(f => f.SubjectType));
+    }
+
+    [Fact]
     public async Task The_company_sets_required_sides_and_picks_contours_only_the_developer_adds()
     {
         var site = await SiteAsync();

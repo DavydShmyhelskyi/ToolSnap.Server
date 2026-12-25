@@ -1,7 +1,9 @@
 using Api.Modules.Errors;
 using Api.DTOs;
 using Api.Security;
+using Application.Common.EditPolicy;
 using Application.Common.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Entities.WorkShifts.Commands;
 using Domain.Models.Modules;
@@ -23,7 +25,7 @@ namespace Api.Controllers
     [Authorize]
     [RequireModule(ModuleNames.WorkTime)]
     public class WorkShiftsController(
-        ISender sender, IWorkShiftQueries queries, NotificationSettings settings) : ControllerBase
+        ISender sender, IWorkShiftQueries queries, NotificationSettings settings, ICurrentTenant tenant) : ControllerBase
     {
         // Доба табеля — місцева: нічна зміна ділиться опівночі за годинником працівника.
         private TimeZoneInfo Zone => NotificationTime.Resolve(settings.TimeZone);
@@ -38,7 +40,12 @@ namespace Api.Controllers
         {
             if (StatisticsController.Period(from, to, Zone) is not { } period) return BadRequest("Некоректний період.");
             var shifts = await queries.ListAsync(period.From, period.To, userId, locationId, cancellationToken);
-            return Ok(shifts.Select(WorkShiftDto.FromDomain).ToList());
+            var policy = await queries.EditPolicyAsync(tenant.CompanyId, cancellationToken);
+            return Ok(shifts.Select(s => WorkShiftDto.FromDomain(s) with
+            {
+                ReceivedLate = s.Source == WorkShiftSources.Phone
+                               && s.CreatedAt > EditDeadline.For(s.StartedAt, policy, Zone)
+            }).ToList());
         }
 
         /// <summary>Власні зміни працівника («Мій табель»).</summary>

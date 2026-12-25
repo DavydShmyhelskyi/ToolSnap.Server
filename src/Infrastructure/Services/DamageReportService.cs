@@ -4,6 +4,7 @@ using Application.Common.Interfaces.Services;
 using Application.Common.Localization;
 using Domain.Models.Notifications;
 using Domain.Models.Damage;
+using Domain.Models.Evidence;
 using Domain.Models.PhotoSessions;
 using Domain.Models.Roles;
 using Domain.Models.ToolAssignments;
@@ -180,12 +181,22 @@ public class DamageReportService(
         report.MaintenanceId = decision.MaintenanceId ?? report.MaintenanceId;
         if (decision.Paid && report.Payer == DamagePayers.Worker) report.PaidAt ??= DateTime.UtcNow;
 
+        // Борг за техніку живе в самому репорті: суму виправляють тут, доки його не сплачено.
+        if (!decidesNow && report is { ToolId: null, Payer: DamagePayers.Worker, PaidAt: null }
+            && decision is { Payer: DamagePayers.Worker, Amount: { } corrected })
+        {
+            if (corrected <= 0) return (null, "Впишіть суму, яку має сплатити працівник.");
+            report.Amount = corrected;
+        }
+
         if (decidesNow)
         {
             report.Payer = newPayer;
             report.Amount = newPayer == DamagePayers.Worker ? amount : null;
             report.DecidedAt = DateTime.UtcNow;
             report.DecidedByUserId = adminId;
+            if (report.ReportedByUserId == adminId || report.ResponsibleUserId == adminId)
+                context.AttentionFlags.Add(AttentionFlag.SelfApproved(AttentionSubjects.DamageReport, report.Id));
             if (report.ToolId is not null)
                 await ApplyToLiabilityAsync(report, liability, cancellationToken);
         }

@@ -226,6 +226,12 @@ public class ActionEvidenceService(
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task FlagSelfApprovedAsync(string subjectType, Guid subjectId, CancellationToken cancellationToken)
+    {
+        context.AttentionFlags.Add(AttentionFlag.SelfApproved(subjectType, subjectId));
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<AttentionItem>> FlagsAsync(bool onlyOpen, CancellationToken cancellationToken)
     {
         await ResolvePendingAsync(cancellationToken);

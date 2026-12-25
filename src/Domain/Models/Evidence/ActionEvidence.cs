@@ -7,8 +7,10 @@ public static class AttentionSubjects
     public const string ToolTransfer = "tool_transfer";
     public const string VehicleAssignment = "vehicle_assignment";
     public const string VehicleTransfer = "vehicle_transfer";
+    public const string FuelLog = "fuel_log";
+    public const string DamageReport = "damage_report";
 
-    public static readonly IReadOnlyList<string> All = [ToolAssignment, ToolTransfer, VehicleAssignment, VehicleTransfer];
+    public static readonly IReadOnlyList<string> All = [ToolAssignment, ToolTransfer, VehicleAssignment, VehicleTransfer, FuelLog, DamageReport];
 }
 
 public static class EvidenceActions
@@ -16,6 +18,7 @@ public static class EvidenceActions
     public const string Take = "take";
     public const string Return = "return";
     public const string Accept = "accept";
+    public const string Decide = "decide";
 }
 
 public static class AttentionCodes
@@ -33,6 +36,9 @@ public static class AttentionCodes
     public const string NotVerified = "not_verified";
     public const string VerifyPending = "verify_pending";
     public const string NicknameMismatch = "nickname_mismatch";
+
+    /// <summary>Адміністратор сам вирішив щодо себе: своя заправка чи свій репорт. У малій компанії іншого може не бути.</summary>
+    public const string SelfApproved = "self_approved";
 
     /// <summary>Узяли техніку, яка в ремонті; деталі — причина.</summary>
     public const string VehicleInRepair = "vehicle_in_repair";
@@ -98,6 +104,15 @@ public class ActionEvidence : ITenantOwned
 /// </summary>
 public class AttentionFlag : ITenantOwned
 {
+    public static AttentionFlag SelfApproved(string subjectType, Guid subjectId) => new()
+    {
+        SubjectType = subjectType,
+        SubjectId = subjectId,
+        Action = EvidenceActions.Decide,
+        Code = AttentionCodes.SelfApproved,
+        Severity = AttentionSeverities.Of(AttentionCodes.SelfApproved)
+    };
+
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid CompanyId { get; set; }
     public required string SubjectType { get; init; }
