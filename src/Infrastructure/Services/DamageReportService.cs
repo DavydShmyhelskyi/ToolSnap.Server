@@ -173,6 +173,14 @@ public class DamageReportService(
         {
             if (amount is not > 0) return (null, "Впишіть суму, яку має сплатити працівник.");
             if (report.ResponsibleUserId is null) return (null, "Немає працівника, на якого записати борг.");
+            // Повна ціна втраченого вже охоплює пошкодження.
+            if (report.LiabilityId is { } linkedId)
+            {
+                var recordId = new ToolLiabilityId(linkedId);
+                if (await context.ToolLiabilities.AnyAsync(
+                        l => l.Id == recordId && l.ClosedAt == null && l.Status == ToolLiabilityStatus.Lost, cancellationToken))
+                    return (null, "Рішення про оплату вже ухвалене; борг змінюється в матеріальній відповідальності.");
+            }
         }
 
         report.Status = decision.Status;
@@ -187,6 +195,10 @@ public class DamageReportService(
         {
             if (corrected <= 0) return (null, "Впишіть суму, яку має сплатити працівник.");
             report.Amount = corrected;
+            if (report.ResponsibleUserId == adminId && !await context.AttentionFlags.AnyAsync(f =>
+                    f.SubjectType == AttentionSubjects.DamageReport && f.SubjectId == report.Id
+                    && f.Code == AttentionCodes.SelfApproved && f.ReviewedAt == null, cancellationToken))
+                context.AttentionFlags.Add(AttentionFlag.SelfApproved(AttentionSubjects.DamageReport, report.Id));
         }
 
         if (decidesNow)
@@ -225,8 +237,9 @@ public class DamageReportService(
                 && r.Payer == DamagePayers.Worker, cancellationToken))
             return linked;
 
-        // Непідтверджене повідомлення одне на видачу; старі репорти посилання на нього не мають.
-        return all.FirstOrDefault(l => l is { ClosedAt: null, Status: ToolLiabilityStatus.DamageReported });
+        // Спершу власне повідомлення; репорт без посилання бере те, що чекає на рішення.
+        var waiting = all.Where(l => l is { ClosedAt: null, Status: ToolLiabilityStatus.DamageReported }).ToList();
+        return waiting.FirstOrDefault(l => l == linked) ?? waiting.FirstOrDefault();
     }
 
     private async Task ApplyToLiabilityAsync(
@@ -277,9 +290,20 @@ public class DamageReportService(
         var hasOpen = await context.ToolLiabilities.AnyAsync(l => l.ToolAssignmentId == assignmentId
             && l.ClosedAt == null && l.Status == ToolLiabilityStatus.Open, cancellationToken);
         if (assignment is { ReturnedAt: null } && assignment.UserId == userId && !hasOpen)
+        {
             liability.RevertToOpen();
+            await DamageReportLinks.ReleaseAsync(context, liability.Id, cancellationToken);
+        }
         else
             liability.RejectDamage(report.DecisionNote);
+
+        // Інструмент ходив туди й назад, тож повідомлень кілька, а репортів без рішення вже немає: чекати нічого.
+        foreach (var rest in await context.ToolLiabilities.Include(l => l.Claims)
+                     .Where(l => l.ToolAssignmentId == assignmentId && l.UserId == userId && l.Id != liability.Id
+                                 && l.ClosedAt == null && l.Status == ToolLiabilityStatus.DamageReported)
+                     .ToListAsync(cancellationToken))
+            if (rest.PendingClaim is null)
+                rest.RejectDamage(report.DecisionNote);
     }
 
     private async Task<(Guid? Assignment, Guid? User)> ToolResponsibleAsync(

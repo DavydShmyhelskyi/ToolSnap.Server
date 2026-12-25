@@ -57,14 +57,12 @@ public class CancelToolAssignmentCommandHandler(
             var result = await repository.UpdateAsync(entity, cancellationToken);
             await transfers.CancelForAssignmentAsync(id, cancellationToken);
 
-            // Відкритих записів може бути кілька (борг попереднього стану й поточна відповідальність).
-            var open = await liabilityQueries.GetOpenByToolAssignmentIdAsync(id, cancellationToken);
-            while (open.IsSome)
+            // Відкритих записів може бути кілька. Борг того, хто тримав інструмент до передачі, скасування не стирає.
+            var records = await liabilityQueries.GetAllByToolAsync(entity.ToolId, cancellationToken);
+            foreach (var liability in records.Where(l => l.ToolAssignmentId == id && l.IsOpen && l.UserId == entity.UserId))
             {
-                var liability = open.MatchUnsafe(l => l, () => null)!;
                 liability.CloseAsCancelled();
                 await liabilities.UpdateAsync(liability, cancellationToken);
-                open = await liabilityQueries.GetOpenByToolAssignmentIdAsync(id, cancellationToken);
             }
 
             transaction.Commit();
